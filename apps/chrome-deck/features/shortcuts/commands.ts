@@ -5,8 +5,11 @@
  * (`required-shortcuts.ts`) names the same keys.
  *
  * Chrome ignores the manifest order and sorts commands by id, so each id
- * starts with its position. Renaming an id drops the key a user bound to the
- * old one (Chrome stores bindings by id); the reminder bar then asks again.
+ * starts with its position. Renaming an id drops the key bound to the old
+ * one, suggested keys included: Chrome stores bindings by id and only
+ * applies `suggested_key` on install, and the stale binding still holds the
+ * key. The user rebinds (the reminder bar asks); 1.0.1 renamed them all once,
+ * on purpose (2026-12-16). Do not rename ids again without a reason as good.
  *
  * Every description ends with the key Deck expects. Chrome takes four
  * suggested keys at most and refuses some outright (Alt+F is Chrome's menu

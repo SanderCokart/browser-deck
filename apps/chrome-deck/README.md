@@ -131,8 +131,9 @@ is planned.
    suggested keys, so `Alt+R` and `Alt+T` are manual too. Until every key is
    bound, the search shows a **Shortcuts not set** bar naming the missing
    ones, with a button straight to the shortcuts page. Coming from Chrome
-   Deck 1.0.0: the commands were renamed to fix their order, so keys you set
-   by hand need setting once more.
+   Deck 1.0.0: the commands were renamed to fix their order, and Chrome
+   keeps keys by command, so every shortcut is blank after the update,
+   suggested ones included. Set them all once more.
 3. **Pin the toolbar icon** (optional, recommended): on `chrome://` pages and
    the Web Store, where the overlay cannot be injected, `Alt+F` falls back to
    the toolbar popup hanging from this icon.
