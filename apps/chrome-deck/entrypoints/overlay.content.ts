@@ -30,7 +30,8 @@ function hostUsedColorScheme(): "light" | "dark" {
   const hasLight = tokens.includes("light");
   const hasDark = tokens.includes("dark");
   if (hasDark && !hasLight) return "dark";
-  if (hasLight && hasDark) return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (hasLight && hasDark)
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   return "light";
 }
 
@@ -53,6 +54,7 @@ if (!overlayGlobal.__chromeDeckHideBound) {
 }
 
 export default defineContentScript({
+  // WXT adds these to host_permissions; keep them equal to wxt.config.ts.
   matches: ["<all_urls>"],
   registration: "runtime",
   main() {

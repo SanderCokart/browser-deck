@@ -20,7 +20,8 @@
     "verify:mcp": "node scripts/verify-mcp.mjs",
     "recordings": "node scripts/record-videos.mjs",
     "screenshots": "playwright install chromium && playwright test -c screenshots/playwright.config.ts",
-    "screenshots:dev": "vite --config screenshots/vite.config.ts"
+    "screenshots:dev": "vite --config screenshots/vite.config.ts",
+    "store:screenshots": "playwright install chromium && playwright test -c screenshots/store.playwright.config.ts"
   },
   "dependencies": {
     "@browser-deck/core": "workspace:*",

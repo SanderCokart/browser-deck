@@ -263,5 +263,5 @@ export const CHROME_SEARCH_INTERACTION: SearchInteraction = {
   renameTabs: true,
   listBackgroundMenu: true,
   setupIntro:
-    "Your open tabs are in Chrome Deck now: tabs you had pinned are pins, the rest are normal tabs. They are listed in the side panel (Alt+S), where Deck's tabs live from now on.",
+    "Your open tabs are in TabDeck now: tabs you had pinned are pins, the rest are normal tabs. They are listed in the side panel (Alt+S), where Deck's tabs live from now on.",
 };

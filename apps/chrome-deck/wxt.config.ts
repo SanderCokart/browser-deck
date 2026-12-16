@@ -17,15 +17,22 @@ const FONT_FILES = [
 
 export default defineConfig({
   manifest: {
-    name: "Chrome Deck",
-    description: "Zen-style tab search and persistent pinned tabs for Chrome.",
+    // The store name: Google's branding rules forbid "Chrome" as an
+    // extension's name, so the listing reads "TabDeck for Google Chrome™".
+    // The code, repo, tags and release assets stay Chrome Deck.
+    // Store listing, privacy and permission texts: store/listing.md.
+    name: "TabDeck for Google Chrome™",
+    short_name: "TabDeck",
+    description:
+      "Zen-style tab manager: spaces, pinned tabs, folders and a fast tab search, kept in a side panel.",
+    // storage.session.getKeys (placeholder screenshot sweep) needs Chrome 130.
+    minimum_chrome_version: "130",
     permissions: [
       "tabs",
       "storage",
       // Chrome's icon cache: unloaded tabs keep their site's icon.
       "favicon",
       "contextMenus",
-      "search",
       "activeTab",
       "scripting",
       // Copy link in the overlay iframe (item 1.1). The frame also sets
@@ -33,7 +40,6 @@ export default defineConfig({
       "clipboardWrite",
       // `>group` puts tabs in a Chrome tab group, the Chrome stand-in for a folder (item 1.8).
       "tabGroups",
-      "bookmarks",
       // Tab timers (item 1.2) and custom todo timers (item 2.3).
       // Chrome drops sub-minute delays.
       "alarms",
@@ -43,10 +49,12 @@ export default defineConfig({
       // Web Audio from Alt+F (no user gesture). Offscreen AUDIO_PLAYBACK can.
       "offscreen",
     ],
-    // Worker-side scripting.executeScript on GitHub/GitLab (auto names +
-    // target branch) has no user gesture, so activeTab is not enough.
-    // Overlay injection stays runtime-registered.
-    host_permissions: ["http://*/*", "https://*/*"],
+    // <all_urls>, not just http/https: tabs.captureVisibleTab (an unloaded
+    // tab's placeholder screenshot) refuses anything less without a user
+    // gesture. Also covers worker-side scripting.executeScript on
+    // GitHub/GitLab (auto names + target branch). One entry, so the store
+    // sees no duplicates; the overlay's matches equal it.
+    host_permissions: ["<all_urls>"],
     // The overlay frames the search page inside web pages.
     web_accessible_resources: [{ resources: ["popup.html"], matches: ["<all_urls>"] }],
     // Order, keys and Chrome's limits: features/shortcuts/commands.ts.

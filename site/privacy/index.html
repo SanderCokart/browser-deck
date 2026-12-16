@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy · TabDeck for Google Chrome™</title>
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Privacy policy</h1>
+      <p class="meta">TabDeck for Google Chrome™ (Chrome Deck) · last updated 16 December 2026</p>
+
+      <p>
+        TabDeck is a tab manager. It does not collect, sell or share your data. It has no account,
+        no analytics, no tracking and no server of its own. Everything it keeps stays in your
+        browser's extension storage on your computer.
+      </p>
+
+      <h2>What TabDeck reads and stores</h2>
+      <p>To manage your tabs, TabDeck reads and keeps in your browser:</p>
+      <ul>
+        <li>
+          The address, title and icon of your tabs, and the spaces, folders and pins you put them
+          in.
+        </li>
+        <li>Names you give tabs, tags, todos, timers and your settings.</li>
+        <li>
+          A screenshot of a tab when TabDeck unloads it, so the page can be shown again until it
+          reloads. It is kept only in session storage, is cleared when the browser closes, and is
+          deleted once the tab is gone.
+        </li>
+      </ul>
+      <p>
+        This data is used only to show and manage your tabs. It is never sent to the developer or to
+        anyone else, and it is removed when you uninstall the extension or use "Wipe extension data"
+        in the settings.
+      </p>
+
+      <h2>When TabDeck connects to the internet</h2>
+      <table>
+        <tr>
+          <th>When</th>
+          <th>What is sent, and to whom</th>
+        </tr>
+        <tr>
+          <td>You open a GitHub pull request or GitLab merge request</td>
+          <td>
+            TabDeck asks that site's public API (api.github.com or your GitLab host) for the
+            request's target branch, to name the tab. Only the address of the page you are already
+            on is used.
+          </td>
+        </tr>
+        <tr>
+          <td>You search the web from the tab search</td>
+          <td>
+            Your query goes to the search engine you picked, just as if you had typed it into that
+            site.
+          </td>
+        </tr>
+        <tr>
+          <td>You click "Download" for the MCP server in the settings</td>
+          <td>The file is downloaded from this project's GitHub releases.</td>
+        </tr>
+        <tr>
+          <td>You turn on the MCP bridge (off by default)</td>
+          <td>
+            TabDeck connects only to a program on your own computer (127.0.0.1), using a token you
+            copy into it. That program, and the AI client you connect to it, can then read and
+            organise your tabs. What it does with that data is up to the client you choose.
+          </td>
+        </tr>
+      </table>
+
+      <h2>Permissions</h2>
+      <p>
+        TabDeck asks for access to your tabs, tab groups, storage, alarms, notifications, the side
+        panel and the clipboard (to copy links), and to the pages you visit: to show the search over
+        the page you are on, to read a GitHub or GitLab page's branch name, and to take the
+        placeholder screenshot described above. Each is used only for the tab-management features on
+        this page.
+      </p>
+
+      <h2>Limited Use</h2>
+      <p>
+        The use of information received from Chrome APIs adheres to the Chrome Web Store User Data
+        Policy, including the Limited Use requirements.
+      </p>
+
+      <h2>Changes and contact</h2>
+      <p>
+        Changes to this policy are published on this page and in the
+        <a href="https://github.com/SanderCokart/browser-deck">source repository</a>. Questions:
+        <a href="https://github.com/SanderCokart/browser-deck/issues">open an issue on GitHub</a>.
+      </p>
+
+      <footer>
+        Google Chrome is a trademark of Google LLC. TabDeck is not made or endorsed by Google.
+      </footer>
+    </main>
+  </body>
+</html>

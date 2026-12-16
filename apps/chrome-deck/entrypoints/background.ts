@@ -130,7 +130,7 @@ export default defineBackground(() => {
     browser.contextMenus.removeAll(() => {
       browser.contextMenus.create({
         id: MENU_SIDE_PANEL,
-        title: "Open Chrome Deck side panel",
+        title: "Open TabDeck side panel",
         contexts: ["page", "action"],
       });
     });

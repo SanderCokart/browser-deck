@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 const rootDir = fileURLToPath(new URL("..", import.meta.url));
 const packagePath = path.join(rootDir, "package.json");
 const builtManifest = path.join(rootDir, ".output", "chrome-mv3", "manifest.json");
+const MANIFEST_NAME = "TabDeck for Google Chrome™";
 
 let releaseStep = "preflight";
 let currentTagName;
@@ -234,12 +235,12 @@ function resolveNotesFile(notesFile) {
 /** Newest `chrome-deck@*` tag, so generated notes cover only Chrome Deck releases. */
 function latestChromeTag() {
   try {
-    const output = run("Finding latest Chrome Deck tag", "git", [
-      "tag",
-      "--list",
-      "chrome-deck@*",
-      "--sort=-v:refname",
-    ], { capture: true, shell: false });
+    const output = run(
+      "Finding latest Chrome Deck tag",
+      "git",
+      ["tag", "--list", "chrome-deck@*", "--sort=-v:refname"],
+      { capture: true, shell: false },
+    );
     return output.split("\n")[0]?.trim() || undefined;
   } catch {
     return undefined;
@@ -376,9 +377,7 @@ function main() {
   currentTagName = tagName;
   const notes = resolveReleaseNotes(args, tagName);
   if (needsNamedTitle(newVersion) && !args.title) {
-    fail(
-      `Minor and major releases need --title (for example --title "Deck, owned").`,
-    );
+    fail(`Minor and major releases need --title (for example --title "Deck, owned").`);
   }
   if (args.title && !needsNamedTitle(newVersion)) {
     fail("--title is only for minor and major releases (x.y.0).");
@@ -412,9 +411,10 @@ function main() {
   run("Creating extension zip", "pnpm", ["run", "zip"]);
 
   const manifest = JSON.parse(fs.readFileSync(builtManifest, "utf8"));
-  if (manifest.version !== newVersion || manifest.name !== "Chrome Deck") {
+  // The manifest carries the store name (wxt.config.ts); the code stays Chrome Deck.
+  if (manifest.version !== newVersion || manifest.name !== MANIFEST_NAME) {
     fail(
-      `Built manifest is ${manifest.name} ${manifest.version}, expected Chrome Deck ${newVersion}.`,
+      `Built manifest is ${manifest.name} ${manifest.version}, expected ${MANIFEST_NAME} ${newVersion}.`,
     );
   }
 
@@ -473,9 +473,7 @@ function main() {
   run("Creating GitHub release", "gh", releaseArgs);
 
   console.log("");
-  console.log(
-    `Release ${tagName} created with ${path.relative(rootDir, zipArtifact)} attached.`,
-  );
+  console.log(`Release ${tagName} created with ${path.relative(rootDir, zipArtifact)} attached.`);
 }
 
 try {
