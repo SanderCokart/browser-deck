@@ -42,6 +42,11 @@ to "Zendeck"; 5.6.0 shipped "Zen Deck"; Chrome's was "ChromeDeck", which
 `apps/chrome-deck/scripts/release.mjs` also checks). Identifiers such as
 `listChromeDeckSpaces` were left alone.
 
+**Exception (2026-12-16):** Chrome Deck's manifest `name` is the store name
+**TabDeck for Google Chrome™** (`short_name` TabDeck), and user-visible UI
+strings say TabDeck: Google's branding rules forbid "Chrome" as an
+extension's name. Code, repo, tags, assets and docs stay Chrome Deck.
+
 ## Slogans
 
 5.6.1 "Making room for a twin" · 5.7.0 "Two of a kind" · Chrome 1.0.0
@@ -72,7 +77,10 @@ fast-forwarded), and Phase 4 renamed the repo to `browser-deck`
 (2026-12-16, verified live). The release chain is complete. 5.6.1 is the compatibility layer for users
 who update; staying on 5.6.0 means a manual 5.7.0 install after the
 rename, which is accepted (no waiting periods needed). Then:
-Chrome Deck 1.0.1 to the Chrome Web Store; Zen Deck's planned move to
+Chrome Deck 1.0.1 to the Chrome Web Store (**not released yet**, on
+purpose: more bug fixes land first; prepared and uncommitted: loading-stuck
+fix, shortcut order, store name, permissions, privacy site, store
+screenshots; steps in runbook Phase 5); Zen Deck's planned move to
 `zen-deck@X.Y.Z` tags (steps in root `AGENTS.md`, Releases); Zen's MCP to `apps/zen-mcp`;
 optional ports to Zen Deck (by-issue grouping, Pin unpinned, Open all).
 

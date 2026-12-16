@@ -172,3 +172,35 @@ and push.
 
 First Chrome Web Store submission. Unpacked installs do not auto-update;
 users re-download each release until the store listing exists.
+
+Store name **TabDeck for Google Chrome™** (Google's branding rules forbid
+"Chrome" as the name); code, tags and assets stay Chrome Deck. Everything to
+paste into the dashboard is in `apps/chrome-deck/store/listing.md`.
+
+Prepared (2026-12-16, uncommitted until the user says so): manifest name,
+`short_name`, `minimum_chrome_version` 130, `search` and `bookmarks`
+dropped, host permissions reduced to `<all_urls>` (needed: Chrome refuses
+`captureVisibleTab` with only http/https), privacy site in `site/` with
+`.github/workflows/pages.yml`, 1280×800 screenshots in
+`apps/chrome-deck/store/screenshots/` (`pnpm store:screenshots`), draft
+notes `apps/chrome-deck/docs/releases/v1.0.1.md`.
+
+Steps:
+
+1. **Pages, once:** Settings → Pages → Source "GitHub Actions"
+   (or `gh api -X POST repos/SanderCokart/browser-deck/pages -f build_type=workflow`).
+   Push `site/` to `main`; check
+   `https://sandercokart.github.io/browser-deck/privacy/` loads.
+2. **Developer account (user):** register at the Chrome Web Store developer
+   dashboard, pay the one-time fee, turn on 2-step verification, verify the
+   contact email.
+3. **Release day:** finish the fixes, update the notes, then
+   `pnpm release patch --notes-file ./docs/releases/v1.0.1.md` in
+   `apps/chrome-deck` (prerelease, never Latest). The script checks the
+   built manifest name is the store name.
+4. **Upload** `chrome-deck-1.0.1-chrome.zip` from the release. Fill the
+   Store listing, Privacy, Distribution and Test instructions tabs from
+   `store/listing.md`; screenshots from `store/screenshots/`.
+5. **Submit for review.** Expect an in-depth review (`<all_urls>`). After
+   approval there are 30 days to publish. Then: README install section points
+   at the store, and the listing URL goes in both READMEs.
