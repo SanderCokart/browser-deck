@@ -190,6 +190,8 @@ export class FakeChrome {
       },
       captureWindow: async () => "data:image/jpeg;base64,xx",
       saveShot: async () => undefined,
+      shotIds: async () => [],
+      removeShots: async () => undefined,
       placeholderUrl: (id) => `chrome-extension://deck/stale.html?deck=${id}`,
     };
   }

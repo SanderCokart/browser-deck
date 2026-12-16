@@ -31,6 +31,10 @@ export type DeckChromePort = {
   captureWindow(windowId: number): Promise<string | undefined>;
   /** Keeps a placeholder's screenshot where its page can read it. */
   saveShot(deckTabId: string, dataUrl: string): Promise<void>;
+  /** Deck tab ids that have a saved screenshot. */
+  shotIds(): Promise<string[]>;
+  /** Drops saved screenshots: they fill `storage.session` (10 MB) otherwise. */
+  removeShots(deckTabIds: string[]): Promise<void>;
   placeholderUrl(deckTabId: string, title: string): string;
   /** The window a Chrome tab is in now, or undefined when it is gone. */
   tabWindow(chromeTabId: number): Promise<number | undefined>;
@@ -49,6 +53,11 @@ export function isTabsBusy(error: unknown): boolean {
 /** Retry every `TABS_BUSY_RETRY_MS` while Chrome is busy, for up to ~5 s. */
 export const TABS_BUSY_RETRY_MS = 75;
 const TABS_BUSY_TRIES = 70;
+
+/** Deck tab ids a placeholder stands in for; only those need their screenshot. */
+function placeholderTabIds(model: DeckModel): Set<string> {
+  return new Set(Object.values(model.session.placeholders).map((row) => row.deckTabId));
+}
 
 function isWindowGone(error: unknown): boolean {
   return /no window with id/i.test(error instanceof Error ? error.message : String(error));
@@ -83,15 +92,41 @@ export function createDeckAdapter(deps: DeckAdapterDeps): DeckAdapter {
   let chain: Promise<unknown> = Promise.resolve();
 
   async function current(): Promise<DeckModel> {
-    model ??= await loadDeckModel(deps.areas, ctx());
+    if (!model) {
+      model = await loadDeckModel(deps.areas, ctx());
+      await sweepShots(model);
+    }
     return model;
+  }
+
+  /** Worker start: drop screenshots left by placeholders that are gone. */
+  async function sweepShots(loaded: DeckModel): Promise<void> {
+    const keep = placeholderTabIds(loaded);
+    try {
+      const unused = (await deps.chrome.shotIds()).filter((id) => !keep.has(id));
+      if (unused.length > 0) await deps.chrome.removeShots(unused);
+    } catch (error) {
+      warn("could not sweep placeholder screenshots", error);
+    }
   }
 
   async function apply(event: DeckEvent): Promise<void> {
     const before = await current();
     const result = reduceDeck(before, event, ctx());
     model = result.model;
-    await saveDeckModel(deps.areas, result.model, before);
+    // The model in memory is what Deck runs on while the worker is awake. A
+    // failed save (storage full) must not also skip the effects and leave
+    // Chrome and the open lists behind; the next save writes it all.
+    await saveDeckModel(deps.areas, result.model, before).catch((error: unknown) =>
+      warn(`could not save after ${event.type}`, error),
+    );
+    const keep = placeholderTabIds(result.model);
+    const dropped = [...placeholderTabIds(before)].filter((id) => !keep.has(id));
+    if (dropped.length > 0) {
+      await deps.chrome
+        .removeShots(dropped)
+        .catch((error: unknown) => warn("could not drop placeholder screenshots", error));
+    }
     if (JSON.stringify(before) !== JSON.stringify(result.model)) deps.onChange?.();
     let failed = false;
     for (const effect of result.effects) {
@@ -249,6 +284,15 @@ export function browserDeckChromePort(): DeckChromePort {
     },
     async saveShot(deckTabId, dataUrl) {
       await browser.storage.session.set({ [`${STALE_SHOT_PREFIX}${deckTabId}`]: dataUrl });
+    },
+    async shotIds() {
+      const keys = await browser.storage.session.getKeys();
+      return keys.flatMap((key) =>
+        key.startsWith(STALE_SHOT_PREFIX) ? [key.slice(STALE_SHOT_PREFIX.length)] : [],
+      );
+    },
+    async removeShots(deckTabIds) {
+      await browser.storage.session.remove(deckTabIds.map((id) => `${STALE_SHOT_PREFIX}${id}`));
     },
     placeholderUrl(deckTabId, title) {
       const params = new URLSearchParams({ deck: deckTabId, title });

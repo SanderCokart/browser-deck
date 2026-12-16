@@ -67,6 +67,12 @@ export interface SearchSnapshotState {
   settleTodoWrite: () => void;
 }
 
+/**
+ * How long one snapshot request may take before it is asked again. Normal
+ * replies take well under a second; Chrome's own busy retries take up to ~5 s.
+ */
+export const SNAPSHOT_REQUEST_TIMEOUT_MS = 8_000;
+
 function tabRankingSignature(tab: TabInfo): string {
   return [
     tab.id ?? "",
@@ -168,6 +174,9 @@ export function useSearchSnapshot(cache?: SearchSnapshotCache): SearchSnapshotSt
         .catch((error) => debugError("Could not load todos:", error));
     };
 
+    // Each request is numbered; an answer older than the one shown is dropped.
+    let requested = 0;
+    let shown = 0;
     const load = () => {
       if (cancelled) {
         return;
@@ -177,11 +186,25 @@ export function useSearchSnapshot(cache?: SearchSnapshotCache): SearchSnapshotSt
         return;
       }
       inFlight = true;
+      const request = ++requested;
+      let settled = false;
+      // A reply that never comes (the background's queue stuck behind one
+      // Chrome call) must not hold the list on "Loading…" for good, nor make
+      // it ignore every later change: give up on it and ask again.
+      const timeout = setTimeout(() => {
+        if (settled || cancelled) return;
+        settled = true;
+        debugError("Search data request timed out; asking again.");
+        inFlight = false;
+        queued = false;
+        load();
+      }, SNAPSHOT_REQUEST_TIMEOUT_MS);
       sendExtensionMessage({ type: "getSnapshot" })
         .then((snapshot) => {
-          if (cancelled) {
+          if (cancelled || request < shown) {
             return;
           }
+          shown = request;
           const nextTabs = snapshot.tabs.filter(isActivatableTab);
           setTabs((current) => (sameRankingTabs(current, nextTabs) ? current : nextTabs));
           setSpaces((current) =>
@@ -196,11 +219,17 @@ export function useSearchSnapshot(cache?: SearchSnapshotCache): SearchSnapshotSt
         })
         .catch((error) => {
           debugError("Could not load search data:", error);
-          if (!cancelled) {
+          if (!cancelled && request >= shown) {
             setLoadError("Unable to load tabs. Make sure the extension is enabled in Zen Browser.");
           }
         })
         .finally(() => {
+          clearTimeout(timeout);
+          // A request given up on has already handed over to a newer one.
+          if (settled) {
+            return;
+          }
+          settled = true;
           inFlight = false;
           if (cancelled) {
             return;

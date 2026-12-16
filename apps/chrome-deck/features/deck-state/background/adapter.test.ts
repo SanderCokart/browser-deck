@@ -42,6 +42,10 @@ function fakeChrome() {
     saveShot: vi.fn(async (id) => {
       calls.push(`shot ${id}`);
     }),
+    shotIds: vi.fn(async () => [] as string[]),
+    removeShots: vi.fn(async (ids) => {
+      calls.push(`unshot ${ids.join(",")}`);
+    }),
     placeholderUrl: (id, title) => `stale:${id}:${title}`,
     tabWindow: vi.fn(async () => 1),
     sleep: vi.fn(async () => undefined),
@@ -49,13 +53,19 @@ function fakeChrome() {
   return { port, calls };
 }
 
-function adapterWith(start = model(), chrome = fakeChrome()) {
+function adapterWith(
+  start = model(),
+  chrome = fakeChrome(),
+  areas = {
+    local: memoryArea({ [DECK_STATE_KEY]: start.state }),
+    session: memoryArea({ [DECK_SESSION_KEY]: start.session }),
+  },
+  onChange?: () => void,
+) {
   let id = 0;
   const deck = createDeckAdapter({
-    areas: {
-      local: memoryArea({ [DECK_STATE_KEY]: start.state }),
-      session: memoryArea({ [DECK_SESSION_KEY]: start.session }),
-    },
+    areas,
+    ...(onChange ? { onChange } : {}),
     chrome: chrome.port,
     now: () => 1_000_000 + id * 1000,
     newId: () => `id-${++id}`,
@@ -107,6 +117,62 @@ describe("deck adapter", () => {
       index: 3,
     });
     expect((await deck.read()).session.placeholders).toEqual({ 500: { deckTabId: "a", windowId: 1 } });
+  });
+
+  it("deletes a placeholder's screenshot once the placeholder is gone", async () => {
+    const start = model({
+      tabs: [normal("a", "s1"), normal("b", "s1")],
+      links: { a: 100 },
+      windows: { 1: "s1", 2: "s1" },
+      active: { 1: 100 },
+      placeholders: { 200: ["b", 1] },
+    });
+    const { deck, chrome } = adapterWith(start);
+    await deck.dispatch({ type: "chromeTabRemoved", chromeTabId: 200, windowClosing: false });
+    expect(chrome.port.removeShots).toHaveBeenCalledWith(["b"]);
+    expect((await deck.read()).session.placeholders).toEqual({});
+  });
+
+  it("keeps a screenshot while its Deck tab still has a placeholder", async () => {
+    const start = model({
+      tabs: [normal("a", "s1")],
+      links: { a: 100 },
+      windows: { 1: "s1", 2: "s1" },
+      active: { 1: 100 },
+      focused: 2,
+    });
+    const { deck, chrome } = adapterWith(start);
+    await deck.dispatch({ type: "open", deckTabId: "a", windowId: 2 });
+    expect(chrome.port.removeShots).not.toHaveBeenCalled();
+  });
+
+  it("sweeps screenshots no placeholder needs when the worker starts", async () => {
+    const chrome = fakeChrome();
+    vi.mocked(chrome.port.shotIds).mockResolvedValue(["b", "gone-1", "gone-2"]);
+    const start = model({ tabs: [normal("b", "s1")], windows: { 1: "s1" }, placeholders: { 200: ["b", 1] } });
+    const { deck } = adapterWith(start, chrome);
+    await deck.read();
+    expect(chrome.port.removeShots).toHaveBeenCalledWith(["gone-1", "gone-2"]);
+  });
+
+  it("still runs effects and tells the lists when the model cannot be saved", async () => {
+    const start = model({ tabs: [normal("a", "s1")], windows: { 1: "s1" } });
+    const full = (key: string, value: unknown): StorageArea => ({
+      get: async () => ({ [key]: structuredClone(value) }),
+      set: async () => {
+        throw new Error("Session storage quota bytes exceeded. Values were not stored.");
+      },
+    });
+    const onChange = vi.fn();
+    const areas = {
+      local: full(DECK_STATE_KEY, start.state),
+      session: full(DECK_SESSION_KEY, start.session),
+    };
+    const { deck, chrome } = adapterWith(start, fakeChrome(), areas, onChange);
+    await deck.dispatch({ type: "open", deckTabId: "a", windowId: 1 });
+    expect(chrome.calls).toContain("create https://x.test/a in 1");
+    expect(onChange).toHaveBeenCalled();
+    expect((await deck.read()).session.links.a).toEqual({ chromeTabId: 500, windowId: 1 });
   });
 
   it("a failing effect does not stop the ones after it", async () => {
