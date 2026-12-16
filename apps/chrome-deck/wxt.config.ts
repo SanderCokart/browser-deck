@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { defineConfig } from "wxt";
+import { manifestCommands } from "./features/shortcuts/commands";
 
 const require = createRequire(import.meta.url);
 const packageDir = (name: string) => dirname(require.resolve(`${name}/package.json`));
@@ -48,36 +49,8 @@ export default defineConfig({
     host_permissions: ["http://*/*", "https://*/*"],
     // The overlay frames the search page inside web pages.
     web_accessible_resources: [{ resources: ["popup.html"], matches: ["<all_urls>"] }],
-    commands: {
-      // In-page overlay; toolbar popup where scripts cannot run, except Deck NTP.
-      "show-omnibar": {
-        suggested_key: { default: "Alt+F" },
-        description: "Open the tab search",
-      },
-      // No suggested_key: Chrome rejects Ctrl+W there. Bind it by hand at
-      // chrome://extensions/shortcuts to replace Chrome's tab close.
-      "close-or-unload": { description: "Close tab (unloads Zen pins instead)" },
-      // Toolbar click still opens the popup. Chrome only applies suggested_key
-      // on first install; set it again at chrome://extensions/shortcuts if needed.
-      "open-side-panel": {
-        suggested_key: { default: "Alt+S" },
-        description: "Open the Chrome Deck side panel",
-      },
-      // Chrome refuses Ctrl+Alt combinations (they clash with AltGr), so the
-      // space shortcuts suggest Alt+Shift+arrows. Four suggested keys at most.
-      // Zen's Alt+T and Alt+R. Chrome takes 4 suggested keys at most, so
-      // these are bound once in chrome://extensions/shortcuts.
-      "set-tab-timer": { description: "Set a timer on the current tab (Alt+T)" },
-      "rename-tab": { description: "Rename the current tab (Alt+R)" },
-      "next-space": {
-        suggested_key: { default: "Alt+Shift+Right" },
-        description: "Switch to the next space",
-      },
-      "previous-space": {
-        suggested_key: { default: "Alt+Shift+Left" },
-        description: "Switch to the previous space",
-      },
-    },
+    // Order, keys and Chrome's limits: features/shortcuts/commands.ts.
+    commands: manifestCommands(),
   },
   dev: {
     reloadCommand: false,

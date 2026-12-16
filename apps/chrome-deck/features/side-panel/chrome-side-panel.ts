@@ -1,4 +1,5 @@
 import { PanelToggle } from "./panel-toggle";
+import { COMMAND } from "@/features/shortcuts/commands";
 
 /** Chrome 114+ `sidePanel` is not on WXT's `browser` types. */
 type SidePanelOpenOptions = { windowId: number } | { tabId: number };
@@ -153,7 +154,7 @@ export function registerOpenSidePanelCommand(): void {
     }
   ).chrome?.commands;
   commands?.onCommand.addListener((command, tab) => {
-    if (command !== "open-side-panel") return;
+    if (command !== COMMAND.sidePanel) return;
     toggleSidePanelFromGesture(tab);
   });
 }

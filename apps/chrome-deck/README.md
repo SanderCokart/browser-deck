@@ -115,19 +115,24 @@ is planned.
 2. **Bind the shortcuts Chrome will not set for you.** Open
    `chrome://extensions/shortcuts`:
 
-   | Command                              | Bind to                       | What it does                                                 |
-   | :----------------------------------- | :---------------------------- | :----------------------------------------------------------- |
-   | Open the tab search                  | `Alt+F`                       | Opens the Deck search over the current page                  |
-   | Open the Chrome Deck side panel      | `Alt+S`                       | Toggles the side panel tab list                              |
-   | Close tab (unloads Zen pins instead) | `Ctrl+W`                      | Closes tabs the Deck way: a pin unloads, a normal tab closes |
-   | Set a timer on the current tab       | `Alt+T`                       | Opens the timer window                                       |
-   | Rename the current tab               | `Alt+R`                       | Names the tab in Deck                                        |
-   | Switch to the next / previous space  | `Alt+Shift+→` / `Alt+Shift+←` | Moves between Deck spaces                                    |
+   | Command (as Chrome lists it)                 | Bind to       | What it does                                                 |
+   | :------------------------------------------- | :------------ | :----------------------------------------------------------- |
+   | Open the tab search (Alt+F)                  | `Alt+F`       | Opens the Deck search over the current page                  |
+   | Open or close the side panel (Alt+S)         | `Alt+S`       | Toggles the side panel tab list                              |
+   | Close the tab, or unload a pin (Ctrl+W)      | `Ctrl+W`      | Closes tabs the Deck way: a pin unloads, a normal tab closes |
+   | Switch to the next space (Alt+Shift+→)       | `Alt+Shift+→` | Moves to the next Deck space                                 |
+   | Switch to the previous space (Alt+Shift+←)   | `Alt+Shift+←` | Moves to the previous Deck space                             |
+   | Rename the current tab (Alt+R)               | `Alt+R`       | Names the tab in Deck                                        |
+   | Set a timer on the current tab (Alt+T)       | `Alt+T`       | Opens the timer window                                       |
 
-   Chrome refuses `Alt+F` as a suggested key on Windows (it is Chrome's own
-   menu key) and refuses `Ctrl+W` outright, so those two are always a manual
-   step. Until they are bound, the search shows a **Shortcuts not set** bar
-   with a button straight to the shortcuts page.
+   Each command names its key, so the page tells you what to type. Chrome
+   suggests `Alt+S` and the space keys itself, refuses `Alt+F` on Windows
+   (it is Chrome's own menu key) and `Ctrl+W` outright, and takes only four
+   suggested keys, so `Alt+R` and `Alt+T` are manual too. Until every key is
+   bound, the search shows a **Shortcuts not set** bar naming the missing
+   ones, with a button straight to the shortcuts page. Coming from Chrome
+   Deck 1.0.0: the commands were renamed to fix their order, so keys you set
+   by hand need setting once more.
 3. **Pin the toolbar icon** (optional, recommended): on `chrome://` pages and
    the Web Store, where the overlay cannot be injected, `Alt+F` falls back to
    the toolbar popup hanging from this icon.
@@ -937,14 +942,15 @@ both browsers at once.
 
 Bind these at `chrome://extensions/shortcuts`:
 
-| Keys                          | Action                                   |
-| :---------------------------- | :--------------------------------------- |
-| `Alt+F`                       | Open / close the tab search              |
-| `Alt+S`                       | Open / close the side panel              |
-| `Ctrl+W`                      | Close the tab the Deck way (pins unload) |
-| `Alt+T`                       | Set a timer on the current tab           |
-| `Alt+R`                       | Rename the current tab                   |
-| `Alt+Shift+→` / `Alt+Shift+←` | Next / previous space                    |
+| Keys          | Action                                   |
+| :------------ | :--------------------------------------- |
+| `Alt+F`       | Open / close the tab search              |
+| `Alt+S`       | Open / close the side panel              |
+| `Ctrl+W`      | Close the tab the Deck way (pins unload) |
+| `Alt+Shift+→` | Next space                               |
+| `Alt+Shift+←` | Previous space                           |
+| `Alt+R`       | Rename the current tab                   |
+| `Alt+T`       | Set a timer on the current tab           |
 
 In the search: `↑`/`↓` move, `←`/`→` jump, `Tab` switches pane, `Enter`
 opens, `Escape` closes, `Shift+Enter` runs a `>` command, a web search, or

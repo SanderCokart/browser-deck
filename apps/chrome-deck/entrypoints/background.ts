@@ -42,6 +42,7 @@ import {
   registerOverlayWhoosh,
 } from "@/features/search/overlay-whoosh";
 import { registerChromeBridge } from "@/features/bridge/background/chrome-bridge";
+import { COMMAND } from "@/features/shortcuts/commands";
 
 const MENU_SIDE_PANEL = "chrome-deck-open-side-panel";
 
@@ -111,16 +112,16 @@ export default defineBackground(() => {
   });
 
   browser.commands.onCommand.addListener((command) => {
-    if (command === "close-or-unload") void deckCtrlW();
-    if (command === "next-space") void deckStepSpace(1);
-    if (command === "rename-tab") void deckRenameActiveTab();
-    if (command === "set-tab-timer") {
+    if (command === COMMAND.close) void deckCtrlW();
+    if (command === COMMAND.nextSpace) void deckStepSpace(1);
+    if (command === COMMAND.rename) void deckRenameActiveTab();
+    if (command === COMMAND.timer) {
       void browser.tabs
         .query({ active: true, lastFocusedWindow: true })
         .then(([tab]) => (tab?.id != null ? openTimerPopup(tab.id) : undefined));
     }
-    if (command === "previous-space") void deckStepSpace(-1);
-    if (command === "show-omnibar") void toggleOmnibar();
+    if (command === COMMAND.previousSpace) void deckStepSpace(-1);
+    if (command === COMMAND.search) void toggleOmnibar();
   });
   // Native chrome.commands so the active tab is still on the user gesture.
   registerOpenSidePanelCommand();
