@@ -120,12 +120,16 @@ URL** are in its context menu, as in Zen.
 **Where you land** (observed in Zen, 2026-12-11). "Most recent" means
 most recently used, within the same space.
 
-1. Closing a **normal** tab: the most recent other normal tab, loaded or
-   not (an unloaded one loads). Pins are never the landing spot here, even
-   loaded ones. No normal tab left: Deck's New Tab page.
-2. Unloading a **pin**: the most recent tab among the normal tabs and the
-   **loaded** pins. Unloaded pins are never the landing spot. None left:
+**Chrome differs from Zen (2026-12-16): only loaded tabs are landing
+spots.** Zen also lands on (and loads) unloaded normal tabs, but in Chrome
+those are mostly tabs the browser closed (a restart keeps the rows), so
+Ctrl+W reopened them one by one, like walking back through history.
+
+1. Closing a **normal** tab: the most recent other **loaded** normal tab.
+   Pins are never the landing spot here, even loaded ones. None left:
    Deck's New Tab page.
+2. Unloading a **pin**: the most recent **loaded** tab among the normal
+   tabs, pins and essentials. None left: Deck's New Tab page.
 
 Zen checks behind each rule:
 

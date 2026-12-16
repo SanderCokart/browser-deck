@@ -129,18 +129,52 @@ describe("story 4: Ctrl+W lands where Zen lands", () => {
     expect(run(start, [ctrlW(101)]).effects[0]).toEqual({ kind: "openNewTab", windowId: 1 });
   });
 
-  it("loads an unloaded normal tab to land on it", () => {
+  it("never loads an unloaded normal tab to land on it: New Tab page instead", () => {
     const start = model({
       tabs: [normal("N1", "s1", 20), normal("N2", "s1", 10)],
       links: { N1: 100 },
     });
-    expect(run(start, [ctrlW(100)]).effects[0]).toEqual({
-      kind: "createTab",
-      deckTabId: "N2",
-      windowId: 1,
-      url: "https://x.test/N2",
-      active: true,
+    expect(run(start, [ctrlW(100)]).effects[0]).toEqual({ kind: "openNewTab", windowId: 1 });
+  });
+
+  it("passes over unloaded tabs to the most recent loaded one", () => {
+    const start = model({
+      tabs: [normal("N1", "s1", 30), normal("N2", "s1", 20), normal("N3", "s1", 10)],
+      links: { N1: 100, N3: 102 },
     });
+    expect(run(start, [ctrlW(100)]).effects[0]).toEqual({
+      kind: "activateTab",
+      chromeTabId: 102,
+      windowId: 1,
+    });
+  });
+
+  it("after a browser restart, Ctrl+W on the only open tab reopens none of the saved tabs", () => {
+    // Chrome restarted: the normal rows survive in Deck, unloaded; the user
+    // opened only the essential.
+    const start = model({
+      tabs: [essential("E", 5), normal("article", "s1", 40), normal("issue", "s1", 30)],
+      links: { E: 105 },
+    });
+    const { effects } = run(start, [ctrlW(105)]);
+    expect(effects).toEqual([
+      { kind: "openNewTab", windowId: 1 },
+      { kind: "removeTab", chromeTabId: 105 },
+    ]);
+    expect(effects.some((effect) => effect.kind === "createTab")).toBe(false);
+  });
+
+  it("closing the tab in Chrome itself lands on a loaded tab only, too", () => {
+    const start = model({
+      tabs: [normal("N1", "s1", 20), normal("N2", "s1", 10)],
+      links: { N1: 100 },
+      active: { 1: 100 },
+    });
+    const { effects } = run(start, [
+      { type: "chromeTabRemoved", chromeTabId: 100, windowClosing: false, wasActive: true },
+    ]);
+    expect(effects.some((effect) => effect.kind === "createTab")).toBe(false);
+    expect(effects[0]).toEqual({ kind: "openNewTab", windowId: 1 });
   });
 
   it("counts a loaded essential as a landing spot after unloading a pin", () => {
@@ -164,28 +198,24 @@ describe("story 4: Ctrl+W lands where Zen lands", () => {
     expect(run(start, [ctrlW(100)]).effects[0]).toEqual({ kind: "openNewTab", windowId: 1 });
   });
 
-  it("spamming Ctrl+W closes the normal tabs one by one and ends on New Tab", () => {
+  it("spamming Ctrl+W closes the open tabs one by one, ends on New Tab, reopens nothing", () => {
     const start = model({
       tabs: [
         pinned("P", "s1", 1),
         normal("N1", "s1", 30),
         normal("N2", "s1", 20),
+        normal("closed", "s1", 15),
         normal("N3", "s1", 10),
       ],
-      links: { N1: 101 },
+      links: { N1: 101, N2: 102, N3: 103 },
     });
-    // Each press: Deck opens the next tab, Chrome reports its id, the next press closes it.
-    const { model: after, perEvent } = run(start, [
-      ctrlW(101),
-      { type: "linked", deckTabId: "N2", chromeTabId: 102, windowId: 1 },
-      ctrlW(102),
-      { type: "linked", deckTabId: "N3", chromeTabId: 103, windowId: 1 },
-      ctrlW(103),
-    ]);
-    expect(perEvent[0]?.[0]).toMatchObject({ kind: "createTab", deckTabId: "N2" });
-    expect(perEvent[2]?.[0]).toMatchObject({ kind: "createTab", deckTabId: "N3" });
-    expect(perEvent[4]?.[0]).toEqual({ kind: "openNewTab", windowId: 1 });
-    expect(ids(after.state.tabs)).toEqual(["P"]);
+    const { model: after, perEvent, effects } = run(start, [ctrlW(101), ctrlW(102), ctrlW(103)]);
+    expect(perEvent[0]?.[0]).toEqual({ kind: "activateTab", chromeTabId: 102, windowId: 1 });
+    expect(perEvent[1]?.[0]).toEqual({ kind: "activateTab", chromeTabId: 103, windowId: 1 });
+    expect(perEvent[2]?.[0]).toEqual({ kind: "openNewTab", windowId: 1 });
+    expect(effects.some((effect) => effect.kind === "createTab")).toBe(false);
+    // The unloaded row stays listed; it was never reopened.
+    expect(ids(after.state.tabs)).toEqual(["P", "closed"]);
   });
 
   it("does nothing on Deck's New Tab (no Deck tab behind the Chrome tab)", () => {

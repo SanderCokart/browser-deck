@@ -1,11 +1,16 @@
 /**
- * Where Ctrl+W lands, taken from Zen (plan story 4). "Most recent" is the
+ * Where Ctrl+W lands, adapted from Zen (plan story 4). "Most recent" is the
  * highest `lastUsed` within the space; ties keep list order.
  *
- * 1. Closing a normal tab: the most recent other normal tab, loaded or not.
- *    Pins are never the landing spot, even loaded ones.
- * 2. Unloading a pin or essential: the most recent tab among the normal tabs
- *    and the loaded pins and essentials. Unloaded pins are never the spot.
+ * Only tabs open in Chrome are landing spots. Zen also lands on unloaded
+ * tabs, but in Chrome an unloaded normal tab is usually one the browser
+ * closed (a restart keeps the rows): landing there reopened them one by one,
+ * so Ctrl+W seemed to walk back through closed tabs.
+ *
+ * 1. Closing a normal tab: the most recent other loaded normal tab. Pins are
+ *    never the landing spot, even loaded ones.
+ * 2. Unloading a pin or essential: the most recent loaded tab, normal tab,
+ *    pin or essential.
  *
  * `undefined` means Deck's New Tab page.
  */
@@ -23,9 +28,8 @@ export type LandingInput = {
 
 export function ctrlWLanding({ leaving, spaceTabs, isLoaded, excludeIds }: LandingInput): DeckTab | undefined {
   const candidates = spaceTabs.filter((tab) => {
-    if (tab.id === leaving.id || excludeIds?.has(tab.id)) return false;
-    if (tab.kind === "normal") return true;
-    return leaving.kind !== "normal" && isLoaded(tab.id);
+    if (tab.id === leaving.id || excludeIds?.has(tab.id) || !isLoaded(tab.id)) return false;
+    return tab.kind === "normal" || leaving.kind !== "normal";
   });
   let best: DeckTab | undefined;
   for (const tab of candidates) {
