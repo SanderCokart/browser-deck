@@ -17,10 +17,19 @@ export interface GroupEditorProps {
   onSave: (group: HostOverrideGroup, scope: HostOverrideScope) => Promise<string | undefined>;
   onDelete: () => void;
   onCancel: () => void;
+  /** False when the browser can only route every tab: the scope switch is then left out. */
+  allowTabScope?: boolean;
 }
 
 /** Edits a group's label, IP and scope. Changing the scope moves it to the other list. */
-export function GroupEditor({ group, scope, onSave, onDelete, onCancel }: GroupEditorProps) {
+export function GroupEditor({
+  group,
+  scope,
+  onSave,
+  onDelete,
+  onCancel,
+  allowTabScope = true,
+}: GroupEditorProps) {
   const labelRef = useRef<HTMLInputElement>(null);
   const [label, setLabel] = useState(group.description);
   const [ip, setIp] = useState(group.ip);
@@ -88,12 +97,14 @@ export function GroupEditor({ group, scope, onSave, onDelete, onCancel }: GroupE
           onInput={(event) => update(() => setIp(event.currentTarget.value))}
         />
       </div>
-      <Segmented
-        label="Where this group applies"
-        options={SCOPE_OPTIONS}
-        value={nextScope}
-        onChange={(next) => update(() => setNextScope(next))}
-      />
+      {allowTabScope && (
+        <Segmented
+          label="Where this group applies"
+          options={SCOPE_OPTIONS}
+          value={nextScope}
+          onChange={(next) => update(() => setNextScope(next))}
+        />
+      )}
       {error && (
         <p class="text-zen-danger m-0 text-[length:var(--zen-text-sm)]" role="alert">
           {error}

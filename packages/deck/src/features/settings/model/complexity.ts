@@ -199,6 +199,7 @@ export function gridsVisible(
 export type SettingsCapabilityId =
   | "grids"
   | "hosts"
+  | "tabHostOverrides"
   | "mcp"
   | "nestedFolders"
   | "overlayPinnedSources";
@@ -208,15 +209,21 @@ export type SettingsCapabilities = Record<SettingsCapabilityId, boolean>;
 export const ZEN_SETTINGS_CAPABILITIES: SettingsCapabilities = {
   grids: true,
   hosts: true,
+  tabHostOverrides: true,
   mcp: true,
   nestedFolders: true,
   overlayPinnedSources: true,
 };
 
-/** Chrome has Deck's own spaces and essentials and its own MCP bridge; no hosts experiment or nested folders. */
+/**
+ * Chrome has Deck's own spaces and essentials and its own MCP bridge, but no
+ * nested folders. Its proxy API cannot see which tab a request comes from, so
+ * host overrides apply to every tab.
+ */
 export const CHROME_SETTINGS_CAPABILITIES: SettingsCapabilities = {
   grids: true,
-  hosts: false,
+  hosts: true,
+  tabHostOverrides: false,
   mcp: true,
   nestedFolders: false,
   overlayPinnedSources: false,

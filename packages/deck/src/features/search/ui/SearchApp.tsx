@@ -1490,7 +1490,11 @@ export function SearchApp({
                 )}
                 {displaySettings.hosts && (
                   <TooltipButton
-                    label="Host overrides for this tab"
+                    label={
+                      settingsCapabilities.tabHostOverrides
+                        ? "Host overrides for this tab"
+                        : "Host overrides"
+                    }
                     tooltip="Hosts"
                     class={cn(iconButtonClass, "relative")}
                     aria-pressed={swapsViews ? hostsOpen : undefined}
@@ -1587,6 +1591,7 @@ export function SearchApp({
                     }).then(requestClose);
                   }}
                   onSelectHostTab={(tabId) => setView({ kind: "hosts", tabId })}
+                  tabHostOverrides={settingsCapabilities.tabHostOverrides}
                 />
               )}
 

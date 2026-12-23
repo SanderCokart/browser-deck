@@ -83,6 +83,7 @@ where Zen's native spaces already answer differently: by-issue grouping,
 - [Gaps](#gaps)
 - [Sound](#sound)
 - [Reuse an open tab](#reuse-an-open-tab)
+- [Host overrides](#host-overrides)
 - [AI agents (MCP)](#ai-agents-mcp)
 
 </details>
@@ -815,9 +816,9 @@ make them, with no save button.
 - **Data** wipes the extension's storage when you want a clean slate.
   Uninstalling does not clear it, so onboarding would not run again.
 
-Host overrides are a Zen Deck feature and stay hidden here. In the Dev
-preset, the **AI agents (MCP)** module pairs this browser with Chrome
-Deck's MCP server (see [AI agents (MCP)](#ai-agents-mcp)).
+The Dev preset also turns on [host overrides](#host-overrides) and the
+**AI agents (MCP)** module, which pairs this browser with Chrome Deck's MCP
+server (see [AI agents (MCP)](#ai-agents-mcp)).
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/complexity-settings.png"><img src="docs/screenshots/complexity-settings.png" alt="The complexity module: preset slider and a switch per feature" width="100%" /></picture>
@@ -912,6 +913,40 @@ second copy.
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/external-links-settings.png"><img src="docs/screenshots/external-links-settings.png" alt="The Reuse tab setting" width="100%" /></picture>
 </p>
 
+### Host overrides
+
+Send hostnames to an IP you choose, like a hosts file you can switch on and
+off: `app.example.com` goes to your staging server while the address,
+certificate check and cookies stay those of `app.example.com`. Turn on
+**Host overrides** in Settings (part of the Dev preset), then open the editor
+with the ⇄ button beside the search field or **Host overrides…** in a tab's
+menu. `*.example.com` covers every subdomain, **Paste hosts file** imports
+existing lines, and the toolbar icon shows ⇄ while a route is on.
+
+**It needs the local server.** A Chrome extension cannot run a proxy itself,
+so the routed traffic goes through `chrome-deck-mcp.mjs`, the same program
+that serves [AI agents](#ai-agents-mcp). Pair it once as described there. If
+your AI client already runs it, there is nothing more to start. Without an AI
+client, run it on its own:
+
+```bash
+CHROME_BRIDGE_TOKEN=<token> node <path-to>/chrome-deck-mcp.mjs --no-mcp
+```
+
+Good to know:
+
+- **Routes apply to every tab.** Zen Deck can route a single tab; Chrome does
+  not tell an extension which tab a request comes from.
+- **No server, no page.** While the server is not running, routed hosts fail
+  to load (`ERR_PROXY_CONNECTION_FAILED`) instead of quietly reaching the real
+  server. Turn the route off to go back to normal.
+- **While a route is on, Deck decides Chrome's proxy.** Hosts you did not
+  route connect directly, so a company or system proxy is skipped until every
+  route is off. If another extension controls the proxy, the editor says so.
+- `localhost` and `*.localhost` cannot be routed: Chrome never sends them to
+  a proxy.
+- Incognito windows use the routes only with **Allow in Incognito** on.
+
 ### AI agents (MCP)
 
 Claude, Cursor and other MCP clients can drive this same deck through
@@ -1003,7 +1038,8 @@ limit:
   its override) the stock New Tab page; the popup stands in there.
 - Deck names do not appear in Chrome's tab strip — Chrome has no API for
   that. Titles there are the pages' own.
-- Host overrides are a Zen Deck-only feature (Zen's experiment APIs).
+- [Host overrides](#host-overrides) apply to every tab, never to one, and
+  need the local `chrome-deck-mcp.mjs` server running.
 - AI-agent (MCP) control runs through the separate `chrome-mcp` server,
   opt-in in Settings (Dev preset) with a token; nothing connects until
   you pair it.

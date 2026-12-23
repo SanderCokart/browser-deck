@@ -48,6 +48,10 @@ export default defineConfig({
       // Overlay open/close whoosh: the iframe and host page cannot start
       // Web Audio from Alt+F (no user gesture). Offscreen AUDIO_PLAYBACK can.
       "offscreen",
+      // Host overrides: a PAC script sends the hostnames the user routes to
+      // the proxy in the local MCP server. Chrome does not allow this one to
+      // be optional. Only set while a route is on.
+      "proxy",
     ],
     // <all_urls>, not just http/https: tabs.captureVisibleTab (an unloaded
     // tab's placeholder screenshot) refuses anything less without a user

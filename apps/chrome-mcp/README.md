@@ -3,8 +3,9 @@
 Lets Claude, Cursor and other MCP clients drive the same Deck the Chrome Deck
 search uses: spaces, folders, tabs (loaded and unloaded), timers, tab todos,
 tabless custom todos, traffic-light colors, tags, pinned URLs, GitHub/GitLab
-labels — addressed by Deck tab id throughout. Host overrides stay in the
-extension UI (they are Zen Deck-only). Layout create/rename/move is one tool
+labels — addressed by Deck tab id throughout. It also runs the
+proxy behind Chrome Deck's [host overrides](#host-overrides), which are
+edited in the extension, not by agents. Layout create/rename/move is one tool
 (`chrome_apply_patch`); close, delete, and the rest take ids.
 
 ```
@@ -17,7 +18,7 @@ browsers can be driven at once. It is the twin of Zen Deck's server: same stdio 
 and port takeover — adapted where Chrome differs: Deck tab ids instead
 of browser tab ids, flat folders, essentials/pins as Deck state, and an
 offscreen-document socket because the MV3 worker sleeps. Zen Deck-only:
-host overrides. Chrome Deck-only: Deck-owned spaces/essentials,
+per-tab host overrides. Chrome Deck-only: Deck-owned spaces/essentials,
 unload-keeps-the-row, by-issue grouping tools. The server listens on loopback only. The
 extension dials in from its offscreen document (the MV3 worker cannot hold
 a socket) and must present a token you generate in its settings, so nothing
@@ -281,6 +282,28 @@ Deck IDs are stable across reloads and restarts — that is the point of Deck-ow
 
 Each node in the result is `created`, `patched`, `moved` or `failed`, with the resolved id. `dryRun: true` returns that plan without changing Chrome. Nested children do not need `spaceId` or `folderId`. New tabs need a `url`. Patching an existing tab does not change its URL.
 
+## Host overrides
+
+A Chrome extension cannot change how a hostname resolves or listen on a port,
+so this server runs a small HTTP proxy for it on `127.0.0.1:47654`. It listens
+only while a route is on in Chrome Deck. HTTPS is tunnelled without being
+decrypted. It serves only the hostnames in Chrome Deck's routes, and only at
+the IP chosen for them.
+
+To use host overrides without an MCP client, run the server on its own. It
+keeps going until you stop it:
+
+```bash
+CHROME_BRIDGE_TOKEN=<token> node <home>/.chrome-deck/chrome-deck-mcp.mjs --no-mcp
+```
+
+If an MCP client starts its own server later, that one takes the bridge and
+the routes over, and this one takes them back once the client exits.
+
+With the server on another machine over SSH, add
+`LocalForward 47654 127.0.0.1:47654` to the tunnel. Routed traffic then leaves
+from that machine.
+
 ## Behaviour worth knowing
 
 - **Folders are flat and hold a section each.** A tab filed into a pinned folder is a pin; into a normal folder, a normal tab. A folder nested under a folder in a patch lands as a sibling in the same space.
@@ -312,10 +335,10 @@ Each node in the result is `created`, `patched`, `moved` or `failed`, with the r
 
 - Releases attach `dist/chrome-deck-mcp.mjs` next to the extension zip (see `apps/chrome-deck/scripts/release.mjs`); `scripts/build.mjs` stamps the package version into it.
 - `pnpm build` at the repo root, or `pnpm --filter chrome-mcp build` here, bundles the server to `dist/chrome-deck-mcp.mjs`. Point your client at that path.
-- `src/server.ts` is the entry point, `src/tools.ts` defines the tools, and `src/bridge-server.ts` is the WebSocket side.
+- `src/server.ts` is the entry point, `src/tools.ts` defines the tools, and `src/bridge-server.ts` is the WebSocket side, and `src/host-proxy.ts` is the host-override proxy.
 - The wire protocol shared with the extension lives in `@browser-deck/deck/shared/messaging/chrome-bridge-protocol`. The extension side is `apps/chrome-deck/features/bridge/` (offscreen WebSocket client plus Deck-state command handlers).
 - To add an operation: add a command to `chromeBridgeCommandSchema`, handle it in `chrome-bridge-commands.ts`, then register a tool in `src/tools.ts`.
-- End-to-end check against the real extension: `pnpm --filter chrome-deck verify:mcp` builds both, loads Chrome Deck unpacked in Chromium, pairs a token, and drives representative tools over stdio.
+- End-to-end check against the real extension: `pnpm --filter chrome-deck verify:mcp` builds both, loads Chrome Deck unpacked in Chromium, pairs a token, and drives representative tools over stdio. `verify:hosts` does the same for host overrides.
 
 Credits: fork of [Anton Dobrovinskiy's Zen Tab Search](https://github.com/AntonDobrovinskiy/Zen-Tab-Search)
 (MIT), through Zen Deck. UI kit and sounds: [Shu Ding's SPEC-01](https://github.com/shuding/spec-01).

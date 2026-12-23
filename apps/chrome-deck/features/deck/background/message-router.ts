@@ -27,6 +27,10 @@ import {
 import { isAllowedTimerEnd } from "@browser-deck/deck/features/timers/model/timer";
 import { hideOmnibarFromSender } from "@/features/search/overlay-hide";
 import { playOverlayWhooshFromCommand } from "@/features/search/overlay-whoosh";
+import { TAB_SCOPE_ERROR } from "@/features/hosts/background/host-override-service";
+import { openHostOverridesPopup } from "@/features/hosts/background/popup";
+import { hostOverrides } from "@/features/hosts/background/register";
+import { getSeenHosts } from "@/features/hosts/background/seen-hosts";
 import { openTimerPopup } from "@/features/timers/background/popup";
 import { tabLabels } from "./tab-labels";
 import { tabStatuses } from "./tab-statuses";
@@ -277,6 +281,22 @@ async function handle(
       return { connected: isChromeBridgeConnected() };
     case "openTimerPopup":
       return openTimerPopup(tabRefOf(message));
+    case "getGlobalHostOverrides":
+      return hostOverrides.getOverrides();
+    case "setGlobalHostOverrides":
+      return hostOverrides.setOverrides(message.groups);
+    case "getHostProxyStatus":
+      return hostOverrides.getStatus();
+    case "getSeenHosts":
+      return getSeenHosts(message.tabId);
+    // Chrome's proxy API does not say which tab a request is from.
+    case "getHostOverrides":
+    case "getAllTabHostOverrides":
+      return [];
+    case "setHostOverrides":
+      throw new Error(TAB_SCOPE_ERROR);
+    case "openHostOverridesPopup":
+      return openHostOverridesPopup(message.tabId);
     case "openSettings":
       return handlers.openSettings();
     case "resetExtensionData":

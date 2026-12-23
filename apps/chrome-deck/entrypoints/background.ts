@@ -41,6 +41,8 @@ import {
   playOverlayWhooshFromCommand,
   registerOverlayWhoosh,
 } from "@/features/search/overlay-whoosh";
+import { forgetHostOverridesPopupWindow } from "@/features/hosts/background/popup";
+import { registerHostOverrides } from "@/features/hosts/background/register";
 import { registerChromeBridge } from "@/features/bridge/background/chrome-bridge";
 import { COMMAND } from "@/features/shortcuts/commands";
 
@@ -75,6 +77,7 @@ export default defineBackground(() => {
   void restrictStorageToTrustedContexts();
   registerOverlayWhoosh();
   registerChromeBridge();
+  registerHostOverrides();
   registerDeckMessageRouter({
     // Only tabs Deck state did not claim reach these: close/discard outright;
     // the reducer hears about a linked tab's removal through its own events.
@@ -109,6 +112,7 @@ export default defineBackground(() => {
   browser.windows.onRemoved.addListener((windowId) => {
     forgetSettingsPopupWindow(windowId);
     forgetTimerPopupWindow(windowId);
+    forgetHostOverridesPopupWindow(windowId);
   });
 
   browser.commands.onCommand.addListener((command) => {

@@ -70,7 +70,7 @@ describe("ComplexitySettings", () => {
     unmount();
   });
 
-  it("hides Chrome-unsupported toggles when those capabilities are off", () => {
+  it("shows the host override and MCP toggles in both browsers", () => {
     const { root, unmount } = mount();
     expect(root.querySelector("[data-testid='zen-complexity-grids']")).toBeTruthy();
     expect(root.querySelector("[data-testid='zen-complexity-hosts']")).toBeTruthy();
@@ -88,7 +88,7 @@ describe("ComplexitySettings", () => {
       chrome,
     );
     expect(chrome.querySelector("[data-testid='zen-complexity-grids']")).toBeTruthy();
-    expect(chrome.querySelector("[data-testid='zen-complexity-hosts']")).toBeNull();
+    expect(chrome.querySelector("[data-testid='zen-complexity-hosts']")).toBeTruthy();
     expect(chrome.querySelector("[data-testid='zen-complexity-mcp']")).toBeTruthy();
     expect(chrome.querySelector("[data-testid='zen-complexity-timers']")).toBeTruthy();
     render(null, chrome);

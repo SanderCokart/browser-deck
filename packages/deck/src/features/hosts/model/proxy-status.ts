@@ -24,7 +24,7 @@ export interface ProxyHealth {
 
 /** The footer's one-word state: error when any proxy failed, running when one is up. */
 export function summarizeProxyHealth(report: HostProxyReport): ProxyHealth {
-  const state = report.proxies.some((proxy) => proxy.lastError)
+  const state = report.problem || report.proxies.some((proxy) => proxy.lastError)
     ? "error"
     : report.proxies.some((proxy) => proxy.port)
       ? "running"

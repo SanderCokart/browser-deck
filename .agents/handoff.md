@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-16 — replaces earlier entries; git history is the log.
+Updated 2026-12-23 — replaces earlier entries; git history is the log.
 Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
 
 ## State
@@ -31,6 +31,24 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   you no longer need it.
 - **Backups:** `backup/feature-monorepo-2026-12-16`,
   `backup/main-pre-5.6.1-2026-12-16`. Don't delete blindly.
+
+## Host overrides in Chrome Deck (`feature/chrome-host-overrides`)
+
+Branched from `feature/monorepo`, not merged or released. Works end to end:
+`pnpm --filter chrome-deck verify:hosts` (real Chromium, real server).
+
+- **Bridge protocol is now 2.** The extension and `chrome-deck-mcp.mjs` must
+  ship together; a 1.0.0 server is refused with "from another release".
+- **New `proxy` permission** (cannot be optional). `verify:hosts` checks that
+  it adds no permission warning. Store and privacy texts are updated; the
+  privacy page has to be live before a store submission with this in it.
+- Fails closed by design: no `DIRECT` fallback in the PAC script.
+- The server keeps its routes when the extension's socket drops, because
+  Chrome closes the offscreen document now and then. Unpairing drops them.
+- Not in release notes yet: it is a feature, so decide 1.0.1 or 1.1.0.
+- README screenshots do not show the ⇄ button yet (`CHROME_BASE` in
+  `screenshots/scenes.ts` keeps `hosts` off).
+- Next: review and merge, then the notes.
 
 ## Naming (must know)
 

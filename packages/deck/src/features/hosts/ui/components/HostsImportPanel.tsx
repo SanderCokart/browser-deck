@@ -53,6 +53,8 @@ export interface HostsImportPanelProps {
   /** Saves the pasted routes into one list; resolves to an error message, or nothing when saved. */
   onImport: (scope: HostOverrideScope, plan: HostsImportItem[]) => Promise<string | undefined>;
   onCancel: () => void;
+  /** False when the browser can only route every tab: the scope switch is then left out. */
+  allowTabScope?: boolean;
 }
 
 /** Pastes hosts file text and previews, per hostname, what importing it would do. */
@@ -61,9 +63,10 @@ export function HostsImportPanel({
   globalGroups,
   onImport,
   onCancel,
+  allowTabScope = true,
 }: HostsImportPanelProps) {
   const [text, setText] = useState("");
-  const [scope, setScope] = useState<HostOverrideScope>("tab");
+  const [scope, setScope] = useState<HostOverrideScope>(allowTabScope ? "tab" : "global");
   const [error, setError] = useState<string>();
   const parsed = useMemo(() => parseHostsFile(text), [text]);
   const plan = useMemo(
@@ -133,15 +136,17 @@ export function HostsImportPanel({
           })}
         </ul>
       )}
-      <Segmented
-        label="Where these routes apply"
-        options={SCOPE_OPTIONS}
-        value={scope}
-        onChange={(next) => {
-          setError(undefined);
-          setScope(next);
-        }}
-      />
+      {allowTabScope && (
+        <Segmented
+          label="Where these routes apply"
+          options={SCOPE_OPTIONS}
+          value={scope}
+          onChange={(next) => {
+            setError(undefined);
+            setScope(next);
+          }}
+        />
+      )}
       {error && (
         <p class="text-zen-danger m-0 text-[length:var(--zen-text-sm)]" role="alert">
           {error}

@@ -1,13 +1,16 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { AddressInfo } from "node:net";
+import * as v from "valibot";
 import { WebSocket, WebSocketServer } from "ws";
 import {
   CHROME_BRIDGE_PORT,
   CHROME_BRIDGE_PROTOCOL_VERSION,
+  chromeHostRoutesSchema,
   parseChromeBridgeHello,
   type ChromeBridgeCommand,
   type ChromeBridgeResponse,
 } from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
+import { HostProxy } from "./host-proxy";
 
 const AUTH_TIMEOUT_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -46,6 +49,8 @@ type ListenState =
 export interface ChromeBridgeOptions {
   token: string;
   port?: number;
+  /** Port of the host-override proxy; 0 picks a free one. */
+  hostProxyPort?: number;
   version?: string;
   requestTimeoutMs?: number;
   retryMs?: Partial<typeof DEFAULT_RETRY_MS>;
@@ -177,6 +182,7 @@ export class ChromeBridge {
   readonly #log: (message: string) => void;
   readonly #pending = new Map<string, PendingRequest>();
   readonly #startedAt = new Date();
+  readonly #hostProxy: HostProxy;
   #server?: WebSocketServer;
   #client?: WebSocket;
   #state: ListenState = { kind: "starting" };
@@ -192,6 +198,7 @@ export class ChromeBridge {
     this.#requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     this.#retryMs = { ...DEFAULT_RETRY_MS, ...options.retryMs };
     this.#log = options.log ?? (() => {});
+    this.#hostProxy = new HostProxy({ port: options.hostProxyPort, log: this.#log });
   }
 
   /** The bound port once listening (port 0 picks a free one), else the requested port. */
@@ -295,6 +302,7 @@ export class ChromeBridge {
     this.#state = { kind: "closed" };
     clearTimeout(this.#retryTimer);
     this.#dropClient(new Error("The MCP server is shutting down."));
+    this.#hostProxy.close();
     this.#server?.close();
     this.#server = undefined;
   }
@@ -363,6 +371,8 @@ export class ChromeBridge {
     this.#dropClient(
       new Error("Taken over by a newer chrome-deck MCP server. Try again in a moment."),
     );
+    // The newer server gets the routes, and this proxy's port, once Chrome Deck dials it.
+    this.#hostProxy.close();
     this.#server?.close();
     this.#server = undefined;
     this.#state = { kind: "yielded", to };
@@ -471,6 +481,10 @@ export class ChromeBridge {
         return;
       }
 
+      if ((message as { type?: unknown } | null)?.type === "hostRoutes") {
+        void this.#applyHostRoutes(socket, message);
+        return;
+      }
       this.#settle(message as ChromeBridgeResponse);
     });
 
@@ -482,6 +496,22 @@ export class ChromeBridge {
         this.#log("Chrome Deck disconnected");
       }
     });
+  }
+
+  /**
+   * Hands Chrome Deck's routes to the proxy and answers with its state. The
+   * table outlives the connection: Chrome closes the extension's offscreen
+   * document now and then, and routed pages have to keep loading meanwhile.
+   */
+  async #applyHostRoutes(socket: WebSocket, message: unknown): Promise<void> {
+    const parsed = v.safeParse(chromeHostRoutesSchema, message);
+    if (!parsed.success || this.#client !== socket) {
+      return;
+    }
+    const report = await this.#hostProxy.setGroups(parsed.output.groups);
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: "hostProxyReport", id: parsed.output.id, ...report }));
+    }
   }
 
   #reject(socket: WebSocket, message: string, reason?: "protocol"): void {

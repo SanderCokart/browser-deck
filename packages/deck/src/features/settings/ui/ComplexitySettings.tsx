@@ -87,7 +87,7 @@ const SAFE_TOGGLES: readonly {
   {
     key: "hosts",
     label: "Host overrides",
-    hint: "Header button, menus, and the per-tab proxy UI.",
+    hint: "Send hostnames to an IP you choose, like a hosts file. Adds a header button and menus.",
   },
   {
     key: "fullscreen",

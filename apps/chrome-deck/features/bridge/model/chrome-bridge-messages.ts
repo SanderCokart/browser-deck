@@ -5,7 +5,11 @@
  * (shared with the overlay whoosh speaker); commands are forwarded to
  * the worker over `runtime.sendMessage`, which wakes it.
  */
-import type { ChromeBridgeCommand } from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
+import type {
+  ChromeBridgeCommand,
+  ChromeHostProxyReport,
+} from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
+import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
 
 export const CHROME_BRIDGE_START_TYPE = "chrome-bridge-start";
 export const CHROME_BRIDGE_STOP_TYPE = "chrome-bridge-stop";
@@ -13,6 +17,10 @@ export const CHROME_BRIDGE_PING_TYPE = "chrome-bridge-ping";
 export const CHROME_BRIDGE_READY_TYPE = "chrome-bridge-ready";
 export const CHROME_BRIDGE_DOWN_TYPE = "chrome-bridge-down";
 export const CHROME_BRIDGE_COMMAND_TYPE = "chrome-bridge-command";
+/** The server accepted the token: it can take host routes now. */
+export const CHROME_BRIDGE_WELCOME_TYPE = "chrome-bridge-welcome";
+/** Worker to offscreen: hand these host-override groups to the server. */
+export const CHROME_BRIDGE_HOST_ROUTES_TYPE = "chrome-bridge-host-routes";
 
 export type ChromeBridgeStartMessage = {
   type: typeof CHROME_BRIDGE_START_TYPE;
@@ -28,6 +36,16 @@ export type ChromeBridgeCommandMessage = {
 export type ChromeBridgeCommandResult =
   | { ok: true; result: unknown }
   | { ok: false; error: string };
+
+export type ChromeBridgeHostRoutesMessage = {
+  type: typeof CHROME_BRIDGE_HOST_ROUTES_TYPE;
+  groups: HostOverrideGroup[];
+};
+
+/** `error` is set when there is more to say than "not connected". */
+export type HostRoutesResult =
+  | { ok: true; report: ChromeHostProxyReport }
+  | { ok: false; error?: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -52,4 +70,10 @@ export function isChromeBridgePingMessage(raw: unknown): boolean {
 
 export function isChromeBridgeCommandMessage(raw: unknown): raw is ChromeBridgeCommandMessage {
   return isRecord(raw) && raw.type === CHROME_BRIDGE_COMMAND_TYPE && "command" in raw;
+}
+
+export function isChromeBridgeHostRoutesMessage(
+  raw: unknown,
+): raw is ChromeBridgeHostRoutesMessage {
+  return isRecord(raw) && raw.type === CHROME_BRIDGE_HOST_ROUTES_TYPE && Array.isArray(raw.groups);
 }

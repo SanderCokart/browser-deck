@@ -156,7 +156,8 @@ MCP unless you still want it for Cursor.
 - **`debugger` / remote debugging protocol** — can do almost anything to a
   page, Store policy and warnings are severe. Not for tab management.
 - **`declarativeNetRequest` / `webRequest` / `proxy`** — network rewriting.
-  Hosts in Zen; Chrome settings already hide hosts.
+  `proxy` is used after all, for host overrides (all tabs, via a PAC script
+  and the chrome-mcp server's loopback proxy).
 - **`userScripts` (Chrome 120+)** — user-supplied scripts; extra toggle on the
   extension page. Not Deck.
 - **`desktopCapture` / `tabCapture`** — screen capture.

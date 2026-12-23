@@ -188,6 +188,8 @@ export const hostProxyStatusSchema = v.object({
 export const hostProxyReportSchema = v.object({
   logPath: v.fallback(v.string(), ""),
   proxies: v.array(hostProxyStatusSchema),
+  /** Why no route can work right now, as advice for the user (Chrome's proxy is a separate program). */
+  problem: v.optional(v.string()),
 });
 
 /** One tab's own host override groups, for the view of every tab's routes. */

@@ -82,6 +82,11 @@ export interface HostOverridesPopupProps {
    * parent then passes that tab as `tabId`. Without it the popup switches tabs itself.
    */
   onSelectTab?: (tabId: number) => void;
+  /**
+   * False when the browser cannot route a single tab (Chrome): every route is
+   * then for all tabs, and the viewed tab only suggests hostnames.
+   */
+  tabScope?: boolean;
 }
 
 export function HostOverridesPopup({
@@ -89,6 +94,7 @@ export function HostOverridesPopup({
   onClose,
   embedded = false,
   onSelectTab,
+  tabScope = true,
 }: HostOverridesPopupProps) {
   const [ownTabId, setOwnTabId] = useState(initialTabId);
   useEffect(() => setOwnTabId(initialTabId), [initialTabId]);
@@ -149,7 +155,7 @@ export function HostOverridesPopup({
               .catch((reason) => debugError("Could not load the host override tab:", reason))
           : undefined,
         Promise.all([
-          validTab ? sendExtensionMessage({ type: "getHostOverrides", tabId }) : [],
+          validTab && tabScope ? sendExtensionMessage({ type: "getHostOverrides", tabId }) : [],
           sendExtensionMessage({ type: "getGlobalHostOverrides" }),
         ])
           .then(([nextTabGroups, nextGlobalGroups]) => {
@@ -163,12 +169,15 @@ export function HostOverridesPopup({
           .catch((reason) => {
             debugError("Could not load host overrides:", reason);
             if (!cancelled) {
-              setError("Make sure the extension is enabled in Zen Browser.");
+              setError("Make sure the extension is enabled.");
             }
           }),
         // Every tab's own routes, so the other tabs' mappings show here too, and
         // the active tab, which "Back to current tab" returns to.
-        sendExtensionMessage({ type: "getAllTabHostOverrides" })
+        (tabScope
+          ? sendExtensionMessage({ type: "getAllTabHostOverrides" })
+          : Promise.resolve<TabHostOverrides[]>([])
+        )
           .then(async (all) => {
             // Every tab with routes, the viewed one included, so switching tabs can
             // show the next tab's card at once and move this one into the list.
@@ -207,7 +216,7 @@ export function HostOverridesPopup({
       cancelled = true;
       unsubscribe();
     };
-  }, [tabId, validTab]);
+  }, [tabId, validTab, tabScope]);
 
   // The proxy's counters and the hosts the tab contacts change all the time, so poll.
   useEffect(() => {
@@ -408,7 +417,7 @@ export function HostOverridesPopup({
           : undefined
       }
       onCancel={() => setEditing({ kind: "none" })}
-      allowTabScope={validTab}
+      allowTabScope={validTab && tabScope}
     />
   );
 
@@ -469,16 +478,18 @@ export function HostOverridesPopup({
                 className="relative z-10"
               >
                 <TabSummary
-                  label="Routes for"
+                  label={tabScope ? "Routes for" : "Current tab"}
                   tab={tab}
                   title={tab ? formatTabDisplayTitle(tab) : "Loading tab…"}
                   badge={tab?.active === true && <NowTag />}
                 />
               </motion.div>
             )}
-            {!validTab && (
+            {(!validTab || !tabScope) && (
               <p class="text-zen-subtle m-0 text-[length:var(--zen-text-sm)]">
-                No tab in focus. Showing the routes for all tabs and each tab's own routes.
+                {tabScope
+                  ? "No tab in focus. Showing the routes for all tabs and each tab's own routes."
+                  : "Routes apply to every tab."}
               </p>
             )}
             {showBack && (
@@ -500,6 +511,7 @@ export function HostOverridesPopup({
               globalGroups={globalGroups}
               onImport={importHosts}
               onCancel={() => setImporting(false)}
+              allowTabScope={tabScope}
             />
           ) : (
             <>
@@ -537,6 +549,7 @@ export function HostOverridesPopup({
                           void deleteGroup(scope, group);
                         }}
                         onCancel={() => setEditing({ kind: "none" })}
+                        allowTabScope={tabScope}
                       />
                     ) : null
                   }
@@ -612,6 +625,12 @@ export function HostOverridesPopup({
               {error && (
                 <p class="text-zen-danger m-0 text-[length:var(--zen-text-sm)]" role="alert">
                   {error}
+                </p>
+              )}
+
+              {proxyReport.problem && (
+                <p class="text-zen-danger m-0 text-[length:var(--zen-text-sm)]" role="status">
+                  {proxyReport.problem}
                 </p>
               )}
 

@@ -22,9 +22,9 @@ export interface HarnessScene {
 }
 
 /**
- * Chrome Deck's settings capabilities hide the host-override and MCP
- * controls, so the harness keeps those flags off even on the Dev preset:
- * the shots show the product Chrome users get, with no host button.
+ * Host overrides and MCP need the local chrome-mcp server, so the harness
+ * keeps those flags off even on the Dev preset: the shots show Chrome Deck
+ * as it works on its own.
  */
 const CHROME_BASE = {
   ...applyPreset("dev"),

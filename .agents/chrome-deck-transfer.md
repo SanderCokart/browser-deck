@@ -395,9 +395,11 @@ publishing is the task.
 Check these only to record the decision. Do not implement.
 
 - [x] **N.1 Host overrides / `zenHosts` experiment**
-      Chrome: no privileged per-tab proxy. Hide the hosts (and MCP) toggle
-      via `CHROME_SETTINGS_CAPABILITIES`; stored flags still follow presets.
-      Handlers stay unsupported.
+      **Reopened and ported** on `feature/chrome-host-overrides`.
+      Chrome: all tabs only (PAC scripts cannot see the tab). A PAC script
+      points routed names at a proxy inside `apps/chrome-mcp`, because an
+      extension cannot listen on a port. Per-tab requests answer empty or
+      with an error; no "routing via" notice, the toolbar badge stands in.
 
 - [ ] **N.2 Settings file backup / `zenBackup` experiment**
       Chrome keeps `storage.local` on disable; wipe is enough.
