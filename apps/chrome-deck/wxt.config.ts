@@ -3,6 +3,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { defineConfig } from "wxt";
+import { buildHostHelper } from "chrome-host-helper/build";
+import { HOST_HELPER_FILE } from "./features/hosts/model/helper-setup";
 import { manifestCommands } from "./features/shortcuts/commands";
 
 const require = createRequire(import.meta.url);
@@ -48,11 +50,14 @@ export default defineConfig({
       // Overlay open/close whoosh: the iframe and host page cannot start
       // Web Audio from Alt+F (no user gesture). Offscreen AUDIO_PLAYBACK can.
       "offscreen",
-      // Host overrides: a PAC script sends the hostnames the user routes to
-      // the proxy in the local MCP server. Chrome does not allow this one to
-      // be optional. Only set while a route is on.
+      // Host overrides: a PAC script for the hostnames the user routes. Chrome
+      // does not allow this one to be optional. Only set while a route is on.
       "proxy",
     ],
+    // Host overrides over HTTPS: talks to the user's own helper program. Asked
+    // for when they set that up, because it carries a permission warning, which
+    // would turn the extension off for everyone who updates.
+    optional_permissions: ["nativeMessaging"],
     // <all_urls>, not just http/https: tabs.captureVisibleTab (an unloaded
     // tab's placeholder screenshot) refuses anything less without a user
     // gesture. Also covers worker-side scripting.executeScript on
@@ -68,7 +73,8 @@ export default defineConfig({
     reloadCommand: false,
   },
   hooks: {
-    "build:publicAssets": (_wxt, files) => {
+    "build:publicAssets": async (_wxt, files) => {
+      files.push({ relativeDest: HOST_HELPER_FILE, contents: await buildHostHelper() });
       for (const { file, weights } of FONT_FILES) {
         for (const weight of weights) {
           const name = `${file}-latin-${weight}-normal.woff2`;

@@ -43,6 +43,7 @@
     "@playwright/test": "^1.56.1",
     "@preact/preset-vite": "^2.10.6",
     "@tailwindcss/vite": "^4.3.3",
+    "chrome-host-helper": "workspace:*",
     "eslint": "^9.28.0",
     "sharp": "^0.34.2",
     "tailwindcss": "^4.3.3",

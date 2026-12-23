@@ -157,7 +157,7 @@ MCP unless you still want it for Cursor.
   page, Store policy and warnings are severe. Not for tab management.
 - **`declarativeNetRequest` / `webRequest` / `proxy`** — network rewriting.
   `proxy` is used after all, for host overrides (all tabs, via a PAC script
-  and the chrome-mcp server's loopback proxy).
+  and, for HTTPS, a native messaging helper).
 - **`userScripts` (Chrome 120+)** — user-supplied scripts; extra toggle on the
   extension page. Not Deck.
 - **`desktopCapture` / `tabCapture`** — screen capture.

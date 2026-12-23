@@ -32,16 +32,10 @@ const bridge = new ChromeBridge({ token, port, version: VERSION, log });
 // and keeps retrying so it takes over once the other server exits.
 await bridge.start();
 
-// `--no-mcp` keeps only the bridge and the host-override proxy, for running this
-// in the background without an MCP client. It then has no client whose exit
-// should end it, so stdin is ignored.
-const standalone = process.argv.includes("--no-mcp");
-if (!standalone) {
-  const server = new McpServer({ name: "chrome-deck", version: VERSION });
-  registerChromeTools(server, bridge);
-  await server.connect(new StdioServerTransport());
-}
-log(`${standalone ? "bridge" : "MCP server"} ${VERSION} ready`);
+const server = new McpServer({ name: "chrome-deck", version: VERSION });
+registerChromeTools(server, bridge);
+await server.connect(new StdioServerTransport());
+log(`MCP server ${VERSION} ready`);
 
 // The listening socket would keep this process alive after its MCP client is
 // gone, holding the port so no other client's server could reach Chrome Deck.
@@ -55,9 +49,7 @@ function shutDown(reason: string): void {
   bridge.close();
   process.exit(0);
 }
-if (!standalone) {
-  process.stdin.on("end", () => shutDown("the MCP client closed stdin"));
-  process.stdin.on("close", () => shutDown("the MCP client closed stdin"));
-}
+process.stdin.on("end", () => shutDown("the MCP client closed stdin"));
+process.stdin.on("close", () => shutDown("the MCP client closed stdin"));
 process.on("SIGINT", () => shutDown("SIGINT"));
 process.on("SIGTERM", () => shutDown("SIGTERM"));

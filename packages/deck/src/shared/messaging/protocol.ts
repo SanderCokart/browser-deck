@@ -184,12 +184,26 @@ export const hostProxyStatusSchema = v.object({
   lastError: v.fallback(v.string(), ""),
 });
 
+/** What a Chrome user needs to install the program that lets routes cover HTTPS. */
+export const hostHelperSetupSchema = v.object({
+  /** An older helper is installed and has to be replaced. */
+  outdated: v.boolean(),
+  /** The permission is granted, but the running extension only gets to use it after a restart. */
+  needsRestart: v.boolean(),
+  downloadUrl: v.string(),
+  fileName: v.string(),
+  /** Installs the downloaded file; works in PowerShell and in a macOS or Linux shell. */
+  command: v.string(),
+});
+
 /** Every host override proxy's status, plus the file the proxies log failures to. */
 export const hostProxyReportSchema = v.object({
   logPath: v.fallback(v.string(), ""),
   proxies: v.array(hostProxyStatusSchema),
-  /** Why no route can work right now, as advice for the user (Chrome's proxy is a separate program). */
+  /** Why routes do not work right now, as advice for the user. Chrome only. */
   problem: v.optional(v.string()),
+  /** Present while Chrome can only route plain HTTP, because the helper is not set up. */
+  helperSetup: v.optional(hostHelperSetupSchema),
 });
 
 /** One tab's own host override groups, for the view of every tab's routes. */
@@ -844,6 +858,7 @@ export type TabTags = v.InferOutput<typeof tabTagsSchema>;
 export type TrafficLight = (typeof TRAFFIC_LIGHTS)[number];
 export type HostOverrideGroup = v.InferOutput<typeof hostOverrideGroupSchema>;
 export type HostProxyStatus = v.InferOutput<typeof hostProxyStatusSchema>;
+export type HostHelperSetup = v.InferOutput<typeof hostHelperSetupSchema>;
 export type HostProxyReport = v.InferOutput<typeof hostProxyReportSchema>;
 export type TabHostOverrides = v.InferOutput<typeof tabHostOverridesSchema>;
 export type SeenHost = v.InferOutput<typeof seenHostSchema>;

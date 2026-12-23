@@ -1,5 +1,6 @@
 import { render } from "preact";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HostProxyReport } from "../../../shared/types";
 import { HostOverridesPopup } from "./HostOverridesPopup";
 
 // Motion imports `react`, which only the apps alias to Preact.
@@ -22,6 +23,20 @@ const group = {
   enabled: true,
 };
 
+const setup = {
+  outdated: false,
+  needsRestart: false,
+  downloadUrl: "chrome-extension://x/helper.mjs",
+  fileName: "helper.mjs",
+  command: "node helper.mjs install x",
+};
+let report: HostProxyReport;
+const request = vi.fn(async () => false);
+const reload = vi.fn();
+beforeEach(() => {
+  report = { logPath: "", proxies: [], problem: "Turn the other one off." };
+});
+
 let root: HTMLElement | undefined;
 afterEach(() => {
   if (root) {
@@ -30,13 +45,13 @@ afterEach(() => {
   }
 });
 
-function mount(tabScope: boolean) {
+function mount(tabScope: boolean, embedded = false) {
   const sendMessage = vi.fn(async (message: { type: string }) => {
     switch (message.type) {
       case "getTab":
         return { id: 1, title: "App", url: "https://app.acme.dev/", active: true };
       case "getHostProxyStatus":
-        return { logPath: "", proxies: [], problem: "Start the server." };
+        return report;
       case "getGlobalHostOverrides":
         return [group];
       default:
@@ -45,8 +60,10 @@ function mount(tabScope: boolean) {
   });
   Object.assign(globalThis, {
     browser: {
+      permissions: { request },
       runtime: {
         sendMessage,
+        reload,
         onMessage: { addListener: vi.fn(), removeListener: vi.fn() },
       },
       storage: {
@@ -57,12 +74,17 @@ function mount(tabScope: boolean) {
   });
   root = document.createElement("div");
   document.body.appendChild(root);
-  render(<HostOverridesPopup tabId={1} tabScope={tabScope} onClose={vi.fn()} />, root);
+  render(
+    <HostOverridesPopup tabId={1} tabScope={tabScope} embedded={embedded} onClose={vi.fn()} />,
+    root,
+  );
   return { root, sendMessage };
 }
 
 const click = (text: string) =>
-  [...root!.querySelectorAll("button")].find((button) => button.textContent?.trim() === text)!.click();
+  [...root!.querySelectorAll("button")]
+    .find((button) => button.textContent?.trim() === text)!
+    .click();
 
 describe("HostOverridesPopup without tab scope", () => {
   it("never asks for a tab's own routes or offers to make one", async () => {
@@ -85,8 +107,41 @@ describe("HostOverridesPopup without tab scope", () => {
 
   it("shows why routes cannot work", async () => {
     const { root } = mount(false);
-    await vi.waitFor(() => expect(root.textContent).toContain("Start the server."));
+    await vi.waitFor(() => expect(root.textContent).toContain("Turn the other one off."));
     expect(root.textContent).toContain("Proxy error");
+  });
+});
+
+describe("the HTTPS helper setup", () => {
+  it("asks for the permission on a click and shows the command", async () => {
+    report = { logPath: "", proxies: [], helperSetup: setup };
+    const { root } = mount(false);
+    await vi.waitFor(() => expect(root.textContent).toContain(setup.command));
+    expect(root.textContent).toContain("HTTP only");
+    expect(request).not.toHaveBeenCalled();
+    click("Allow and download");
+    expect(request).toHaveBeenCalledWith({ permissions: ["nativeMessaging"] });
+    await vi.waitFor(() => expect(root.textContent).toContain("Chrome did not allow it."));
+  });
+
+  it("restarts the extension once the permission is granted", async () => {
+    report = { logPath: "", proxies: [], helperSetup: { ...setup, needsRestart: true } };
+    const { root } = mount(false);
+    await vi.waitFor(() => expect(root.textContent).toContain("Connect"));
+    click("Connect");
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(browser.storage.local.set).toHaveBeenCalledWith({ reopenHostOverrides: true });
+  });
+
+  it("moves to its own window from the overlay", async () => {
+    report = { logPath: "", proxies: [], helperSetup: setup };
+    const { root, sendMessage } = mount(false, true);
+    await vi.waitFor(() => expect(root.textContent).toContain("Set up HTTPS"));
+    expect(root.textContent).not.toContain(setup.command);
+    click("Set up HTTPS…");
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith({ type: "openHostOverridesPopup", tabId: 1 }),
+    );
   });
 });
 

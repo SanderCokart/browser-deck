@@ -3,12 +3,13 @@
 Turborepo + pnpm workspaces holding the Deck browser extensions. Each app has
 its own `AGENTS.md`; read it before working in that app.
 
-| Path               | What                                                                                                 | Guide                        |
-| ------------------ | ---------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `apps/zen-deck`    | Zen / Firefox extension (MV2), the full product                                                      | `apps/zen-deck/AGENTS.md`    |
-| `apps/chrome-deck` | Chrome extension (MV3), port in progress                                                             | `apps/chrome-deck/AGENTS.md` |
-| `apps/chrome-mcp`  | Standalone Node MCP server for Chrome Deck (port 47653; Zen Deck's MCP stays in `apps/zen-deck/mcp`) | `apps/chrome-mcp/README.md`  |
-| `packages/*`       | Shared code and tooling (below)                                                                      | this file                    |
+| Path                      | What                                                                                                   | Guide                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `apps/zen-deck`           | Zen / Firefox extension (MV2), the full product                                                        | `apps/zen-deck/AGENTS.md`    |
+| `apps/chrome-deck`        | Chrome extension (MV3), port in progress                                                               | `apps/chrome-deck/AGENTS.md` |
+| `apps/chrome-mcp`         | Standalone Node MCP server for Chrome Deck (port 47653; Zen Deck's MCP stays in `apps/zen-deck/mcp`)   | `apps/chrome-mcp/README.md`  |
+| `apps/chrome-host-helper` | Native messaging helper that lets Chrome Deck's host overrides cover HTTPS; ships inside the extension | `apps/chrome-deck/AGENTS.md` |
+| `packages/*`              | Shared code and tooling (below)                                                                        | this file                    |
 
 ## Before you commit
 

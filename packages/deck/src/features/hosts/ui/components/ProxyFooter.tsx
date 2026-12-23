@@ -2,12 +2,17 @@ import { summarizeProxyHealth } from "../../model/proxy-status";
 import { dotClass, linkButtonClass } from "../lib/styles";
 import type { HostProxyReport } from "../../../../shared/types";
 import { cn } from "@browser-deck/ui/cn";
-import { TooltipLegend, tooltipTriggerProps, useTooltip } from "@browser-deck/ui/primitives/Tooltip";
+import {
+  TooltipLegend,
+  tooltipTriggerProps,
+  useTooltip,
+} from "@browser-deck/ui/primitives/Tooltip";
 
 const LABELS = {
   running: "Proxy running",
   stopped: "Proxy stopped",
   error: "Proxy error",
+  httpOnly: "HTTP only",
 } as const;
 
 export interface ProxyFooterProps {
@@ -29,7 +34,17 @@ export function ProxyFooter({ report, onPasteHostsFile }: ProxyFooterProps) {
         tabIndex={0}
         {...tooltipTriggerProps(tooltip)}
       >
-        <span class={dotClass(state === "running" ? "on" : state === "error" ? "danger" : "off")} />
+        <span
+          class={dotClass(
+            state === "running"
+              ? "on"
+              : state === "error"
+                ? "danger"
+                : state === "httpOnly"
+                  ? "warn"
+                  : "off",
+          )}
+        />
         {LABELS[state]}
       </span>
       {tooltip.anchor && (

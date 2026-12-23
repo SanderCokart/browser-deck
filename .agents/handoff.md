@@ -34,21 +34,26 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
 
 ## Host overrides in Chrome Deck (`feature/chrome-host-overrides`)
 
-Branched from `feature/monorepo`, not merged or released. Works end to end:
-`pnpm --filter chrome-deck verify:hosts` (real Chromium, real server).
+Branched from `feature/monorepo`, not merged or released. Not tied to MCP:
+the first version ran the proxy inside `chrome-mcp`; that is gone and the
+bridge protocol is unchanged (1).
 
-- **Bridge protocol is now 2.** The extension and `chrome-deck-mcp.mjs` must
-  ship together; a 1.0.0 server is refused with "from another release".
-- **New `proxy` permission** (cannot be optional). `verify:hosts` checks that
-  it adds no permission warning. Store and privacy texts are updated; the
-  privacy page has to be live before a store submission with this in it.
+- **HTTP is native, HTTPS needs `apps/chrome-host-helper`** (Node script,
+  shipped inside the extension, installed by the user, started by Chrome).
+  Researched: no Chrome extension does HTTPS without an outside program.
+- **Permissions:** `proxy` is new, cannot be optional and adds no warning
+  (`verify:hosts` checks). `nativeMessaging` does warn, so it is optional and
+  asked for in the editor. Store and privacy texts are updated; the privacy
+  page has to be live before a store submission with this in it.
+- **Tested only on Linux.** The Windows (registry, `.bat`) and macOS install
+  paths have unit tests but were never run on a real machine.
 - Fails closed by design: no `DIRECT` fallback in the PAC script.
-- The server keeps its routes when the extension's socket drops, because
-  Chrome closes the offscreen document now and then. Unpairing drops them.
+- Bump `HOST_HELPER_PROTOCOL_VERSION` when a message changes: the editor then
+  asks users to install the new helper.
 - Not in release notes yet: it is a feature, so decide 1.0.1 or 1.1.0.
 - README screenshots do not show the ⇄ button yet (`CHROME_BASE` in
   `screenshots/scenes.ts` keeps `hosts` off).
-- Next: review and merge, then the notes.
+- Next: try it on Windows and macOS, review and merge, then the notes.
 
 ## Naming (must know)
 

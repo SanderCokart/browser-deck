@@ -1,17 +1,27 @@
-// End-to-end check of host overrides: loads Chrome Deck unpacked in Chromium,
-// runs the real chrome-mcp server with `--no-mcp`, and routes hostnames that
-// DNS does not know to local HTTP and HTTPS servers.
+// End-to-end check of host overrides: loads Chrome Deck unpacked in Chromium
+// and routes hostnames that DNS does not know to local HTTP and HTTPS servers,
+// first with Chrome alone, then with the host helper installed by the command
+// the editor shows.
 //
 //   pnpm verify:hosts                 (builds first, then verifies)
 //   VERIFY_HEADED=1 pnpm verify:hosts  (show the browser window)
 //   VERIFY_CHROMIUM=<path>             (use this browser, not Playwright's own)
 //   VERIFY_SHOTS=<dir>                 (also save screenshots of the editor)
 //
-// Uses the server's real ports (47653, 47654), so stop a running
-// chrome-deck MCP server first. The HTTPS check needs `openssl`.
+// The checked copy has `nativeMessaging` as a fixed permission: Chrome's own
+// prompt for it cannot be clicked from here. Everything is installed in a
+// temporary home folder. The HTTPS check needs `openssl`.
 
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createTlsServer } from "node:https";
 import { tmpdir } from "node:os";
@@ -20,28 +30,22 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const mcpDir = path.join(appDir, "..", "chrome-mcp");
-const extensionPath = path.join(appDir, ".output", "chrome-mv3");
-const serverPath = path.join(mcpDir, "dist", "chrome-deck-mcp.mjs");
-const TOKEN = "verify-token";
+const buildPath = path.join(appDir, ".output", "chrome-mv3");
 const HOST = "app.verify-hosts.test";
 
 if (!process.env.VERIFY_SKIP_BUILD) {
-  for (const [command, cwd] of [
-    ["pnpm build", appDir],
-    ["node scripts/build.mjs", mcpDir],
-  ]) {
-    const result = spawnSync(command, { cwd, shell: true, stdio: "inherit" });
-    if (result.status !== 0) process.exit(result.status ?? 1);
-  }
+  const result = spawnSync("pnpm build", { cwd: appDir, shell: true, stdio: "inherit" });
+  if (result.status !== 0) process.exit(result.status ?? 1);
 }
-if (!existsSync(path.join(extensionPath, "manifest.json")) || !existsSync(serverPath)) {
+if (!existsSync(path.join(buildPath, "manifest.json"))) {
   console.error("No build: run without VERIFY_SKIP_BUILD first.");
   process.exit(1);
 }
 
 const sleep = (ms) => new Promise((resolve) => globalThis.setTimeout(resolve, ms));
 const workDir = mkdtempSync(path.join(tmpdir(), "chrome-deck-verify-hosts-"));
+const profile = path.join(workDir, "profile");
+const extensionPath = path.join(workDir, "extension");
 const failures = [];
 const closers = [];
 let checkCount = 0;
@@ -101,24 +105,46 @@ function selfSigned() {
   return made.status === 0 ? { key: readFileSync(key), cert: readFileSync(cert) } : undefined;
 }
 
-function startServer() {
-  const child = spawn("node", [serverPath, "--no-mcp"], {
-    env: { ...process.env, CHROME_BRIDGE_TOKEN: TOKEN },
-    stdio: ["ignore", "ignore", "pipe"],
+/** Loads the build with the permission the user would grant in the editor. */
+function prepareExtension() {
+  cpSync(buildPath, extensionPath, { recursive: true });
+  const file = path.join(extensionPath, "manifest.json");
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  manifest.permissions.push(...manifest.optional_permissions);
+  delete manifest.optional_permissions;
+  writeFileSync(file, JSON.stringify(manifest));
+}
+
+/** Runs the shipped helper file, installing into `workDir` only. */
+function runHelper(...args) {
+  const file = readdirSync(buildPath).find((name) => name.startsWith("tabdeck-host-helper"));
+  const result = spawnSync(
+    process.execPath,
+    [path.join(buildPath, file), ...args, `--user-data-dir=${profile}`],
+    {
+      env: { ...process.env, HOME: workDir, XDG_DATA_HOME: path.join(workDir, "data") },
+      encoding: "utf8",
+    },
+  );
+  if (result.status !== 0) throw new Error(result.stderr);
+}
+
+/** Process ids of the helpers this run installed. */
+function helperPids() {
+  const found = spawnSync("pgrep", ["-f", `${workDir}.*tabdeck-host-helper.mjs serve`], {
+    encoding: "utf8",
   });
-  child.log = "";
-  child.stderr.on("data", (chunk) => (child.log += chunk.toString()));
-  closers.push(() => child.kill("SIGTERM"));
-  return child;
+  return found.stdout.split("\n").filter(Boolean).map(Number);
 }
 
 let context;
 try {
+  prepareExtension();
   const port = await listen("staging", "127.0.0.1");
   const tls = selfSigned();
   const tlsPort = tls && (await listen("staging-tls", "127.0.0.1", 0, tls));
   const headed = process.env.VERIFY_HEADED === "1";
-  context = await chromium.launchPersistentContext(path.join(workDir, "profile"), {
+  context = await chromium.launchPersistentContext(profile, {
     ...(process.env.VERIFY_CHROMIUM
       ? { executablePath: process.env.VERIFY_CHROMIUM }
       : { channel: "chromium" }),
@@ -170,11 +196,13 @@ try {
 
   await check("`proxy` adds no permission warning to the ones users already accepted", async () => {
     const warnings = await editor.evaluate(async () => {
-      const manifest = globalThis.chrome.runtime.getManifest();
-      const without = {
-        ...manifest,
-        permissions: manifest.permissions.filter((name) => name !== "proxy"),
-      };
+      const full = globalThis.chrome.runtime.getManifest();
+      const drop = (...names) => ({
+        ...full,
+        permissions: full.permissions.filter((name) => !names.includes(name)),
+      });
+      const manifest = drop("nativeMessaging");
+      const without = drop("nativeMessaging", "proxy");
       const ask = (value) =>
         globalThis.chrome.management.getPermissionWarningsByManifest(JSON.stringify(value));
       return [await ask(manifest), await ask(without)];
@@ -196,26 +224,33 @@ try {
     expect({ ...saved[0], id: "g" }, group("127.0.0.1"), "saved group");
   });
 
-  await check("without the server a routed host fails and the editor says why", async () => {
-    expect(await visit(url), "ERR_PROXY_CONNECTION_FAILED", "page");
-    await editor.getByText(/Turn on "AI agents \(MCP\)"/).waitFor({ timeout: 5_000 });
-    await shot("not-paired");
+  await check("HTTP works with Chrome alone, on the original address", async () => {
+    // As its "proxy", the server is asked for the whole address.
+    expect(await visit(url), `staging ${HOST}:${port} ${url}`, "page");
+    expect(page.url(), url, "address");
+    expect((await status()).helperSetup?.outdated, false, "setup offered");
+    await editor.getByText("HTTP only").waitFor({ timeout: 5_000 });
+    await shot("http-only");
   });
 
-  const server = startServer();
-  await send({ type: "getSnapshot" });
-  await editor.evaluate(
-    (token) => globalThis.chrome.storage.local.set({ mcpBridgeToken: token }),
-    TOKEN,
-  );
+  if (tls) {
+    await check("HTTPS fails closed until the helper is installed", async () => {
+      expect(await visit(`https://${HOST}:${tlsPort}/`), "ERR_PROXY_CONNECTION_FAILED", "page");
+    });
+  }
 
-  await check("pairing the server makes the saved route work over HTTP", async () => {
-    await until(async () => {
-      const value = await status();
-      return { ok: !value.problem && value.proxies[0]?.port === 47654, value };
-    }, `the proxy (server log: ${server.log})`);
+  await check("the shown command installs the helper, and the editor picks it up", async () => {
+    const { command, downloadUrl } = (await status()).helperSetup;
+    const [verb, id] = command.split(" ").slice(-2);
+    expect([verb, `chrome-extension://${id}`], ["install", origin], "command");
+    const shipped = await editor.evaluate(
+      async (from) => (await globalThis.fetch(from)).status,
+      downloadUrl,
+    );
+    expect(shipped, 200, "download");
+    runHelper(verb, id);
+    await editor.getByText("Proxy running").waitFor({ timeout: 10_000 });
     expect(await visit(url), `staging ${HOST}:${port} /a?b=c`, "page");
-    await editor.getByText("Proxy running").waitFor({ timeout: 5_000 });
     await shot("running");
   });
 
@@ -264,19 +299,22 @@ try {
     });
   }
 
-  await check("a stopped server fails closed and a new one picks the routes up", async () => {
-    server.kill("SIGTERM");
-    await new Promise((resolve) => server.once("exit", resolve));
-    expect(await visit(url), "ERR_PROXY_CONNECTION_FAILED", "page");
-    startServer();
+  await check("a helper that dies is started again without the editor", async () => {
+    await editor.goto("about:blank");
+    const [pid] = helperPids();
+    process.kill(pid, "SIGKILL");
     await until(async () => {
-      const value = await status();
-      return { ok: !value.problem, value };
-    }, "the new server");
-    expect((await visit(url)).includes(HOST), true, "page loaded");
+      const pids = helperPids();
+      return { ok: pids.length === 1 && pids[0] !== pid, value: pids };
+    }, "a new helper");
+    await until(async () => {
+      const value = await visit(tls ? `https://${HOST}:${tlsPort}/` : url);
+      return { ok: value.includes(HOST), value };
+    }, "the page through it");
+    await editor.goto(`${origin}/host-overrides-popup.html`);
   });
 
-  await check("turning the group off gives Chrome its proxy setting back", async () => {
+  await check("turning the group off gives Chrome its proxy back and stops the helper", async () => {
     const control = () =>
       editor.evaluate(
         async () => (await globalThis.chrome.proxy.settings.get({})).levelOfControl,
@@ -286,6 +324,14 @@ try {
     await setRoutes([group("127.0.0.1", [HOST], false)]);
     expect([await control(), await badge()], ["controllable_by_this_extension", ""], "when off");
     expect(await visit(url), "ERR_NAME_NOT_RESOLVED", "page");
+    await until(async () => ({ ok: helperPids().length === 0, value: helperPids() }), "no helper");
+  });
+
+  await check("quitting Chrome stops the helper", async () => {
+    await setRoutes([group("127.0.0.1")]);
+    expect(helperPids().length, 1, "helpers while on");
+    await context.close();
+    await until(async () => ({ ok: helperPids().length === 0, value: helperPids() }), "no helper");
   });
 } catch (error) {
   checkCount += 1;

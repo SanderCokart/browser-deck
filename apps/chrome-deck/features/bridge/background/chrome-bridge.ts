@@ -22,7 +22,7 @@ import {
   CHROME_BRIDGE_PORT,
   chromeBridgeCommandSchema,
 } from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
-import type { HostOverrideGroup, TrafficLight } from "@browser-deck/deck/shared/types";
+import type { TrafficLight } from "@browser-deck/deck/shared/types";
 import * as v from "valibot";
 import { tabLabels } from "@/features/deck/background/tab-labels";
 import { tabStatuses } from "@/features/deck/background/tab-statuses";
@@ -40,14 +40,12 @@ import { ensureOverlayWhooshDocument } from "@/features/search/overlay-whoosh";
 import { normalizeBridgeToken } from "../model/token";
 import {
   CHROME_BRIDGE_DOWN_TYPE,
-  CHROME_BRIDGE_HOST_ROUTES_TYPE,
   CHROME_BRIDGE_PING_TYPE,
   CHROME_BRIDGE_READY_TYPE,
   CHROME_BRIDGE_START_TYPE,
   CHROME_BRIDGE_STOP_TYPE,
   isChromeBridgeCommandMessage,
   type ChromeBridgeCommandResult,
-  type HostRoutesResult,
 } from "../model/chrome-bridge-messages";
 import {
   executeChromeBridgeCommand,
@@ -67,25 +65,6 @@ export function isChromeBridgeConnected(): boolean {
 async function readBridgeToken(): Promise<string | undefined> {
   const stored = await browser.storage.local.get(BRIDGE_TOKEN_STORAGE_KEY);
   return normalizeBridgeToken(stored[BRIDGE_TOKEN_STORAGE_KEY]);
-}
-
-/** Whether the user turned the local MCP server on in the settings. */
-export async function isChromeBridgePaired(): Promise<boolean> {
-  return (await readBridgeToken()) !== undefined;
-}
-
-/** Hands the host-override groups to the server through the offscreen socket. */
-export async function sendHostRoutes(groups: HostOverrideGroup[]): Promise<HostRoutesResult> {
-  try {
-    const result = (await browser.runtime.sendMessage({
-      type: CHROME_BRIDGE_HOST_ROUTES_TYPE,
-      groups,
-    })) as HostRoutesResult | null | undefined;
-    return result ?? { ok: false };
-  } catch {
-    // No offscreen document: nothing is connected.
-    return { ok: false };
-  }
 }
 
 async function lastFocusedWindowId(model: DeckModel): Promise<number> {
@@ -228,8 +207,7 @@ function waitForBridgeReady(): Promise<void> {
   });
 }
 
-/** Opens or closes the connection to match the stored token. */
-export async function syncBridgeState(): Promise<void> {
+async function syncBridgeState(): Promise<void> {
   const token = await readBridgeToken();
   if (!token) {
     await browser.runtime

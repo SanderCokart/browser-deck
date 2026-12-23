@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
-import { CHROME_BRIDGE_PROTOCOL_VERSION } from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
 import { ChromeBridge } from "./bridge-server";
 
 const TOKEN = "test-token";
@@ -38,7 +37,7 @@ afterEach(() => {
 });
 
 async function startBridge(): Promise<ChromeBridge> {
-  bridge = new ChromeBridge({ token: TOKEN, port: 0, hostProxyPort: 0, version: "test" });
+  bridge = new ChromeBridge({ token: TOKEN, port: 0, version: "test" });
   await bridge.start();
   return bridge;
 }
@@ -47,7 +46,7 @@ describe("ChromeBridge", () => {
   it("round-trips a command after a correct hello", async () => {
     const server = await startBridge();
     client = await connect(server.port);
-    client.send(JSON.stringify({ type: "hello", token: TOKEN, protocolVersion: CHROME_BRIDGE_PROTOCOL_VERSION }));
+    client.send(JSON.stringify({ type: "hello", token: TOKEN, protocolVersion: 1 }));
     await expect(nextMessage(client)).resolves.toMatchObject({ type: "welcome" });
     expect(server.status()).toMatchObject({ connected: true, bridge: "listening" });
 
@@ -63,7 +62,7 @@ describe("ChromeBridge", () => {
   it("rejects a wrong token and says so in status", async () => {
     const server = await startBridge();
     client = await connect(server.port);
-    client.send(JSON.stringify({ type: "hello", token: "wrong", protocolVersion: CHROME_BRIDGE_PROTOCOL_VERSION }));
+    client.send(JSON.stringify({ type: "hello", token: "wrong", protocolVersion: 1 }));
     await expect(nextMessage(client)).resolves.toMatchObject({ type: "rejected" });
     expect(server.status().problem).toMatch(/token does not match CHROME_BRIDGE_TOKEN/);
   });
@@ -80,39 +79,5 @@ describe("ChromeBridge", () => {
   it("refuses commands while Chrome Deck is not connected", async () => {
     const server = await startBridge();
     await expect(server.request({ type: "listSpaces" })).rejects.toThrow(/has not connected/);
-  });
-
-  it("runs the host proxy for the routes Chrome Deck sends and stops it without any", async () => {
-    const server = await startBridge();
-    client = await connect(server.port);
-    client.send(
-      JSON.stringify({
-        type: "hello",
-        token: TOKEN,
-        protocolVersion: CHROME_BRIDGE_PROTOCOL_VERSION,
-      }),
-    );
-    await nextMessage(client);
-
-    const group = {
-      id: "g",
-      ip: "127.0.0.1",
-      description: "",
-      hostnames: ["app.example.test"],
-      enabled: true,
-    };
-    client.send(JSON.stringify({ type: "hostRoutes", id: "1", groups: [group] }));
-    await expect(nextMessage(client)).resolves.toMatchObject({
-      type: "hostProxyReport",
-      id: "1",
-      proxies: [{ ip: "127.0.0.1", port: expect.any(Number), routed: 0 }],
-    });
-
-    client.send(JSON.stringify({ type: "hostRoutes", id: "2", groups: [] }));
-    await expect(nextMessage(client)).resolves.toEqual({
-      type: "hostProxyReport",
-      id: "2",
-      proxies: [],
-    });
   });
 });

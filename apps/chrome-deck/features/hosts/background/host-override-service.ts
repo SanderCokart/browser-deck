@@ -7,34 +7,28 @@ import {
 import { formatError } from "@browser-deck/deck/shared/log";
 import {
   hostOverrideListSchema,
+  type HostHelperSetup,
   type HostProxyReport,
 } from "@browser-deck/deck/shared/messaging/protocol";
 import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
-import type { HostRoutesResult } from "@/features/bridge/model/chrome-bridge-messages";
 import { buildHostOverridePac } from "../model/pac";
 import { chromeProxySetting, type ProxySetting } from "./chrome-proxy";
+import type { HostHelper, HostHelperState } from "./host-helper";
 
 /** The key Zen Deck uses, so settings mean the same in both. */
 const STORAGE_KEY = "globalHostOverrides";
 
 export const TAB_SCOPE_ERROR = "Chrome can only route hostnames for all tabs.";
 
-const NOT_PAIRED =
-  'Routes run through the TabDeck MCP server on this computer. Turn on "AI agents (MCP)" in the settings and start the server; until then, routed hosts do not load.';
-const NOT_RUNNING =
-  "The TabDeck MCP server is not connected. Start it on this computer; if it is not running, routed hosts do not load.";
 const OTHER_EXTENSION =
   "Another extension controls Chrome's proxy, so these routes are not used. Turn that extension off.";
 const NOT_CONTROLLABLE =
   "Chrome's proxy is set by your organisation or a command-line flag, so these routes are not used.";
 
 export interface HostOverrideServiceDeps {
-  /** Gives the enabled groups to the proxy in the local server and returns its state. */
-  sendRoutes(groups: HostOverrideGroup[]): Promise<HostRoutesResult>;
-  /** Whether the local server is turned on in the settings. */
-  isPaired(): Promise<boolean>;
-  /** Reopens the connection to the server when it dropped. */
-  reconnect(): void;
+  helper: HostHelper;
+  /** What the editor tells the user to do to set the helper up. */
+  helperSetup(reason: "missing" | "outdated" | "restart"): HostHelperSetup;
   onChanged(): void;
   proxy?: ProxySetting;
   read?(): Promise<unknown>;
@@ -54,16 +48,15 @@ async function setToolbarIndicator(summary: string): Promise<void> {
 
 /**
  * Host overrides in Chrome: groups of hostnames whose traffic goes to a fixed
- * IP instead of where DNS points, for every tab. Chrome's PAC script picks the
- * routed names and hands them to a loopback proxy in the chrome-mcp server
- * (`apps/chrome-mcp/src/host-proxy.ts`), which an extension cannot run itself.
+ * IP instead of where DNS points, for every tab. A PAC script does plain HTTP
+ * inside Chrome. HTTPS needs a tunnel, which an extension cannot run itself, so
+ * that goes through the helper in `apps/chrome-host-helper` once it is installed.
  *
  * Storage is the only state: the worker sleeps between messages.
  */
 export function createHostOverrideService({
-  sendRoutes,
-  isPaired,
-  reconnect,
+  helper,
+  helperSetup,
   onChanged,
   proxy = chromeProxySetting(),
   read = async () => (await browser.storage.local.get(STORAGE_KEY))[STORAGE_KEY],
@@ -88,15 +81,18 @@ export function createHostOverrideService({
     return (await getOverrides()).filter((group) => group.enabled);
   }
 
-  /** Brings the server, Chrome's proxy and the toolbar in line with the saved list. */
-  async function applySaved(): Promise<void> {
+  /** Brings the helper, Chrome's proxy and the toolbar in line with the saved list. */
+  async function applySaved(): Promise<HostHelperState> {
     const groups = await enabledGroups();
-    // The server first: a newly routed name then finds its route waiting.
-    await sendRoutes(groups);
-    await proxy.set(buildHostOverridePac(groups));
+    // The helper first: a newly routed name then finds its route waiting.
+    const state = await helper.sync(groups);
+    await proxy.set(
+      buildHostOverridePac(groups, state.kind === "running" ? state.report.port : undefined),
+    );
     await setIndicator(formatHostOverrideSummary(groups)).catch((error: unknown) =>
       debugWarn("[chrome-deck] Could not update the host override badge:", formatError(error)),
     );
+    return state;
   }
 
   const apply = () => enqueue(applySaved);
@@ -115,7 +111,7 @@ export function createHostOverrideService({
     return result.groups;
   }
 
-  async function findProblem(sent: HostRoutesResult): Promise<string | undefined> {
+  async function findProblem(state: HostHelperState): Promise<string | undefined> {
     const control = await proxy.control();
     if (control === "controlled_by_other_extensions") {
       return OTHER_EXTENSION;
@@ -123,29 +119,30 @@ export function createHostOverrideService({
     if (control === "not_controllable") {
       return NOT_CONTROLLABLE;
     }
-    if (sent.ok) {
-      return sent.report.error;
+    if (state.kind === "failed") {
+      return `The TabDeck helper stopped, so only http:// addresses are routed. ${state.error}`.trim();
     }
-    if (!(await isPaired())) {
-      return NOT_PAIRED;
-    }
-    reconnect();
-    return sent.error ?? NOT_RUNNING;
+    return state.kind === "running" ? state.report.error : undefined;
   }
 
-  /** The proxy's state for the editor. Sending the routes again is how it is asked. */
+  /**
+   * How the routes are doing, for the editor. It applies them again, so a helper
+   * installed while the editor is open starts working without a restart.
+   */
   function getStatus(): Promise<HostProxyReport> {
     return enqueue(async () => {
-      const groups = await enabledGroups();
-      if (groups.length === 0) {
+      if ((await enabledGroups()).length === 0) {
         return { logPath: "", proxies: [] };
       }
-      const sent = await sendRoutes(groups);
-      const problem = await findProblem(sent);
+      const state = await applySaved();
+      const problem = await findProblem(state);
       return {
         logPath: "",
-        proxies: sent.ok ? sent.report.proxies : [],
+        proxies: state.kind === "running" ? state.report.proxies : [],
         ...(problem ? { problem } : {}),
+        ...(state.kind === "running" || state.kind === "failed"
+          ? {}
+          : { helperSetup: helperSetup(state.kind) }),
       };
     });
   }

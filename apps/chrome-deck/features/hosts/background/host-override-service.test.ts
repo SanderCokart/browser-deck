@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
-import type { HostRoutesResult } from "@/features/bridge/model/chrome-bridge-messages";
+import { hostHelperSetup } from "../model/helper-setup";
 import type { ProxyControl } from "./chrome-proxy";
+import type { HostHelperState } from "./host-helper";
 import { createHostOverrideService } from "./host-override-service";
 
 const staging: HostOverrideGroup = {
@@ -11,27 +12,28 @@ const staging: HostOverrideGroup = {
   hostnames: ["app.acme.dev"],
   enabled: true,
 };
+const running: HostHelperState = {
+  kind: "running",
+  report: { type: "report", id: 1, protocolVersion: 1, port: 4000, proxies: [] },
+};
 const off = { ...staging, enabled: false };
 
 let stored: unknown;
 let pac: string | undefined;
 let control: ProxyControl;
-let sent: HostRoutesResult;
-let paired: boolean;
+let state: HostHelperState;
 const calls: string[] = [];
-const reconnect = vi.fn();
 const onChanged = vi.fn();
 const setIndicator = vi.fn(async () => undefined);
-const sendRoutes = vi.fn(async (_groups: HostOverrideGroup[]) => {
+const sync = vi.fn(async (_groups: HostOverrideGroup[]) => {
   calls.push("routes");
-  return sent;
+  return state;
 });
 
 function service() {
   return createHostOverrideService({
-    sendRoutes,
-    isPaired: async () => paired,
-    reconnect,
+    helper: { sync },
+    helperSetup: (reason) => hostHelperSetup({ id: "x", url: "u" }, reason),
     onChanged,
     proxy: {
       set: async (next) => {
@@ -54,16 +56,15 @@ beforeEach(() => {
   stored = undefined;
   pac = undefined;
   control = "controlled_by_this_extension";
-  paired = true;
-  sent = { ok: true, report: { proxies: [] } };
+  state = running;
 });
 
 describe("host override service", () => {
-  it("saves, gives the server its routes, then points Chrome at it", async () => {
+  it("saves, gives the helper its routes, then points Chrome at it", async () => {
     await expect(service().setOverrides([staging])).resolves.toEqual([staging]);
     expect(stored).toEqual([staging]);
-    expect(sendRoutes).toHaveBeenCalledWith([staging]);
-    expect(pac).toContain("app.acme.dev");
+    expect(sync).toHaveBeenCalledWith([staging]);
+    expect(pac).toContain("127.0.0.1:4000");
     expect(calls).toEqual(["routes", "pac"]);
     expect(setIndicator).toHaveBeenCalledWith("Staging (10.0.0.12): app.acme.dev");
     expect(onChanged).toHaveBeenCalledOnce();
@@ -74,38 +75,54 @@ describe("host override service", () => {
     await hosts.setOverrides([staging]);
     await hosts.setOverrides([off]);
     expect(pac).toBeUndefined();
-    expect(sendRoutes).toHaveBeenLastCalledWith([]);
+    expect(sync).toHaveBeenLastCalledWith([]);
     expect(setIndicator).toHaveBeenLastCalledWith("");
   });
 
-  it("keeps routed names pointed at the proxy while the server is down", async () => {
-    sent = { ok: false };
+  it("routes plain HTTP itself and offers the setup without a helper", async () => {
+    const hosts = service();
+    for (const kind of ["missing", "outdated", "restart"] as const) {
+      state = { kind };
+      await hosts.setOverrides([staging]);
+      expect(pac).toContain("10.0.0.12");
+      expect(pac).not.toContain("4000");
+      const status = await hosts.getStatus();
+      expect(status.problem).toBeUndefined();
+      expect(status.helperSetup).toMatchObject({
+        outdated: kind === "outdated",
+        needsRestart: kind === "restart",
+      });
+    }
+  });
+
+  it("starts using a helper that was installed while the editor polls", async () => {
+    state = { kind: "missing" };
     const hosts = service();
     await hosts.setOverrides([staging]);
-    expect(pac).toContain("app.acme.dev");
-    expect((await hosts.getStatus()).problem).toMatch(/not connected/);
-    expect(reconnect).toHaveBeenCalledOnce();
+    state = running;
+    expect((await hosts.getStatus()).helperSetup).toBeUndefined();
+    expect(pac).toContain("127.0.0.1:4000");
   });
 
   it("explains what stands in the way", async () => {
     stored = [staging];
     const hosts = service();
-    sent = { ok: false };
-    paired = false;
-    expect((await hosts.getStatus()).problem).toMatch(/AI agents \(MCP\)/);
-    expect(reconnect).not.toHaveBeenCalled();
-
-    sent = { ok: true, report: { proxies: [], error: "Port taken." } };
-    expect((await hosts.getStatus()).problem).toBe("Port taken.");
+    state = { kind: "failed", error: "Native host has exited." };
+    expect((await hosts.getStatus()).problem).toMatch(/helper stopped.*has exited/);
+    state = {
+      kind: "running",
+      report: { type: "report", id: 1, protocolVersion: 1, proxies: [], error: "No port." },
+    };
+    expect((await hosts.getStatus()).problem).toBe("No port.");
     control = "controlled_by_other_extensions";
     expect((await hosts.getStatus()).problem).toMatch(/Another extension/);
   });
 
   it("reports nothing wrong, and asks nobody, while no route is on", async () => {
     stored = [off];
-    sent = { ok: false };
+    state = { kind: "missing" };
     await expect(service().getStatus()).resolves.toEqual({ logPath: "", proxies: [] });
-    expect(sendRoutes).not.toHaveBeenCalled();
+    expect(sync).not.toHaveBeenCalled();
   });
 
   it("refuses an invalid list without touching what is saved", async () => {

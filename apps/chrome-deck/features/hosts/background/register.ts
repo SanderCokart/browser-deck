@@ -1,31 +1,44 @@
 import { formatError } from "@browser-deck/deck/shared/log";
+import { HOST_HELPER_REOPEN_KEY } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
 import { SNAPSHOT_CHANGED_TYPE } from "@browser-deck/deck/shared/messaging/protocol";
-import {
-  isChromeBridgePaired,
-  sendHostRoutes,
-  syncBridgeState,
-} from "@/features/bridge/background/chrome-bridge";
-import { CHROME_BRIDGE_WELCOME_TYPE } from "@/features/bridge/model/chrome-bridge-messages";
+import { HOST_HELPER_FILE, hostHelperSetup } from "../model/helper-setup";
+import { createHostHelper } from "./host-helper";
 import { createHostOverrideService } from "./host-override-service";
+import { openHostOverridesPopup } from "./popup";
 
 export const hostOverrides = createHostOverrideService({
-  sendRoutes: sendHostRoutes,
-  isPaired: isChromeBridgePaired,
-  reconnect: () => void syncBridgeState(),
+  helper: createHostHelper({ onLost: applyHostOverrides }),
+  helperSetup: (reason) =>
+    hostHelperSetup(
+      {
+        id: browser.runtime.id,
+        // WXT's typed paths do not know files that a build hook adds.
+        url: new URL(HOST_HELPER_FILE, browser.runtime.getURL("/")).href,
+      },
+      reason,
+    ),
   onChanged: () =>
     void browser.runtime.sendMessage({ type: SNAPSHOT_CHANGED_TYPE }).catch(() => undefined),
 });
 
-/** Applies the saved routes at worker start and whenever the local server connects. */
-export function registerHostOverrides(service = hostOverrides): void {
-  const apply = () =>
-    void service.apply().catch((error: unknown) => {
-      console.error("[chrome-deck] Could not apply host overrides:", formatError(error));
-    });
-  browser.runtime.onMessage.addListener((raw: unknown) => {
-    if ((raw as { type?: unknown } | null)?.type === CHROME_BRIDGE_WELCOME_TYPE) {
-      apply();
-    }
+function applyHostOverrides(): void {
+  void hostOverrides.apply().catch((error: unknown) => {
+    console.error("[chrome-deck] Could not apply host overrides:", formatError(error));
   });
-  apply();
+}
+
+/** Back to the editor after it restarted the extension to connect the helper. */
+async function reopenEditor(): Promise<void> {
+  const stored = await browser.storage.local.get(HOST_HELPER_REOPEN_KEY);
+  if (stored[HOST_HELPER_REOPEN_KEY]) {
+    await browser.storage.local.remove(HOST_HELPER_REOPEN_KEY);
+    await openHostOverridesPopup();
+  }
+}
+
+/** Applies the saved routes at worker start, and with Chrome so the helper starts along. */
+export function registerHostOverrides(): void {
+  browser.runtime.onStartup.addListener(() => undefined);
+  void reopenEditor();
+  applyHostOverrides();
 }

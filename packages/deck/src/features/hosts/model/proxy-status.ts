@@ -17,21 +17,30 @@ export function formatProxyStatus(status: HostProxyStatus | undefined): string {
 }
 
 export interface ProxyHealth {
-  state: "running" | "stopped" | "error";
+  /** `httpOnly`: Chrome routes plain HTTP itself and has no helper for the rest. */
+  state: "running" | "stopped" | "error" | "httpOnly";
   /** Every proxy's stats and the log path, one per line, for a tooltip. */
   detail: string;
 }
 
 /** The footer's one-word state: error when any proxy failed, running when one is up. */
 export function summarizeProxyHealth(report: HostProxyReport): ProxyHealth {
-  const state = report.problem || report.proxies.some((proxy) => proxy.lastError)
-    ? "error"
-    : report.proxies.some((proxy) => proxy.port)
-      ? "running"
-      : "stopped";
+  const state =
+    report.problem || report.proxies.some((proxy) => proxy.lastError)
+      ? "error"
+      : report.proxies.some((proxy) => proxy.port)
+        ? "running"
+        : report.helperSetup
+          ? "httpOnly"
+          : "stopped";
   const lines = report.proxies.map((proxy) => `${proxy.ip}: ${formatProxyStatus(proxy)}`);
   if (report.logPath) {
     lines.push(`Error log: ${report.logPath}`);
   }
-  return { state, detail: lines.join("\n") || "No proxy has started yet." };
+  return {
+    state,
+    detail:
+      lines.join("\n") ||
+      (state === "httpOnly" ? "Chrome connects to the IPs itself." : "No proxy has started yet."),
+  };
 }

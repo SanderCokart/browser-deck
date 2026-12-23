@@ -24,6 +24,7 @@ import {
 } from "../model/route-edit";
 import { isRouted, unroutedSeenHosts } from "../model/seen-hosts";
 import { GroupEditor } from "./components/GroupEditor";
+import { HelperSetupCard } from "./components/HelperSetupCard";
 import { HostIcon } from "./components/HostIcon";
 import { HostOverview } from "./components/HostOverview";
 import { HostsImportPanel } from "./components/HostsImportPanel";
@@ -37,11 +38,7 @@ import { otherTabsWithRoutes } from "../model/other-tabs";
 import { ProxyFooter } from "./components/ProxyFooter";
 import { RouteEditor } from "./components/RouteEditor";
 import { SeenHostsSection } from "./components/SeenHostsSection";
-import {
-  linkButtonClass,
-  overviewGridClass,
-  overviewRowClass,
-} from "./lib/styles";
+import { linkButtonClass, overviewGridClass, overviewRowClass } from "./lib/styles";
 import {
   formatTabDisplayTitle,
   isUsableTabId,
@@ -632,6 +629,21 @@ export function HostOverridesPopup({
                 <p class="text-zen-danger m-0 text-[length:var(--zen-text-sm)]" role="status">
                   {proxyReport.problem}
                 </p>
+              )}
+
+              {proxyReport.helperSetup && (
+                <HelperSetupCard
+                  setup={proxyReport.helperSetup}
+                  onOpenWindow={
+                    embedded
+                      ? () =>
+                          void sendExtensionMessage({
+                            type: "openHostOverridesPopup",
+                            ...(validTab ? { tabId } : {}),
+                          }).catch((reason) => setError(errorMessage(reason)))
+                      : undefined
+                  }
+                />
               )}
 
               <ProxyFooter report={proxyReport} onPasteHostsFile={() => setImporting(true)} />

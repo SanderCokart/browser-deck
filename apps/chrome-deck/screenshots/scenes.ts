@@ -22,7 +22,7 @@ export interface HarnessScene {
 }
 
 /**
- * Host overrides and MCP need the local chrome-mcp server, so the harness
+ * Host overrides (for HTTPS) and MCP need a local program, so the harness
  * keeps those flags off even on the Dev preset: the shots show Chrome Deck
  * as it works on its own.
  */

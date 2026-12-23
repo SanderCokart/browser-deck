@@ -1,11 +1,5 @@
 import * as v from "valibot";
-import {
-  folderInfoSchema,
-  hostOverrideListSchema,
-  hostProxyStatusSchema,
-  TRAFFIC_LIGHTS,
-  timerRepeatSchema,
-} from "./protocol";
+import { folderInfoSchema, TRAFFIC_LIGHTS, timerRepeatSchema } from "./protocol";
 import { BRIDGE_TOKEN_STORAGE_KEY } from "./bridge-protocol";
 
 /**
@@ -28,15 +22,8 @@ export { BRIDGE_TOKEN_STORAGE_KEY };
 export const CHROME_BRIDGE_PORT = 47653;
 export const CHROME_BRIDGE_URL = `ws://127.0.0.1:${CHROME_BRIDGE_PORT}`;
 
-/**
- * Loopback port of the host-override proxy the chrome-mcp server runs while
- * routes are on. Fixed, so the extension's PAC script can name it even while
- * the server is down (routed hosts then fail instead of reaching the real one).
- */
-export const CHROME_HOST_PROXY_PORT = 47654;
-
 /** Bump when a command is added or changed, so mismatched builds say so. */
-export const CHROME_BRIDGE_PROTOCOL_VERSION = 2;
+export const CHROME_BRIDGE_PROTOCOL_VERSION = 1;
 
 const deckIdSchema = v.pipe(v.string(), v.minLength(1));
 const deckIdsSchema = v.pipe(v.array(deckIdSchema), v.minLength(1), v.maxLength(200));
@@ -227,30 +214,6 @@ export const chromeBridgeRequestSchema = v.object({
   id: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
   command: chromeBridgeCommandSchema,
 });
-
-/**
- * The one message the extension starts: the enabled host-override groups. It
- * replaces the server's whole table, so it is safe to send again at any time,
- * and the answer carries the proxy's current state.
- */
-export const chromeHostRoutesSchema = v.object({
-  type: v.literal("hostRoutes"),
-  id: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
-  groups: hostOverrideListSchema,
-});
-
-export const chromeHostProxyReportSchema = v.object({
-  type: v.literal("hostProxyReport"),
-  id: v.string(),
-  proxies: v.array(hostProxyStatusSchema),
-  /** Why the proxy is not listening; absent when it is, or when no route is on. */
-  error: v.optional(v.string()),
-});
-
-export type ChromeHostProxyReport = Omit<
-  v.InferOutput<typeof chromeHostProxyReportSchema>,
-  "type" | "id"
->;
 
 export const chromeBridgeHelloSchema = v.object({
   type: v.literal("hello"),

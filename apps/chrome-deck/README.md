@@ -923,23 +923,32 @@ with the ⇄ button beside the search field or **Host overrides…** in a tab's
 menu. `*.example.com` covers every subdomain, **Paste hosts file** imports
 existing lines, and the toolbar icon shows ⇄ while a route is on.
 
-**It needs the local server.** A Chrome extension cannot run a proxy itself,
-so the routed traffic goes through `chrome-deck-mcp.mjs`, the same program
-that serves [AI agents](#ai-agents-mcp). Pair it once as described there. If
-your AI client already runs it, there is nothing more to start. Without an AI
-client, run it on its own:
+**`http://` addresses work right away.** Chrome connects to your IP itself.
 
-```bash
-CHROME_BRIDGE_TOKEN=<token> node <path-to>/chrome-deck-mcp.mjs --no-mcp
-```
+**`https://` addresses need a small helper, installed once.** An extension
+cannot redirect encrypted traffic on its own, so a program on your computer
+opens the connection. The editor walks you through it while a route is on:
+
+1. **Allow and download**: Chrome asks to let TabDeck talk to the helper.
+2. Run the shown command in a terminal (PowerShell on Windows). It needs
+   [Node.js](https://nodejs.org) 20 or newer, but no admin rights.
+3. **Connect**: TabDeck restarts once and the editor says **Proxy running**.
+
+From then on Chrome starts the helper by itself while a route is on and stops
+it when the last one is off or Chrome quits. It never decrypts your traffic
+and has nothing to do with AI agents. To remove it, run the downloaded file
+with `uninstall` instead of `install <id>`.
 
 Good to know:
 
 - **Routes apply to every tab.** Zen Deck can route a single tab; Chrome does
   not tell an extension which tab a request comes from.
-- **No server, no page.** While the server is not running, routed hosts fail
-  to load (`ERR_PROXY_CONNECTION_FAILED`) instead of quietly reaching the real
-  server. Turn the route off to go back to normal.
+- **A route that cannot work does not load** (`ERR_PROXY_CONNECTION_FAILED`),
+  instead of quietly reaching the real server. Turn the route off to go back
+  to normal.
+- **Some dev servers need the helper for `http://` too.** Without it, a server
+  is asked for the whole address, which nginx handles but Vite does
+  not: its scripts do not load. WebSockets need the helper as well.
 - **While a route is on, Deck decides Chrome's proxy.** Hosts you did not
   route connect directly, so a company or system proxy is skipped until every
   route is off. If another extension controls the proxy, the editor says so.
@@ -1039,7 +1048,7 @@ limit:
 - Deck names do not appear in Chrome's tab strip — Chrome has no API for
   that. Titles there are the pages' own.
 - [Host overrides](#host-overrides) apply to every tab, never to one, and
-  need the local `chrome-deck-mcp.mjs` server running.
+  need a one-time helper install for `https://`.
 - AI-agent (MCP) control runs through the separate `chrome-mcp` server,
   opt-in in Settings (Dev preset) with a token; nothing connects until
   you pair it.
@@ -1059,6 +1068,7 @@ pnpm build              # .output/chrome-mv3 → chrome://extensions → Load un
 pnpm dev                # live-reloading dev build
 pnpm check              # tsc + eslint + vitest
 pnpm verify:commands    # the `>` commands, end-to-end in real Chromium (Playwright)
+pnpm verify:hosts       # host overrides end-to-end: Chrome alone, then with the installed helper
 pnpm verify:mcp         # chrome-mcp end-to-end: real extension + spawned server over stdio
 ```
 

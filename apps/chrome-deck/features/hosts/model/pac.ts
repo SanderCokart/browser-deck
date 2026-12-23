@@ -1,39 +1,57 @@
-import { CHROME_HOST_PROXY_PORT } from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
 import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
 
+/** Nothing listens on port 1, so what is sent here fails to load. */
+const REFUSED = "PROXY 127.0.0.1:1";
+
 /**
- * The PAC script that sends the enabled groups' hostnames to the local
- * host-override proxy and everything else straight out. There is no `DIRECT`
- * fallback for a routed name: while the proxy is down the page fails to load
- * instead of silently reaching the server the user meant to avoid.
+ * The PAC script that routes the enabled groups' hostnames and sends everything
+ * else straight out. Undefined when no group is on.
  *
- * Which IP a name goes to is the proxy's to know. The script changes only when
- * the set of routed names does. Undefined when no group is on.
+ * With the helper running, all routed traffic goes to its loopback port. Without
+ * it, Chrome itself can only do plain HTTP: naming the group's IP as the "proxy"
+ * makes Chrome connect there and ask for the original address, which web servers
+ * accept. HTTPS and WebSockets would send such a server a `CONNECT` it does not
+ * know, so they need the helper.
+ *
+ * There is no `DIRECT` fallback for a routed name: when a route cannot work the
+ * page fails to load instead of silently reaching the server the user meant to
+ * avoid.
  */
 export function buildHostOverridePac(
   groups: readonly HostOverrideGroup[],
-  port = CHROME_HOST_PROXY_PORT,
+  helperPort?: number,
 ): string | undefined {
-  const names = [
-    ...new Set(groups.filter((group) => group.enabled).flatMap((group) => group.hostnames)),
-  ].sort();
-  if (names.length === 0) {
+  const routes = groups
+    .filter((group) => group.enabled)
+    .flatMap(({ ip, hostnames }) => {
+      const address = ip.includes(":") ? `[${ip}]` : ip;
+      return hostnames.map((name): [string, string] => [name, address]);
+    });
+  if (routes.length === 0) {
     return undefined;
   }
-  const exact = Object.fromEntries(
-    names.filter((name) => !name.startsWith("*.")).map((name) => [name, 1]),
-  );
+  // Exact names win over wildcards, and the first group wins, as in `findHostOverride`.
+  const exact = Object.fromEntries(routes.filter(([name]) => !name.startsWith("*.")).reverse());
   // "*.example.com" is kept as ".example.com", which its subdomains end with.
-  const suffixes = names.filter((name) => name.startsWith("*.")).map((name) => name.slice(1));
-  return `var exact = ${JSON.stringify(exact)};
+  const suffixes = routes
+    .filter(([name]) => name.startsWith("*."))
+    .map(([name, address]) => [name.slice(1), address]);
+  return `var helper = ${helperPort ? `"PROXY 127.0.0.1:${helperPort}"` : '""'};
+var exact = ${JSON.stringify(exact)};
 var suffixes = ${JSON.stringify(suffixes)};
-function FindProxyForURL(url, host) {
-  host = host.toLowerCase().replace(/\\.$/, "");
-  var routed = Object.prototype.hasOwnProperty.call(exact, host);
-  for (var i = 0; !routed && i < suffixes.length; i++) {
-    routed = host.slice(-suffixes[i].length) === suffixes[i];
+function addressOf(host) {
+  if (Object.prototype.hasOwnProperty.call(exact, host)) return exact[host];
+  for (var i = 0; i < suffixes.length; i++) {
+    if (host.slice(-suffixes[i][0].length) === suffixes[i][0]) return suffixes[i][1];
   }
-  return routed ? "PROXY 127.0.0.1:${port}" : "DIRECT";
+  return "";
+}
+function FindProxyForURL(url, host) {
+  var address = addressOf(host.toLowerCase().replace(/\\.$/, ""));
+  if (!address) return "DIRECT";
+  if (helper) return helper;
+  var http = /^http:\\/\\/[^\\/?#]*?(?::(\\d+))?(?:[\\/?#]|$)/i.exec(url);
+  return http ? "PROXY " + address + ":" + (http[1] || "80") : "${REFUSED}";
 }
 `;
 }

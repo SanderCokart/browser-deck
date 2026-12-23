@@ -1,15 +1,26 @@
-import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { connect, type AddressInfo, type Socket } from "node:net";
-import { findHostOverride, hostnameOf } from "@browser-deck/deck/features/hosts/model/host-override";
 import {
-  CHROME_HOST_PROXY_PORT,
-  type ChromeHostProxyReport,
-} from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
+  createServer,
+  request,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
+import { connect, type AddressInfo, type Socket } from "node:net";
+import {
+  findHostOverride,
+  hostnameOf,
+} from "@browser-deck/deck/features/hosts/model/host-override";
+import type { HostHelperReport } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
 import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
 
 const CONNECT_TIMEOUT_MS = 15_000;
 /** Headers about one connection, which a proxy must not pass on. */
-const HOP_HEADERS = new Set(["connection", "keep-alive", "proxy-connection", "proxy-authorization"]);
+const HOP_HEADERS = new Set([
+  "connection",
+  "keep-alive",
+  "proxy-connection",
+  "proxy-authorization",
+]);
 
 interface IpStats {
   routed: number;
@@ -24,8 +35,10 @@ interface Tunnel {
   close(): void;
 }
 
+/** The proxy's part of what the helper reports to the extension. */
+export type HostProxyState = Pick<HostHelperReport, "port" | "proxies" | "error">;
+
 export interface HostProxyOptions {
-  port?: number;
   connectTimeoutMs?: number;
   log?: (message: string) => void;
 }
@@ -50,11 +63,11 @@ function endToEndHeaders(raw: readonly string[]): string[] {
  * `CONNECT host:443` and is tunnelled untouched: TLS still runs between the
  * tab and the server, with the original name for SNI and certificate checks.
  *
+ * Any free port will do: the extension puts the one it got in its PAC script.
  * Only hostnames in the current table are served, and only at their group's
  * IP, so it is not an open relay. It listens only while a route is on.
  */
 export class HostProxy {
-  readonly #port: number;
   readonly #connectTimeoutMs: number;
   readonly #log: (message: string) => void;
   readonly #stats = new Map<string, IpStats>();
@@ -65,7 +78,6 @@ export class HostProxy {
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(options: HostProxyOptions = {}) {
-    this.#port = options.port ?? CHROME_HOST_PROXY_PORT;
     this.#connectTimeoutMs = options.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
     this.#log = options.log ?? (() => {});
   }
@@ -76,7 +88,7 @@ export class HostProxy {
   }
 
   /** Replaces the table and starts or stops listening to match. Never rejects. */
-  setGroups(groups: readonly HostOverrideGroup[]): Promise<ChromeHostProxyReport> {
+  setGroups(groups: readonly HostOverrideGroup[]): Promise<HostProxyState> {
     const applied = this.#queue.then(() => this.#apply(groups));
     this.#queue = applied;
     return applied;
@@ -88,7 +100,7 @@ export class HostProxy {
     this.#closeStaleTunnels();
   }
 
-  async #apply(groups: readonly HostOverrideGroup[]): Promise<ChromeHostProxyReport> {
+  async #apply(groups: readonly HostOverrideGroup[]): Promise<HostProxyState> {
     this.#groups = groups.filter((group) => group.enabled);
     const ips = new Set(this.#groups.map((group) => group.ip));
     for (const ip of [...this.#stats.keys()]) {
@@ -105,12 +117,14 @@ export class HostProxy {
     return this.#report([...ips]);
   }
 
-  #report(ips: string[]): ChromeHostProxyReport {
+  #report(ips: string[]): HostProxyState {
     const port = this.port;
+    const listening: Pick<HostProxyState, "port"> = port === undefined ? {} : { port };
     return {
+      ...listening,
       proxies: ips.map((ip) => ({
         ip,
-        ...(port === undefined ? {} : { port }),
+        ...listening,
         ...this.#statsOf(ip),
       })),
       ...(this.#error ? { error: this.#error } : {}),
@@ -144,15 +158,12 @@ export class HostProxy {
       server.on("connect", (req: IncomingMessage, client: Socket, head: Buffer) =>
         this.#tunnel(req.url ?? "", client, head),
       );
-      server.once("error", (error: NodeJS.ErrnoException) => {
-        this.#error =
-          error.code === "EADDRINUSE"
-            ? `Port ${this.#port} is in use by another program, so host overrides cannot run.`
-            : `Could not listen on port ${this.#port}: ${error.message}`;
+      server.once("error", (error) => {
+        this.#error = `The TabDeck helper could not open a local port: ${error.message}`;
         this.#log(this.#error);
         resolve();
       });
-      server.listen(this.#port, "127.0.0.1", () => {
+      server.listen(0, "127.0.0.1", () => {
         server.removeAllListeners("error");
         server.on("error", (error) => this.#log(`host proxy error: ${error.message}`));
         this.#server = server;
@@ -275,7 +286,10 @@ export class HostProxy {
       headers: endToEndHeaders(req.rawHeaders),
       agent: false,
     });
-    const timer = setTimeout(() => upstream.destroy(new Error("timed out")), this.#connectTimeoutMs);
+    const timer = setTimeout(
+      () => upstream.destroy(new Error("timed out")),
+      this.#connectTimeoutMs,
+    );
     upstream.once("socket", (socket) =>
       socket.once("connect", () => {
         clearTimeout(timer);

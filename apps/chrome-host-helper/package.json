@@ -1,0 +1,30 @@
+{
+  "name": "chrome-host-helper",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Native messaging helper for Chrome Deck: a loopback proxy that lets host overrides cover HTTPS.",
+  "exports": {
+    "./build": "./scripts/build.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "tsc --noEmit && eslint . && vitest run"
+  },
+  "dependencies": {
+    "@browser-deck/deck": "workspace:*",
+    "esbuild": "^0.27.7",
+    "valibot": "^1.5.0"
+  },
+  "devDependencies": {
+    "@browser-deck/eslint-config": "workspace:*",
+    "@browser-deck/tsconfig": "workspace:*",
+    "@browser-deck/vitest-config": "workspace:*",
+    "@types/node": "^25.9.1",
+    "eslint": "^9.39.4",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.6"
+  }
+}

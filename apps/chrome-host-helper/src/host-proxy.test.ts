@@ -20,7 +20,9 @@ async function origin(ip: string, port = 0): Promise<number> {
     req.on("data", (chunk: Buffer) => (body += chunk.toString()));
     req.on("end", () => {
       res.setHeader("set-cookie", ["a=1", "b=2"]);
-      res.end(JSON.stringify({ ip, method: req.method, url: req.url, host: req.headers.host, body }));
+      res.end(
+        JSON.stringify({ ip, method: req.method, url: req.url, host: req.headers.host, body }),
+      );
     });
   });
   await new Promise<void>((resolve) => server.listen(port, ip, resolve));
@@ -32,7 +34,7 @@ async function origin(ip: string, port = 0): Promise<number> {
 }
 
 async function proxyWith(groups: HostOverrideGroup[]): Promise<HostProxy> {
-  const proxy = new HostProxy({ port: 0, connectTimeoutMs: 2_000 });
+  const proxy = new HostProxy({ connectTimeoutMs: 2_000 });
   cleanups.push(() => proxy.close());
   await proxy.setGroups(groups);
   return proxy;
@@ -158,15 +160,13 @@ describe("HostProxy", () => {
     );
   });
 
-  it("listens only while a route is on, and says when its port is taken", async () => {
+  it("listens only while a route is on", async () => {
     const proxy = await proxyWith([group("127.0.0.1", ["app.example.test"], false)]);
     expect(proxy.port).toBeUndefined();
-
-    const taken = await greeter("127.0.0.1");
-    const blocked = new HostProxy({ port: taken });
-    cleanups.push(() => blocked.close());
-    const report = await blocked.setGroups([group("127.0.0.1", ["app.example.test"])]);
-    expect(report.error).toMatch(/in use by another program/);
-    expect(report.proxies[0]?.port).toBeUndefined();
+    const on = await proxy.setGroups([group("127.0.0.1", ["app.example.test"])]);
+    expect(on.port).toBe(proxy.port);
+    expect(on.proxies[0]?.port).toBe(on.port);
+    await expect(proxy.setGroups([])).resolves.toEqual({ proxies: [] });
+    expect(proxy.port).toBeUndefined();
   });
 });
