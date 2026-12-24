@@ -181,6 +181,7 @@ export function installBrowserMock(
       case "renameDeckSpace":
       case "deleteDeckSpace":
       case "setDeckSpaceIcon":
+      case "setDeckSpaceLook":
       case "placeDeckEssential":
       case "renameDeckFolder":
       case "deleteDeckFolder":

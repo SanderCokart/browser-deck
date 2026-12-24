@@ -130,6 +130,9 @@ export async function handleDeckRequest(
     case "deleteDeckSpace":
       await deps.dispatch({ type: "deleteSpace", spaceId: message.id });
       return undefined;
+    case "setDeckSpaceLook":
+      await deps.dispatch({ type: "setSpaceLook", spaceId: message.id, look: message.look });
+      return undefined;
     case "setDeckSpaceIcon":
       await deps.dispatch({ type: "setSpaceIcon", spaceId: message.id, icon: message.icon });
       return undefined;

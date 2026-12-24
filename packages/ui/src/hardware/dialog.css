@@ -12,6 +12,10 @@
   padding: var(--zen-space-4);
 }
 
+[data-kit="backdrop"].zs-dialog-backdrop[data-clear] {
+  background: transparent;
+}
+
 [data-kit="dialog"].zs-dialog {
   width: 100%;
   max-inline-size: calc(var(--zen-font-size) * 28);

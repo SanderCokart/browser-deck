@@ -28,7 +28,7 @@ import {
   type QuickActionCommandType,
   type QuickActionsConfig,
 } from "../model/quick-actions";
-import { IconPicker } from "./IconPicker";
+import { ActionIconButton } from "./ActionIconButton";
 import { useQuickActions } from "./useQuickActions";
 
 const COMMAND_OPTIONS = QUICK_ACTION_COMMAND_TYPES.map((value) => ({
@@ -148,7 +148,7 @@ function CustomActionFields({
       data-testid={`zen-quick-action-custom-${action.id}`}
     >
       <div class="flex flex-wrap items-end gap-[var(--zen-space-3)]">
-        <IconPicker value={action.iconId} onChange={(iconId) => onChange({ iconId })} />
+        <ActionIconButton value={action.iconId} onChange={(iconId) => onChange({ iconId })} />
         <TextField
           label="Title"
           class="min-w-[calc(var(--zen-font-size)*12)] flex-1"

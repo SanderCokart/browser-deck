@@ -8,7 +8,8 @@ import {
   type OpenMotionController,
 } from "../lib/open-motion";
 import { useCtrlWheelFontSize } from "../hooks/useCtrlWheelFontSize";
-import { themeColorStyle } from "../../../settings/model/theme-colors";
+import { frameStyle } from "../../../spaces/model/frame-style";
+import type { SpaceLook } from "../../../spaces/model/space-look";
 import { uiScaleStyle } from "../../../settings/model/ui-scale";
 import type { SearchLayout } from "../types";
 import { SoundProvider, type SoundApi } from "@browser-deck/ui/sound/SoundContext";
@@ -36,6 +37,7 @@ export function SearchShell({
   onClose,
   onRequestClose,
   displaySettings,
+  spaceLook,
   aspect = "1/1",
   chassis,
   open = true,
@@ -53,6 +55,8 @@ export function SearchShell({
   onClose: () => void;
   onRequestClose?: () => void;
   displaySettings: DisplaySettings;
+  /** The frame of the space on screen, over the theme's. */
+  spaceLook?: SpaceLook | undefined;
   aspect?: OmnibarAspect;
   /** Override Spotlight/fullscreen. Setup is a detached first-run card. */
   chassis?: OmnibarChassis;
@@ -66,8 +70,11 @@ export function SearchShell({
   playOpenTransitionSound?: boolean;
   children: ComponentChildren;
 }) {
-  const theme = useResolvedTheme(displaySettings.theme);
-  const colors = themeColorStyle(theme, displaySettings);
+  const { theme, style: colors } = frameStyle(
+    useResolvedTheme(displaySettings.theme),
+    displaySettings,
+    spaceLook,
+  );
   const backgroundPercent = Math.round(displaySettings.backgroundOpacity * 100);
   // Only the overlay needs the zoom: it holds its size on screen.
   const zoom = usePageZoom(layout === "overlay" || layout === "newtab");
@@ -137,7 +144,11 @@ export function SearchShell({
     seenCloseRequest.current = closeRequest;
     if (playOpenTransitionSound) {
       soundRef.current?.play(
-        openTransitionVoice(displaySettings.openTransition, displaySettings.openTransitionMs, "out"),
+        openTransitionVoice(
+          displaySettings.openTransition,
+          displaySettings.openTransitionMs,
+          "out",
+        ),
       );
     }
     if (!isOpenMotionEnabled(displaySettings.openTransition, displaySettings.openTransitionMs)) {

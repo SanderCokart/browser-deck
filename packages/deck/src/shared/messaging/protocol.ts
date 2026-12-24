@@ -1,4 +1,6 @@
 import * as v from "valibot";
+import { ICON_REF_MAX } from "../../features/icons/model/icon-ref";
+import { spaceLookSchema } from "../../features/spaces/model/space-look";
 
 const tabIdSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
 const optionalTabIdSchema = v.optional(tabIdSchema);
@@ -55,6 +57,8 @@ export const spaceInfoSchema = v.object({
   id: v.pipe(v.string(), v.minLength(1)),
   name: v.fallback(v.string(), ""),
   icon: v.optional(v.string()),
+  /** Chrome Deck: the space's own frame colour and texture. */
+  look: v.optional(spaceLookSchema),
   isActive: v.fallback(v.boolean(), false),
   score: v.optional(v.number()),
 });
@@ -621,11 +625,17 @@ export const extensionRequestSchema = v.variant("type", [
     name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(80)),
   }),
   v.object({ type: v.literal("deleteDeckSpace"), id: v.pipe(v.string(), v.minLength(1)) }),
-  /** An emoji as the space's icon; empty clears it. */
+  /** The space's icon (`features/icons/model/icon-ref.ts`); empty clears it. */
   v.object({
     type: v.literal("setDeckSpaceIcon"),
     id: v.pipe(v.string(), v.minLength(1)),
-    icon: v.pipe(v.string(), v.maxLength(16)),
+    icon: v.pipe(v.string(), v.maxLength(ICON_REF_MAX)),
+  }),
+  /** The space's frame colour and texture; without a look it is the theme's again. */
+  v.object({
+    type: v.literal("setDeckSpaceLook"),
+    id: v.pipe(v.string(), v.minLength(1)),
+    look: v.optional(spaceLookSchema),
   }),
   /** Makes a tab an essential (or moves one), before `beforeId` or last. */
   v.object({
@@ -872,6 +882,7 @@ export const EXTENSION_REQUEST_TYPES = [
   "renameDeckSpace",
   "deleteDeckSpace",
   "setDeckSpaceIcon",
+  "setDeckSpaceLook",
   "placeDeckEssential",
   "createDeckFolder",
   "renameDeckFolder",
@@ -1002,6 +1013,7 @@ export type ExtensionSuccessMap = {
   renameDeckSpace: void;
   deleteDeckSpace: void;
   setDeckSpaceIcon: void;
+  setDeckSpaceLook: void;
   placeDeckEssential: void;
   createDeckFolder: { id: string };
   renameDeckFolder: void;
@@ -1187,6 +1199,7 @@ export function parseExtensionSuccess<T extends ExtensionRequestType>(
     case "renameDeckSpace":
     case "deleteDeckSpace":
     case "setDeckSpaceIcon":
+    case "setDeckSpaceLook":
     case "placeDeckEssential":
     case "renameDeckFolder":
     case "deleteDeckFolder":

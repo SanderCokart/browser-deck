@@ -1,4 +1,5 @@
-import { actionIconById, type IconPart } from "../model/icons";
+import { DeckIcon } from "../../icons/ui/DeckIcon";
+import { actionIconById, isActionIconId, isBundledIcon, type IconPart } from "../model/icons";
 import { cn } from "@browser-deck/ui/cn";
 
 function IconPartEl({ part }: { part: IconPart }) {
@@ -20,7 +21,7 @@ function IconPartEl({ part }: { part: IconPart }) {
   }
 }
 
-export function QuickActionIcon({ id, class: className }: { id: string; class?: string }) {
+function BundledIcon({ id, class: className }: { id: string; class?: string | undefined }) {
   const icon = actionIconById(id);
   return (
     <svg class={cn("zen-icon", className)} viewBox="0 0 24 24" aria-hidden="true">
@@ -29,4 +30,11 @@ export function QuickActionIcon({ id, class: className }: { id: string; class?: 
       ))}
     </svg>
   );
+}
+
+/** One of Deck's own icons, or one from the picker. Unknown and deleted ones show the clock. */
+export function QuickActionIcon({ id, class: className }: { id: string; class?: string }) {
+  const bundled = <BundledIcon id={id} class={className} />;
+  if (isBundledIcon(id) || !isActionIconId(id)) return bundled;
+  return <DeckIcon icon={id} class={cn(className)} emojiAsDrawing fallback={bundled} />;
 }

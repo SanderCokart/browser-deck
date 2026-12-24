@@ -1497,6 +1497,14 @@ describe("spaces (phase 5)", () => {
     expect(cleared.state.spaces[1]?.icon).toBeUndefined();
   });
 
+  it("sets and clears a space's frame", () => {
+    const look = { color: "#5b3fa6", texture: "grain" as const, strength: 40, scale: 150 };
+    const set = run(three(), [{ type: "setSpaceLook", spaceId: "s2", look }]).model;
+    expect(set.state.spaces[1]?.look).toEqual(look);
+    const cleared = run(set, [{ type: "setSpaceLook", spaceId: "s2" }]).model;
+    expect(cleared.state.spaces[1]).not.toHaveProperty("look");
+  });
+
   it("an essential dragged into the pins joins the space as a pin, keeping its pinned page", () => {
     const start = model({
       tabs: [{ ...essential("e"), pinnedUrl: "https://e.test/" }, normal("a", "s1")],

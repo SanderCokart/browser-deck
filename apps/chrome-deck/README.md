@@ -453,12 +453,16 @@ space it was opened in): switch away and back and you land on it again,
 not on the space's most recent tab.
 
 The space bar along the bottom of the panel carries one control per space: a dot until the space has an icon,
-then its emoji. Click to switch, `+` to add one, and right-click for
-**Change icon…** (search over emoji names, or paste one), **Rename…** and
+then that icon. Click to switch, the `+` after the last one to add one, and right-click for
+**Change icon…** (all of [Lucide](https://lucide.dev)'s line icons, every
+emoji, or a PNG, JPG, WebP or SVG of your own), **Change color…** (the
+space's own color for the frame and panels, picked on a wheel, with a grain, grit, dot or line
+texture as strong and as large as you like; without one the theme's colors show),
+**Rename…** and
 **Delete space** (not offered for the last space; deleting closes the
 space's tabs and folders). `Alt+Shift+→`/`←` step between spaces.
-The search has the same icons under its tab list, to switch space or to
-drop a tab on.
+The search has the same icons and `+` under its tab list, with the same
+right-click menu, to switch space or to drop a tab on.
 
 <p align="center">
   <picture>

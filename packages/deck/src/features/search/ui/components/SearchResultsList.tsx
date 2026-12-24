@@ -16,6 +16,7 @@ import {
 } from "../../../tab-list/model/drop";
 import { tabSections } from "../../model/tab-sections";
 import type { ExtensionRequest } from "../../../../shared/messaging/protocol";
+import { DeckIcon } from "../../../icons/ui/DeckIcon";
 import { DeckTabList, EssentialSlot, type RowLook } from "./DeckTabList";
 import type { DisplaySettings } from "../../../settings/model/display-settings";
 import { statusRowClass } from "../../../status/ui/traffic-light";
@@ -79,8 +80,11 @@ export interface SearchResultsListProps {
   headTools?: ComponentChildren;
   onOpenTab?: (tab: TabInfo) => void;
   onCloseTab?: (tab: TabInfo) => void;
-  /** Right-click on a tab row; spaces have no menu. */
   onContextMenu: (tab: TabInfo, event: MouseEvent) => void;
+  /** Absent where spaces have no menu. */
+  onSpaceContextMenu?: ((space: SpaceInfo, event: MouseEvent) => void) | undefined;
+  /** Absent where spaces cannot be added. */
+  onNewSpace?: (() => void) | undefined;
   onFolderContextMenu?: (folder: { id: string; name: string }, event: MouseEvent) => void;
   onToggleTodo: (tabId: TabKey) => void;
   onToggleTimerForm: (tabId: TabKey) => void;
@@ -161,6 +165,7 @@ export function SearchResultsList(props: SearchResultsListProps) {
         dragging={drag !== undefined}
         slotLabel={slotLabel}
         headTools={props.headTools}
+        onNewSpace={props.onNewSpace}
         renderRow={(data, look) => renderItem(listProps, itemOf.get(data)!, true, look, mark)}
         renderFolder={({ group }) => renderGroups(listProps, [group], 0, false, mark)}
       />
@@ -499,7 +504,11 @@ function SearchResultRow({
     ) : item.kind === "space" ? (
       <>
         <span class="flex size-[var(--zen-icon-lg)] shrink-0 items-center justify-center text-[length:var(--zen-text-base)] leading-none">
-          {item.data.icon?.trim() || "◆"}
+          <DeckIcon
+            icon={item.data.icon?.trim() || "◆"}
+            class="size-[var(--zen-icon-md)]"
+            fallback="◆"
+          />
         </span>
         <span class={cn("zs-row-title", entryTextClass(props.displaySettings.truncateTabTitles))}>
           {formatSpaceDisplayTitle(item.data)}
@@ -563,6 +572,7 @@ function SearchResultRow({
     "aria-selected": selected,
     onContextMenu: (event: MouseEvent) => {
       if (item.kind === "tab") onContextMenu(item.data, event);
+      else props.onSpaceContextMenu?.(item.data, event);
     },
     onClick: onRowClick,
     onPointerDown: onRowPointerDown,
@@ -607,7 +617,17 @@ function iconTitle(item: SearchItem): string {
 function SpaceIcon({ space, named }: { space: SpaceInfo; named: boolean }) {
   return (
     <>
-      {space.icon?.trim() ? <span>{space.icon.trim()}</span> : <span class="zs-space-dot" />}
+      {space.icon?.trim() ? (
+        <span>
+          <DeckIcon
+            icon={space.icon}
+            class="block size-[var(--zen-icon-md)]"
+            fallback={<span class="zs-space-dot block" />}
+          />
+        </span>
+      ) : (
+        <span class="zs-space-dot" />
+      )}
       {named && <span class="truncate">{formatSpaceDisplayTitle(space)}</span>}
     </>
   );

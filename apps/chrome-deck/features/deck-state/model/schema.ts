@@ -10,6 +10,7 @@
  *   and window ids are only meaningful inside one session.
  */
 import * as v from "valibot";
+import { spaceLookSchema } from "@browser-deck/deck/features/spaces/model/space-look";
 
 export const DECK_STATE_VERSION = 1;
 export const DECK_STATE_KEY = "deckState";
@@ -62,6 +63,8 @@ export const deckSpaceSchema = v.object({
   id: idSchema,
   name: v.string(),
   icon: v.optional(v.string()),
+  /** A look that no longer parses is dropped, not the space. */
+  look: v.fallback(v.optional(spaceLookSchema), undefined),
 });
 
 /** How many just-closed tabs Reopen closed tab can bring back. */

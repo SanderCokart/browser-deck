@@ -36,7 +36,11 @@ import {
   type DropTarget,
 } from "@browser-deck/deck/features/tab-list/model/drop";
 import { useRowGlide } from "@browser-deck/deck/features/tab-list/ui/useRowGlide";
-import { EmojiPicker } from "./EmojiPicker";
+import { DeckIcon } from "@browser-deck/deck/features/icons/ui/DeckIcon";
+import { frameStyle } from "@browser-deck/deck/features/spaces/model/frame-style";
+import { useSpaceLook } from "@browser-deck/deck/features/spaces/ui/useSpaceLook";
+import { NewSpaceDialog } from "@browser-deck/deck/features/spaces/ui/NewSpaceDialog";
+import { SpaceMenu } from "@browser-deck/deck/features/spaces/ui/SpaceMenu";
 import { chromeFaviconUrl } from "@/features/deck-state/background/snapshot";
 import { TimerCountdown } from "@browser-deck/deck/features/timers/ui/TimerCountdown";
 import {
@@ -80,7 +84,6 @@ function duplicateTabs(picked: readonly TabInfo[]) {
 type Menu =
   | { kind: "tab"; tab: TabInfo; x: number; y: number; pickedTabs: readonly TabInfo[] }
   | { kind: "folder"; folder: OverlayFolderInfo; x: number; y: number }
-  | { kind: "space"; space: SpaceInfo; x: number; y: number }
   /** `pinned`: the click landed above the divider, so a new folder is a pinned one. */
   | { kind: "sidebar"; x: number; y: number; pinned: boolean };
 
@@ -90,9 +93,7 @@ type Prompt =
   | { kind: "newFolder"; tab?: TabInfo; tabs?: readonly TabInfo[]; pinned?: boolean; value: string }
   | { kind: "bookmarkFolder"; tabs: readonly TabInfo[]; value: string }
   | { kind: "renameFolder"; folder: OverlayFolderInfo; value: string }
-  | { kind: "newSpace"; value: string }
-  | { kind: "renameSpace"; space: SpaceInfo; value: string }
-  | { kind: "spaceIcon"; space: SpaceInfo };
+  | { kind: "newSpace" };
 
 /**
  * The side panel: Deck's tab list for this window, as Zen's sidebar shows it.
@@ -105,8 +106,16 @@ function rowKey(tab: TabInfo): TabKey | undefined {
   return tabKey({ ...tab, deckOwned: true });
 }
 
+/** The side panel follows the system, not the search's own palette. */
+const SYSTEM_COLORS = {
+  accentColor: "auto",
+  chassisColor: "auto",
+  panelColor: "auto",
+  textColor: "auto",
+};
+
 export function TabSidebar() {
-  const theme = useResolvedTheme("system");
+  const systemTheme = useResolvedTheme("system");
   const { displaySettings } = useDisplaySettings();
   const [tabs, setTabs] = useState<TabInfo[]>([]);
   /** Live countdowns on the rows, as Zen shows them in its tab labels. */
@@ -115,8 +124,13 @@ export function TabSidebar() {
   const [todos, setTodos] = useState<Set<TabKey>>(new Set());
   const [folders, setFolders] = useState<OverlayFolderInfo[]>([]);
   const [spaces, setSpaces] = useState<SpaceInfo[]>([]);
+  const { look, setPreview: setLookPreview } = useSpaceLook(spaces);
+  const { theme, style: frame } = frameStyle(systemTheme, SYSTEM_COLORS, look);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
+  const [spaceMenu, setSpaceMenu] = useState<{ space: SpaceInfo; x: number; y: number } | null>(
+    null,
+  );
   const [dragging, setDragging] = useState<Dragged | null>(null);
   /**
    * The pick, Zen-style (the shared model's rules): the tab on screen is
@@ -246,7 +260,7 @@ export function TabSidebar() {
    */
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (prompt) return;
+      if (prompt || spaceMenu) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea, [contenteditable]")) return;
       if (event.key === "Escape") {
@@ -321,6 +335,7 @@ export function TabSidebar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [
     prompt,
+    spaceMenu,
     menu,
     pickSize,
     selectedTabs,
@@ -736,6 +751,7 @@ export function TabSidebar() {
       class="cd-sidebar"
       data-zen-ui=""
       data-theme={theme}
+      style={frame}
       onContextMenu={(event: MouseEvent) => {
         // Rows, tiles, folder heads, buttons and open menus keep their own
         // right-click behaviour; only the background gets the sidebar menu.
@@ -908,12 +924,19 @@ export function TabSidebar() {
             }}
             onContextMenu={(event) => {
               event.preventDefault();
-              setMenu({ kind: "space", space, x: event.clientX, y: event.clientY });
+              setMenu(null);
+              setSpaceMenu({ space, x: event.clientX, y: event.clientY });
             }}
             {...spaceDropProps(space)}
           >
             {space.icon ? (
-              <span class="cd-space-icon">{space.icon}</span>
+              <span class="cd-space-icon">
+                <DeckIcon
+                  icon={space.icon}
+                  class="block size-[16px]"
+                  fallback={<span class="cd-space-dot block" />}
+                />
+              </span>
             ) : (
               <span class="cd-space-dot" />
             )}
@@ -921,11 +944,11 @@ export function TabSidebar() {
         ))}
         <button
           type="button"
-          class="cd-space cd-space-add"
+          class="cd-space-add"
           title="New space"
           aria-label="New space"
           data-testid="cd-space-add"
-          onClick={() => setPrompt({ kind: "newSpace", value: `Space ${spaces.length + 1}` })}
+          onClick={() => setPrompt({ kind: "newSpace" })}
         >
           <PlusIcon />
         </button>
@@ -1150,13 +1173,12 @@ export function TabSidebar() {
           }}
         />
       )}
-      {menu?.kind === "space" && (
+      {spaceMenu && (
         <SpaceMenu
-          menu={menu}
+          {...spaceMenu}
           canDelete={spaces.length > 1}
-          onDone={() => setMenu(null)}
-          onIcon={(space) => setPrompt({ kind: "spaceIcon", space })}
-          onRename={(space) => setPrompt({ kind: "renameSpace", space, value: space.name })}
+          onClose={() => setSpaceMenu(null)}
+          onPreviewLook={setLookPreview}
         />
       )}
       {menu?.kind === "folder" && (
@@ -1255,40 +1277,8 @@ export function TabSidebar() {
           }}
         />
       )}
-      {(prompt?.kind === "newSpace" || prompt?.kind === "renameSpace") && (
-        <TextPromptDialog
-          title={prompt.kind === "newSpace" ? "New space" : "Rename space"}
-          fieldLabel="Name"
-          value={prompt.value}
-          error={null}
-          onChange={(value) => setPrompt({ ...prompt, value })}
-          onCancel={() => setPrompt(null)}
-          onSubmit={(raw) => {
-            const name = raw.trim().replace(/\s+/g, " ");
-            const current = prompt;
-            setPrompt(null);
-            if (!name) return;
-            void sendExtensionMessage(
-              current.kind === "newSpace"
-                ? { type: "createDeckSpace", name }
-                : { type: "renameDeckSpace", id: current.space.id, name },
-            ).catch(warn("could not save the space"));
-          }}
-        />
-      )}
-      {prompt?.kind === "spaceIcon" && (
-        <EmojiPicker
-          title={`Icon for ${prompt.space.name}`}
-          hasIcon={Boolean(prompt.space.icon)}
-          onCancel={() => setPrompt(null)}
-          onPick={(icon) => {
-            const id = prompt.space.id;
-            setPrompt(null);
-            void sendExtensionMessage({ type: "setDeckSpaceIcon", id, icon }).catch(
-              warn("could not set the icon"),
-            );
-          }}
-        />
+      {prompt?.kind === "newSpace" && (
+        <NewSpaceDialog count={spaces.length} onClose={() => setPrompt(null)} />
       )}
       {(prompt?.kind === "newFolder" || prompt?.kind === "renameFolder") && (
         <TextPromptDialog
@@ -1551,73 +1541,6 @@ function FolderMenu({
       >
         Delete folder
       </MenuButton>
-    </div>
-  );
-}
-
-/** A space's right-click menu: icon, rename, delete (Zen's space menu). */
-function SpaceMenu({
-  menu,
-  canDelete,
-  onDone,
-  onIcon,
-  onRename,
-}: {
-  menu: Extract<Menu, { kind: "space" }>;
-  canDelete: boolean;
-  onDone: () => void;
-  onIcon: (space: SpaceInfo) => void;
-  onRename: (space: SpaceInfo) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const position = useClampedPosition(ref, menu.x, menu.y);
-  const { space } = menu;
-  const act = (run: () => unknown) => () => {
-    onDone();
-    void Promise.resolve(run()).catch(warn("menu action failed"));
-  };
-  return (
-    <div
-      ref={ref}
-      class="zs-menu zs-hardware-menu fixed z-50"
-      style={{ left: `${position.left}px`, top: `${position.top}px` }}
-      role="menu"
-      data-testid="cd-space-menu"
-      onPointerDown={(event) => event.stopPropagation()}
-    >
-      <MenuButton
-        icon={
-          <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
-        }
-        onClick={act(() => onIcon(space))}
-      >
-        Change icon…
-      </MenuButton>
-      <MenuButton
-        icon={<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" />}
-        onClick={act(() => onRename(space))}
-      >
-        Rename…
-      </MenuButton>
-      {canDelete && (
-        <>
-          <div class="zs-hardware-menu-separator" role="separator" />
-          <MenuButton
-            icon={<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />}
-            onClick={act(() => {
-              if (
-                !window.confirm(
-                  `Delete space “${space.name}”? Its tabs and folders are closed too.`,
-                )
-              )
-                return;
-              return sendExtensionMessage({ type: "deleteDeckSpace", id: space.id });
-            })}
-          >
-            Delete space
-          </MenuButton>
-        </>
-      )}
     </div>
   );
 }

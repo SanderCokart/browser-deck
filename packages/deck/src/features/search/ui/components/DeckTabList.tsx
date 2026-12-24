@@ -58,6 +58,7 @@ export function DeckTabList({
   dragging,
   slotLabel,
   headTools,
+  onNewSpace,
   renderRow,
   renderFolder,
 }: {
@@ -67,6 +68,8 @@ export function DeckTabList({
   dragging: boolean;
   slotLabel: string;
   headTools?: ComponentChildren;
+  /** Absent where spaces cannot be added. */
+  onNewSpace?: (() => void) | undefined;
   renderRow: (data: TabInfo | SpaceInfo, look: RowLook) => ComponentChildren;
   renderFolder: (folder: TabFolder) => ComponentChildren;
 }) {
@@ -94,7 +97,7 @@ export function DeckTabList({
 
   return (
     <li class="zs-deck-list" data-testid="zen-deck-list">
-      <div ref={rows} class="contents">
+      <div ref={rows} class="zs-deck-rows zen-scroll">
         {tiles.length > 0 && (
           <ul class="zs-essential-tiles" data-testid="zen-essential-grid">
             {tiles}
@@ -144,6 +147,25 @@ export function DeckTabList({
       {spaces.length > 0 && (
         <ul class="zs-space-bar" data-space-bar="" data-testid="zen-space-bar" aria-label="Spaces">
           {spaces.map((item) => renderRow(item, "space"))}
+          {onNewSpace && (
+            <li class="zs-space-add" role="presentation">
+              <button
+                type="button"
+                title="New space"
+                aria-label="New space"
+                data-testid="zen-space-add"
+                onClick={onNewSpace}
+              >
+                <svg
+                  class="zen-icon size-[var(--zen-icon-md)]"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </li>

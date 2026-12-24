@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSearchSessionCache, SearchApp } from "./SearchApp";
+import { SpaceMenu } from "../../spaces/ui/SpaceMenu";
 import { DEFAULT_DISPLAY_SETTINGS } from "../../settings/model/display-settings";
 import {
   applyPreset,
@@ -1389,6 +1390,109 @@ describe("SearchApp", () => {
       ),
     );
     expect(snapshots()).toBe(before);
+    render(null, root);
+    root.remove();
+  });
+
+  it("adds a space with the plus in the space bar", async () => {
+    const { root, sendMessage } = mountSearchApp(vi.fn(), tabs, "overlay", undefined, [
+      { id: "space-a", name: "Work", isActive: true },
+    ]);
+    render(
+      <SearchApp
+        onClose={vi.fn()}
+        layout="overlay"
+        searchInteraction={CHROME_SEARCH_INTERACTION}
+        spaceMenu={SpaceMenu}
+      />,
+      root,
+    );
+    const add = await vi.waitFor(() => {
+      const button = root.querySelector<HTMLButtonElement>("[data-testid='zen-space-add']");
+      expect(button).toBeTruthy();
+      return button!;
+    });
+    add.click();
+    await vi.waitFor(() =>
+      expect(root.querySelector<HTMLInputElement>("[role='dialog'] input")?.value).toBe("Space 2"),
+    );
+    root.querySelector<HTMLFormElement>("form[role='dialog']")!.requestSubmit();
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "createDeckSpace", name: "Space 2" }),
+      ),
+    );
+    render(null, root);
+    root.remove();
+  });
+
+  it("offers a space's menu where the app hands one in", async () => {
+    const { root, sendMessage } = mountSearchApp(vi.fn(), tabs, "overlay", undefined, [
+      { id: "space-a", name: "Work", isActive: true },
+      { id: "space-b", name: "Home", isActive: false },
+    ]);
+    const rightClickSpace = async () => {
+      const space = await vi.waitFor(() => {
+        const row = [...root.querySelectorAll("[data-testid='zen-search-item']")].find((item) =>
+          item.textContent?.includes("Work"),
+        );
+        expect(row).toBeTruthy();
+        return row!;
+      });
+      space.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    };
+    const choose = async (label: string) =>
+      (
+        await vi.waitFor(() => {
+          const item = [...root.querySelectorAll<HTMLElement>("[role='menuitem']")].find(
+            (button) => button.textContent === label,
+          );
+          expect(item).toBeTruthy();
+          return item!;
+        })
+      ).click();
+    await rightClickSpace();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(root.querySelector("[role='menu']")).toBeNull();
+    expect(root.querySelector("[data-testid='zen-space-add']")).toBeNull();
+
+    render(<SearchApp onClose={vi.fn()} layout="overlay" spaceMenu={SpaceMenu} />, root);
+    await rightClickSpace();
+    await choose("Rename…");
+    const field = await vi.waitFor(() => {
+      const input = root.querySelector<HTMLInputElement>("[role='dialog'] input");
+      expect(input).toBeTruthy();
+      return input!;
+    });
+    field.value = "  Side   work ";
+    root.querySelector<HTMLFormElement>("form[role='dialog']")!.requestSubmit();
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "renameDeckSpace", name: "Side work" }),
+      ),
+    );
+    expect(root.querySelector("[role='dialog']")).toBeNull();
+
+    const chassis = () =>
+      root.querySelector<HTMLElement>("[data-zen-ui]")!.style.getPropertyValue("--zs-chassis");
+    await rightClickSpace();
+    await choose("Change color…");
+    const color = await vi.waitFor(() => {
+      const input = root.querySelector<HTMLInputElement>("[role='dialog'] .zs-dialog-field");
+      expect(input).toBeTruthy();
+      return input!;
+    });
+    color.value = "#5b3fa6";
+    color.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await vi.waitFor(() => expect(chassis()).toBe("#5b3fa6"));
+    [...root.querySelectorAll("button")].find((button) => button.textContent === "Cancel")!.click();
+    await vi.waitFor(() => expect(chassis()).toBe(""));
+
+    await rightClickSpace();
+    await choose("Change icon…");
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-testid='zen-icon-picker-search']")).toBeTruthy(),
+    );
     render(null, root);
     root.remove();
   });

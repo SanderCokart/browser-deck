@@ -1,3 +1,4 @@
+import { iconSearchText } from "../../icons/model/icon-ref";
 import { parseForgeUrl, cleanForgeTitle } from "../../forge/model/forge-label";
 import type { CustomTodo } from "../../todos/model/custom-todo";
 import {
@@ -58,7 +59,10 @@ export function urlSearchText(url: string): string {
 export function buildSearchDocuments(items: SearchItem[]): SearchDocument[] {
   return items.map((item) => {
     if (item.kind === "space") {
-      const fields = [compileSearchField(item.data.name), compileSearchField(item.data.icon || "")];
+      const fields = [
+        compileSearchField(item.data.name),
+        compileSearchField(iconSearchText(item.data.icon || "")),
+      ];
       return {
         item,
         fields,

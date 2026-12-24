@@ -36,6 +36,7 @@ export function deckSpaceInfos(model: DeckModel, windowId: number): SpaceInfo[] 
     id: space.id,
     name: space.name,
     ...(space.icon ? { icon: space.icon } : {}),
+    ...(space.look ? { look: space.look } : {}),
     isActive: space.id === shown,
   }));
 }

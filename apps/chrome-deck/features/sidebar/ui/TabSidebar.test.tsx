@@ -382,7 +382,7 @@ describe("TabSidebar", () => {
     await act(async () => {
       space.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     });
-    const menu = root.querySelector('[data-testid="cd-space-menu"]')!;
+    const menu = root.querySelector('[data-testid="zen-space-menu"]')!;
     expect(menu.textContent).toContain("Change icon");
     expect(menu.textContent).toContain("Rename");
     expect(menu.textContent).toContain("Delete space");

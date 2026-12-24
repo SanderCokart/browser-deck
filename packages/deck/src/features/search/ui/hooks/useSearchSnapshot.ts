@@ -1,3 +1,4 @@
+import { sameLook } from "../../../spaces/model/space-look";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { debugError } from "@browser-deck/core/debug";
 import {
@@ -124,6 +125,7 @@ function sameSpaces(first: SpaceInfo[], second: SpaceInfo[]): boolean {
       space.id === other.id &&
       space.name === other.name &&
       space.icon === other.icon &&
+      sameLook(space.look, other.look) &&
       space.isActive === other.isActive
     );
   });

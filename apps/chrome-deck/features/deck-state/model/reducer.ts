@@ -14,6 +14,8 @@
  *   A Deck tab is live in one window; another window showing it gets a
  *   placeholder, and focusing that window pulls the live tab over (story 11).
  */
+import type { SpaceLook } from "@browser-deck/deck/features/spaces/model/space-look";
+import { ICON_REF_MAX } from "@browser-deck/deck/features/icons/model/icon-ref";
 import { normalizeComparableUrl } from "@browser-deck/core/search/reuse-url";
 import { MAX_DECK_ESSENTIALS } from "@browser-deck/deck/shared/types";
 import { ctrlWLanding } from "./landing";
@@ -135,8 +137,10 @@ export type DeckEvent =
   | { type: "toggleFolder"; folderId: string }
   | { type: "createSpace"; name: string; windowId?: number }
   | { type: "renameSpace"; spaceId: string; name: string }
-  /** An emoji (or any short text) as the space's icon; blank goes back to the plain dot. */
+  /** The space's icon, as the picker names it; blank goes back to the plain dot. */
   | { type: "setSpaceIcon"; spaceId: string; icon: string }
+  /** The space's frame colour and texture; without one the theme's shows. */
+  | { type: "setSpaceLook"; spaceId: string; look?: SpaceLook | undefined }
   /** The next or previous space in the window, wrapping around (Zen's space shortcuts). */
   | { type: "stepSpace"; windowId: number; step: 1 | -1 }
   | { type: "deleteSpace"; spaceId: string }
@@ -219,8 +223,6 @@ export type DeckResult = { model: DeckModel; effects: DeckEffect[] };
 const NAME_MAX = 80;
 /** Essentials fill at most a 4 by 3 grid. */
 export const MAX_ESSENTIALS = MAX_DECK_ESSENTIALS;
-/** Room for one emoji, family and flag sequences included. */
-const ICON_MAX = 16;
 
 export function cleanName(name: string): string | undefined {
   const cleaned = name.trim().replace(/\s+/g, " ");
@@ -368,6 +370,8 @@ class Draft {
         return this.renameSpace(event.spaceId, event.name);
       case "setSpaceIcon":
         return this.setSpaceIcon(event.spaceId, event.icon);
+      case "setSpaceLook":
+        return this.setSpaceLook(event.spaceId, event.look);
       case "stepSpace":
         return this.stepSpace(event.windowId, event.step);
       case "deleteSpace":
@@ -896,8 +900,15 @@ class Draft {
     const space = this.state.spaces.find((row) => row.id === id);
     if (!space) return;
     const cleaned = icon.trim();
-    if (cleaned && cleaned.length <= ICON_MAX) space.icon = cleaned;
+    if (cleaned && cleaned.length <= ICON_REF_MAX) space.icon = cleaned;
     else if (!cleaned) delete space.icon;
+  }
+
+  private setSpaceLook(id: string, look: SpaceLook | undefined): void {
+    const space = this.state.spaces.find((row) => row.id === id);
+    if (!space) return;
+    if (look) space.look = look;
+    else delete space.look;
   }
 
   private stepSpace(windowId: number, step: 1 | -1): void {

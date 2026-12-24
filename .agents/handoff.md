@@ -22,8 +22,9 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   work, host overrides, Reuse tab, the bug sweep, copying several links,
   dimmed unloaded issue rows, the toolbar button that opens Settings, one
   compact context menu density, Duplicate, and Alt+F's tab list in the side
-  panel's layout. **Next:** the user tries the overlay's theme and flash fix in
-  Chrome 159 (tested in Chromium 156).
+  panel's layout, the icon picker, and space colors and textures. **Next:** the user
+  tries those, and the overlay's theme and flash fix, in Chrome 159 (tested in
+  Chromium 156).
   The user tests this branch before it goes to `main`.
 - **`main` is the monorepo now** (fast-forwarded from `50e71da`). Keep
   `main` and `feature/monorepo` in step until the branch is retired.
@@ -81,6 +82,33 @@ bridge protocol is unchanged (1).
   `screenshots/scenes.ts` keeps `hosts` off).
 - Next: the user confirms the certificate on Windows, then macOS, then the
   notes.
+
+## Spaces: icons, colors, menu (2026-12-24)
+
+- **Icons** (`packages/deck/src/features/icons`): spaces and quick actions
+  store a short name (`lucide:rocket`, `image:<id>`, or an emoji). Drawings in
+  use are in `savedIcons`, uploads (64 px, at most 100) in `customIcons`; both
+  are in Zen Deck's settings backup, Chrome Deck has none.
+- **Keep the icon sets out of Zen Deck's content script**: it inlines dynamic
+  imports. That is why Chrome Deck hands `SpaceMenu` to `SearchApp`.
+- **Colors** (`features/spaces`): a space's `look` beats the theme's Frame and
+  Panel colors, in the search and the side panel. The user wants frame and
+  panels as one surface, no band behind the space icons (the tabs scroll above
+  that row), and no dimming behind the color dialog.
+- The side panel ignores the theme's own colors, as before. Offered to the
+  user, not answered.
+- **Unverified in real Zen:** quick actions with picked icons. A page with a
+  strict CSP may block an uploaded image in the overlay.
+- README screenshots show none of this yet.
+
+## Shortcuts lost after a reload (2026-12-24)
+
+- Chrome keeps the keys through every reload tried. Only a build with other
+  command ids costs one: Alt+F on Windows, which Chrome does not suggest again.
+- What looked like a loss: a search left open during the reload stayed as a
+  dead frame with the focus. `overlay-leftover.ts` removes it. Not confirmed
+  that this is what the user saw; if it returns, ask whether
+  `chrome://extensions/shortcuts` still shows the key.
 
 ## Dragging and the current tab (2026-12-24)
 

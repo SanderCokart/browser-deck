@@ -15,6 +15,9 @@ export const BACKED_UP_STORAGE_KEYS = [
   "customTodos",
   "tablessTimers",
   "quickActions",
+  // What the quick actions' icons look like.
+  "savedIcons",
+  "customIcons",
 ] as const;
 
 const BACKUP_VERSION = 1;

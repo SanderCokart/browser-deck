@@ -5,6 +5,7 @@ import {
   QUICK_ACTIONS_STORAGE_KEY,
   type QuickActionsConfig,
 } from "../model/quick-actions";
+import { SAVED_ICONS_KEY } from "../../icons/model/saved-icons";
 import { QuickActionsSettings } from "./QuickActionsSettings";
 
 function mockStorage(stored: Record<string, unknown> = {}) {
@@ -60,7 +61,7 @@ describe("QuickActionsSettings", () => {
     unmount();
   });
 
-  it("adds a custom timer action and searches the icon library", async () => {
+  it("adds a custom timer action and picks an icon for it", async () => {
     const uuid = vi
       .spyOn(crypto, "randomUUID")
       .mockReturnValue("new-action" as ReturnType<typeof crypto.randomUUID>);
@@ -68,7 +69,8 @@ describe("QuickActionsSettings", () => {
     root.querySelector<HTMLButtonElement>("[data-testid='zen-quick-action-add']")!.click();
     expect(set).toHaveBeenCalled();
     const written = set.mock.calls[0]?.[0]?.[QUICK_ACTIONS_STORAGE_KEY] as
-      QuickActionsConfig | undefined;
+      | QuickActionsConfig
+      | undefined;
     expect(written?.custom).toHaveLength(1);
     expect(written?.custom[0]).toMatchObject({
       id: "new-action",
@@ -96,8 +98,14 @@ describe("QuickActionsSettings", () => {
     search.value = "sunrise";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await vi.waitFor(() => {
-      expect(shown.root.querySelector("[data-testid='zen-icon-sunrise']")).toBeTruthy();
-      expect(shown.root.querySelector("[data-testid='zen-icon-clock']")).toBeNull();
+      expect(shown.root.querySelector("[data-testid='zen-icon-lucide:sunrise']")).toBeTruthy();
+      expect(shown.root.querySelector("[data-testid='zen-icon-lucide:clock']")).toBeNull();
+    });
+    shown.root.querySelector<HTMLButtonElement>("[data-testid='zen-icon-lucide:sunrise']")!.click();
+    await vi.waitFor(() => {
+      const saved = Object.assign({}, ...shown.set.mock.calls.map(([payload]) => payload));
+      expect(saved[SAVED_ICONS_KEY]).toHaveProperty("sunrise");
+      expect(saved[QUICK_ACTIONS_STORAGE_KEY].custom[0].iconId).toBe("lucide:sunrise");
     });
     shown.unmount();
   });
@@ -122,7 +130,8 @@ describe("QuickActionsSettings", () => {
     });
     root.querySelector<HTMLButtonElement>("[data-testid='zen-quick-action-up-b']")!.click();
     const written = set.mock.calls.at(-1)?.[0]?.[QUICK_ACTIONS_STORAGE_KEY] as
-      QuickActionsConfig | undefined;
+      | QuickActionsConfig
+      | undefined;
     expect(written?.custom.map((action) => action.id)).toEqual(["b", "a"]);
     unmount();
   });

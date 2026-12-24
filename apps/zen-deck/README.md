@@ -260,7 +260,7 @@ Name tags and pick their colours in Settings (they are backed up with your setti
 
 ### Quick actions
 
-Settings → **Quick actions** decides which keys sit on a tab row. Turn off the built-in keys you do not use (To-do, Copy link, Timer, Status, Tags; Reload starts off). Add your own keys: a timer of a set length, such as 25 minutes, a tag toggle, or a key that duplicates the tab, each with an icon, a name and a tooltip you choose.
+Settings → **Quick actions** decides which keys sit on a tab row. Turn off the built-in keys you do not use (To-do, Copy link, Timer, Status, Tags; Reload starts off). Add your own keys: a timer of a set length, such as 25 minutes, a tag toggle, or a key that duplicates the tab, each with an icon, a name and a tooltip you choose. The icon can be any of [Lucide](https://lucide.dev)'s line icons, an emoji, or a PNG, JPG, WebP or SVG of your own.
 
 <p align="center">
   <picture>

@@ -297,6 +297,7 @@ function handleParsedRequest(
     case "renameDeckSpace":
     case "deleteDeckSpace":
     case "setDeckSpaceIcon":
+    case "setDeckSpaceLook":
     case "placeDeckEssential":
     case "createDeckFolder":
     case "renameDeckFolder":

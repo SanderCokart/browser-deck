@@ -1,6 +1,9 @@
+import { ICON_REF_MAX, parseIconRef, typedEmoji } from "../../icons/model/icon-ref";
+
 /**
- * Stroke icons for custom quick actions. Paths are Lucide-shaped (ISC) 24×24
- * viewBoxes, drawn with the shared `.zen-icon` stroke.
+ * The stroke icons Deck itself uses, always at hand, and the ones quick actions
+ * could have before the picker had all of Lucide (`features/icons`). Paths are
+ * Lucide-shaped (ISC) 24×24 viewBoxes, drawn with the shared `.zen-icon` stroke.
  */
 
 export type IconPart =
@@ -14,17 +17,12 @@ export type IconPart =
 
 export interface ActionIcon {
   id: string;
-  name: string;
-  /** Extra words the picker matches, besides `name` and `id`. */
-  keywords: string;
   parts: readonly IconPart[];
 }
 
 export const ACTION_ICONS: readonly ActionIcon[] = [
   {
     id: "clock",
-    name: "Clock",
-    keywords: "time timer hour",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "polyline", points: "12 6 12 12 16 14" },
@@ -32,8 +30,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "timer",
-    name: "Timer",
-    keywords: "stopwatch countdown",
     parts: [
       { type: "line", x1: 10, y1: 2, x2: 14, y2: 2 },
       { type: "line", x1: 12, y1: 2, x2: 12, y2: 6 },
@@ -42,8 +38,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "alarm-clock",
-    name: "Alarm",
-    keywords: "clock wake morning",
     parts: [
       { type: "circle", cx: 12, cy: 13, r: 8 },
       { type: "path", d: "M12 9v4l2 2" },
@@ -55,8 +49,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "hourglass",
-    name: "Hourglass",
-    keywords: "wait sand time",
     parts: [
       { type: "path", d: "M5 22h14" },
       { type: "path", d: "M5 2h14" },
@@ -69,8 +61,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "calendar",
-    name: "Calendar",
-    keywords: "date day tomorrow week",
     parts: [
       { type: "path", d: "M8 2v4" },
       { type: "path", d: "M16 2v4" },
@@ -80,8 +70,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "calendar-clock",
-    name: "Calendar clock",
-    keywords: "date time appointment",
     parts: [
       { type: "path", d: "M16 14v2.2l1.6 1" },
       { type: "path", d: "M16 2v4" },
@@ -93,8 +81,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "sun",
-    name: "Sun",
-    keywords: "morning day light",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 4 },
       { type: "path", d: "M12 2v2" },
@@ -109,14 +95,10 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "moon",
-    name: "Moon",
-    keywords: "night evening sleep",
     parts: [{ type: "path", d: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" }],
   },
   {
     id: "sunrise",
-    name: "Sunrise",
-    keywords: "morning dawn 7am",
     parts: [
       { type: "path", d: "M12 2v8" },
       { type: "path", d: "m4.93 10.93 1.41 1.41" },
@@ -130,8 +112,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "coffee",
-    name: "Coffee",
-    keywords: "break mug drink",
     parts: [
       { type: "path", d: "M10 2v2" },
       { type: "path", d: "M14 2v2" },
@@ -144,8 +124,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "zap",
-    name: "Zap",
-    keywords: "lightning quick fast",
     parts: [
       {
         type: "path",
@@ -155,8 +133,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "flame",
-    name: "Flame",
-    keywords: "fire hot now",
     parts: [
       {
         type: "path",
@@ -166,8 +142,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "bell",
-    name: "Bell",
-    keywords: "notify reminder alarm",
     parts: [
       { type: "path", d: "M10.268 21a2 2 0 0 0 3.464 0" },
       {
@@ -178,8 +152,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "flag",
-    name: "Flag",
-    keywords: "mark status report",
     parts: [
       { type: "path", d: "M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" },
       { type: "line", x1: 4, y1: 22, x2: 4, y2: 15 },
@@ -187,8 +159,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "star",
-    name: "Star",
-    keywords: "favourite favorite",
     parts: [
       {
         type: "path",
@@ -198,8 +168,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "heart",
-    name: "Heart",
-    keywords: "love like",
     parts: [
       {
         type: "path",
@@ -209,14 +177,10 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "bookmark",
-    name: "Bookmark",
-    keywords: "save later",
     parts: [{ type: "path", d: "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" }],
   },
   {
     id: "pin",
-    name: "Pin",
-    keywords: "keep stick",
     parts: [
       { type: "path", d: "M12 17v5" },
       {
@@ -227,8 +191,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "copy",
-    name: "Copy",
-    keywords: "clipboard duplicate",
     parts: [
       { type: "rect", x: 9, y: 9, width: 13, height: 13, rx: 2 },
       { type: "path", d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" },
@@ -236,8 +198,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "link",
-    name: "Link",
-    keywords: "url copy",
     parts: [
       { type: "path", d: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" },
       { type: "path", d: "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" },
@@ -245,14 +205,10 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "check",
-    name: "Check",
-    keywords: "done todo tick",
     parts: [{ type: "path", d: "M20 6 9 17l-5-5" }],
   },
   {
     id: "square-check",
-    name: "Checkbox",
-    keywords: "todo done",
     parts: [
       { type: "rect", x: 3, y: 3, width: 18, height: 18, rx: 2 },
       { type: "path", d: "m9 12 2 2 4-4" },
@@ -260,14 +216,10 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "circle",
-    name: "Circle",
-    keywords: "status empty issue",
     parts: [{ type: "circle", cx: 12, cy: 12, r: 10 }],
   },
   {
     id: "circle-dot",
-    name: "Circle dot",
-    keywords: "status light issue github open",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "circle", cx: 12, cy: 12, r: 1 },
@@ -275,8 +227,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "x",
-    name: "Close",
-    keywords: "close delete remove",
     parts: [
       { type: "path", d: "M18 6 6 18" },
       { type: "path", d: "m6 6 12 12" },
@@ -284,8 +234,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "trash",
-    name: "Trash",
-    keywords: "delete close remove",
     parts: [
       { type: "path", d: "M3 6h18" },
       { type: "path", d: "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" },
@@ -294,14 +242,10 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "play",
-    name: "Play",
-    keywords: "start go",
     parts: [{ type: "path", d: "m6 3 14 9-14 9z" }],
   },
   {
     id: "pause",
-    name: "Pause",
-    keywords: "stop wait",
     parts: [
       { type: "rect", x: 14, y: 4, width: 4, height: 16, rx: 1 },
       { type: "rect", x: 6, y: 4, width: 4, height: 16, rx: 1 },
@@ -309,8 +253,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "mail",
-    name: "Mail",
-    keywords: "email message",
     parts: [
       { type: "path", d: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" },
       { type: "rect", x: 2, y: 4, width: 20, height: 16, rx: 2 },
@@ -318,8 +260,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "phone",
-    name: "Phone",
-    keywords: "call",
     parts: [
       {
         type: "path",
@@ -329,14 +269,10 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "message-square",
-    name: "Message",
-    keywords: "chat comment",
     parts: [{ type: "path", d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" }],
   },
   {
     id: "home",
-    name: "Home",
-    keywords: "house",
     parts: [
       { type: "path", d: "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" },
       {
@@ -347,8 +283,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "search",
-    name: "Search",
-    keywords: "find look",
     parts: [
       { type: "circle", cx: 11, cy: 11, r: 8 },
       { type: "path", d: "m21 21-4.3-4.3" },
@@ -356,8 +290,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "folder",
-    name: "Folder",
-    keywords: "file group",
     parts: [
       {
         type: "path",
@@ -367,8 +299,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "globe",
-    name: "Globe",
-    keywords: "web world site",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "path", d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" },
@@ -377,8 +307,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "lock",
-    name: "Lock",
-    keywords: "secure private",
     parts: [
       { type: "rect", x: 3, y: 11, width: 18, height: 11, rx: 2 },
       { type: "path", d: "M7 11V7a5 5 0 0 1 10 0v4" },
@@ -386,8 +314,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "unlock",
-    name: "Unlock",
-    keywords: "open",
     parts: [
       { type: "rect", x: 3, y: 11, width: 18, height: 11, rx: 2 },
       { type: "path", d: "M7 11V7a5 5 0 0 1 9.9-1" },
@@ -395,8 +321,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "user",
-    name: "User",
-    keywords: "person people",
     parts: [
       { type: "circle", cx: 12, cy: 8, r: 5 },
       { type: "path", d: "M20 21a8 8 0 0 0-16 0" },
@@ -404,8 +328,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "tag",
-    name: "Tag",
-    keywords: "label issue bug",
     parts: [
       {
         type: "path",
@@ -416,8 +338,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "plus",
-    name: "Plus",
-    keywords: "add new",
     parts: [
       { type: "path", d: "M5 12h14" },
       { type: "path", d: "M12 5v14" },
@@ -425,14 +345,10 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "minus",
-    name: "Minus",
-    keywords: "remove",
     parts: [{ type: "path", d: "M5 12h14" }],
   },
   {
     id: "pencil",
-    name: "Pencil",
-    keywords: "edit write rename",
     parts: [
       {
         type: "path",
@@ -443,8 +359,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "save",
-    name: "Save",
-    keywords: "disk download",
     parts: [
       {
         type: "path",
@@ -456,8 +370,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "download",
-    name: "Download",
-    keywords: "save get",
     parts: [
       { type: "path", d: "M12 15V3" },
       { type: "path", d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" },
@@ -466,8 +378,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "refresh",
-    name: "Refresh",
-    keywords: "reload retry pipeline rerun",
     parts: [
       { type: "path", d: "M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" },
       { type: "path", d: "M3 3v5h5" },
@@ -477,8 +387,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "eye",
-    name: "Eye",
-    keywords: "show view",
     parts: [
       {
         type: "path",
@@ -489,8 +397,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "briefcase",
-    name: "Briefcase",
-    keywords: "work job",
     parts: [
       { type: "path", d: "M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" },
       { type: "rect", x: 2, y: 6, width: 20, height: 14, rx: 2 },
@@ -498,8 +404,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "target",
-    name: "Target",
-    keywords: "goal aim",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "circle", cx: 12, cy: 12, r: 6 },
@@ -508,8 +412,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "gift",
-    name: "Gift",
-    keywords: "present",
     parts: [
       { type: "rect", x: 3, y: 8, width: 18, height: 4, rx: 1 },
       { type: "path", d: "M12 8v13" },
@@ -522,8 +424,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "shield",
-    name: "Shield",
-    keywords: "protect security",
     parts: [
       {
         type: "path",
@@ -533,8 +433,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "clipboard",
-    name: "Clipboard",
-    keywords: "copy list",
     parts: [
       { type: "rect", x: 8, y: 2, width: 8, height: 4, rx: 1 },
       {
@@ -545,8 +443,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "list",
-    name: "List",
-    keywords: "todo items issue backlog",
     parts: [
       { type: "path", d: "M3 5h.01" },
       { type: "path", d: "M3 12h.01" },
@@ -558,8 +454,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "hash",
-    name: "Hash",
-    keywords: "number issue gitlab ticket",
     parts: [
       { type: "line", x1: 4, y1: 9, x2: 20, y2: 9 },
       { type: "line", x1: 4, y1: 15, x2: 20, y2: 15 },
@@ -569,8 +463,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "bug",
-    name: "Bug",
-    keywords: "defect error issue insect",
     parts: [
       { type: "path", d: "m8 2 1.88 1.88" },
       { type: "path", d: "M14.12 3.88 16 2" },
@@ -590,8 +482,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "workflow",
-    name: "Pipeline",
-    keywords: "workflow ci cd job stages gitlab github actions",
     parts: [
       { type: "rect", x: 3, y: 3, width: 8, height: 8, rx: 2 },
       { type: "path", d: "M7 11v4a2 2 0 0 0 2 2h4" },
@@ -600,8 +490,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "git-branch",
-    name: "Branch",
-    keywords: "git branch pipeline",
     parts: [
       { type: "line", x1: 6, y1: 3, x2: 6, y2: 15 },
       { type: "circle", cx: 18, cy: 6, r: 3 },
@@ -611,8 +499,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "git-merge",
-    name: "Merge",
-    keywords: "git merge request mr",
     parts: [
       { type: "circle", cx: 18, cy: 18, r: 3 },
       { type: "circle", cx: 6, cy: 6, r: 3 },
@@ -621,8 +507,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "git-pull-request",
-    name: "Pull request",
-    keywords: "git pr mr merge request review",
     parts: [
       { type: "circle", cx: 18, cy: 18, r: 3 },
       { type: "circle", cx: 6, cy: 6, r: 3 },
@@ -632,8 +516,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "git-commit",
-    name: "Commit",
-    keywords: "git sha change",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 3 },
       { type: "line", x1: 3, y1: 12, x2: 9, y2: 12 },
@@ -642,8 +524,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "git-fork",
-    name: "Fork",
-    keywords: "git fork copy",
     parts: [
       { type: "circle", cx: 12, cy: 18, r: 3 },
       { type: "circle", cx: 6, cy: 6, r: 3 },
@@ -654,8 +534,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "git-compare",
-    name: "Compare",
-    keywords: "git diff review",
     parts: [
       { type: "circle", cx: 18, cy: 18, r: 3 },
       { type: "circle", cx: 6, cy: 6, r: 3 },
@@ -665,8 +543,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "kanban",
-    name: "Kanban",
-    keywords: "board issue columns backlog",
     parts: [
       { type: "path", d: "M6 5v11" },
       { type: "path", d: "M12 5v6" },
@@ -675,8 +551,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "ticket",
-    name: "Ticket",
-    keywords: "issue stub freshbooks work",
     parts: [
       {
         type: "path",
@@ -689,8 +563,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "circle-alert",
-    name: "Alert",
-    keywords: "warning issue incident",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "line", x1: 12, y1: 8, x2: 12, y2: 12 },
@@ -699,8 +571,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "triangle-alert",
-    name: "Warning",
-    keywords: "alert danger failed pipeline",
     parts: [
       {
         type: "path",
@@ -712,8 +582,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "circle-check",
-    name: "Done",
-    keywords: "success passed pipeline complete",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "path", d: "m9 12 2 2 4-4" },
@@ -721,8 +589,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "circle-x",
-    name: "Failed",
-    keywords: "error closed issue failed pipeline",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "path", d: "m15 9-6 6" },
@@ -731,8 +597,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "circle-help",
-    name: "Help",
-    keywords: "question unknown",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "path", d: "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" },
@@ -741,8 +605,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "circle-play",
-    name: "Run",
-    keywords: "play pipeline job start",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "path", d: "m10 8 6 4-6 4z" },
@@ -750,8 +612,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "circle-pause",
-    name: "Hold",
-    keywords: "pause pipeline wait",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "line", x1: 10, y1: 15, x2: 10, y2: 9 },
@@ -760,8 +620,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "wrench",
-    name: "Wrench",
-    keywords: "fix repair maintenance",
     parts: [
       {
         type: "path",
@@ -771,8 +629,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "rocket",
-    name: "Rocket",
-    keywords: "ship deploy release launch",
     parts: [
       {
         type: "path",
@@ -788,8 +644,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "package",
-    name: "Package",
-    keywords: "release artifact version",
     parts: [
       {
         type: "path",
@@ -802,8 +656,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "layers",
-    name: "Layers",
-    keywords: "stack stages pipeline",
     parts: [
       {
         type: "path",
@@ -821,8 +673,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "terminal",
-    name: "Terminal",
-    keywords: "cli shell job log",
     parts: [
       { type: "polyline", points: "4 17 10 11 4 5" },
       { type: "line", x1: 12, y1: 19, x2: 20, y2: 19 },
@@ -830,8 +680,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "code",
-    name: "Code",
-    keywords: "source develop",
     parts: [
       { type: "polyline", points: "16 18 22 12 16 6" },
       { type: "polyline", points: "8 6 2 12 8 18" },
@@ -839,8 +687,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "file-code",
-    name: "File code",
-    keywords: "source snippet",
     parts: [
       { type: "path", d: "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8l6 6v14a2 2 0 0 1-2 2z" },
       { type: "path", d: "M14 2v6h6" },
@@ -850,8 +696,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "lightbulb",
-    name: "Idea",
-    keywords: "idea proposal feature",
     parts: [
       {
         type: "path",
@@ -863,8 +707,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "milestone",
-    name: "Milestone",
-    keywords: "release goal issue",
     parts: [
       { type: "path", d: "M18 6H5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h13l4-3.5L18 6Z" },
       { type: "path", d: "M12 13v8" },
@@ -873,8 +715,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "bot",
-    name: "Bot",
-    keywords: "ci robot automation",
     parts: [
       { type: "path", d: "M12 8V4H8" },
       { type: "rect", x: 4, y: 8, width: 16, height: 12, rx: 2 },
@@ -886,8 +726,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "database",
-    name: "Database",
-    keywords: "data store",
     parts: [
       { type: "ellipse", cx: 12, cy: 5, rx: 9, ry: 3 },
       { type: "path", d: "M3 5V19A9 3 0 0 0 21 19V5" },
@@ -896,14 +734,10 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "cloud",
-    name: "Cloud",
-    keywords: "host deploy",
     parts: [{ type: "path", d: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" }],
   },
   {
     id: "activity",
-    name: "Activity",
-    keywords: "status pulse pipeline health",
     parts: [
       {
         type: "path",
@@ -913,8 +747,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "siren",
-    name: "Siren",
-    keywords: "incident alert oncall",
     parts: [
       { type: "path", d: "M7 18v-6a5 5 0 1 1 10 0v6" },
       { type: "path", d: "M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z" },
@@ -928,8 +760,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "list-checks",
-    name: "Checklist",
-    keywords: "todo review qa",
     parts: [
       { type: "path", d: "m3 17 2 2 4-4" },
       { type: "path", d: "m3 7 2 2 4-4" },
@@ -940,8 +770,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "list-todo",
-    name: "Task list",
-    keywords: "todo issue tasks",
     parts: [
       { type: "rect", x: 3, y: 5, width: 6, height: 6, rx: 1 },
       { type: "path", d: "m3 17 2 2 4-4" },
@@ -952,14 +780,10 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "filter",
-    name: "Filter",
-    keywords: "narrow search label",
     parts: [{ type: "polygon", points: "22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" }],
   },
   {
     id: "sticky-note",
-    name: "Note",
-    keywords: "memo comment issue",
     parts: [
       { type: "path", d: "M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" },
       { type: "path", d: "M15 3v4a2 2 0 0 0 2 2h4" },
@@ -967,8 +791,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "repeat",
-    name: "Repeat",
-    keywords: "retry pipeline rerun loop",
     parts: [
       { type: "path", d: "m17 2 4 4-4 4" },
       { type: "path", d: "M3 11V9a4 4 0 0 1 4-4h14" },
@@ -978,8 +800,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "ban",
-    name: "Block",
-    keywords: "blocked wontfix skip",
     parts: [
       { type: "circle", cx: 12, cy: 12, r: 10 },
       { type: "path", d: "m4.9 4.9 14.2 14.2" },
@@ -987,8 +807,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "plug",
-    name: "Plug",
-    keywords: "hook integration",
     parts: [
       { type: "path", d: "M12 22v-5" },
       { type: "path", d: "M9 8V2" },
@@ -998,8 +816,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "wifi",
-    name: "Wifi",
-    keywords: "network host",
     parts: [
       { type: "path", d: "M12 20h.01" },
       { type: "path", d: "M2 8.82a15 15 0 0 1 20 0" },
@@ -1009,8 +825,6 @@ export const ACTION_ICONS: readonly ActionIcon[] = [
   },
   {
     id: "calendar-check",
-    name: "Calendar check",
-    keywords: "due date done tomorrow",
     parts: [
       { type: "path", d: "M8 2v4" },
       { type: "path", d: "M16 2v4" },
@@ -1029,16 +843,15 @@ export function actionIconById(id: string): ActionIcon {
   return ICON_BY_ID.get(id) ?? ICON_BY_ID.get(DEFAULT_ACTION_ICON_ID)!;
 }
 
-export function isActionIconId(id: string): boolean {
+export function isBundledIcon(id: string): boolean {
   return ICON_BY_ID.has(id);
 }
 
-/** Icons whose id, name or keywords contain every word in `query`. */
-export function searchActionIcons(query: string): readonly ActionIcon[] {
-  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return ACTION_ICONS;
-  return ACTION_ICONS.filter((icon) => {
-    const haystack = `${icon.id} ${icon.name} ${icon.keywords}`.toLocaleLowerCase();
-    return words.every((word) => haystack.includes(word));
-  });
+/** Whether a quick action can store this as its icon. */
+export function isActionIconId(id: string): boolean {
+  return (
+    isBundledIcon(id) ||
+    (id.length <= ICON_REF_MAX && parseIconRef(id).kind !== "text") ||
+    typedEmoji(id) !== undefined
+  );
 }

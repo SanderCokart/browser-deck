@@ -1,3 +1,4 @@
+import type { ComponentType } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   FORGE_GROUP_BY_ISSUE_KEY,
@@ -46,6 +47,9 @@ import { parsePinnedUrl } from "../model/pinned-url";
 import { openFromQuery, type SearchEngineId } from "@browser-deck/core/search/web-search";
 import { refFilterQuery } from "../model/query-operators";
 import { EditPinnedUrlDialog } from "./components/EditPinnedUrlDialog";
+import { NewSpaceDialog } from "../../spaces/ui/NewSpaceDialog";
+import { useSpaceLook } from "../../spaces/ui/useSpaceLook";
+import type { SpaceMenuProps } from "../../spaces/ui/SpaceMenu";
 import { RenameTabDialog } from "./components/RenameTabDialog";
 import { TextPromptDialog } from "./components/TextPromptDialog";
 import { SearchInput } from "./components/SearchInput";
@@ -154,6 +158,13 @@ export interface SearchAppProps {
   settingsCapabilities?: SettingsCapabilities;
   /** Click-to-open, Deck reorder, Open key, bulk pin/close. */
   searchInteraction?: SearchInteraction;
+  /**
+   * The right-click menu of a space, where the app can change its spaces; the
+   * space bar then also has a button for a new one. Handed
+   * in because it holds the icon picker, whose data must stay out of Zen Deck's
+   * content script.
+   */
+  spaceMenu?: ComponentType<SpaceMenuProps>;
   /** Commands the user must bind by hand; a bar asks for them while unbound. */
   requiredShortcuts?: readonly RequiredShortcut[];
   /**
@@ -185,6 +196,7 @@ export function SearchApp({
   hideRequest = 0,
   settingsCapabilities = ZEN_SETTINGS_CAPABILITIES,
   searchInteraction = ZEN_SEARCH_INTERACTION,
+  spaceMenu: SpaceMenu,
   requiredShortcuts,
   playOpenTransitionSound = true,
 }: SearchAppProps) {
@@ -234,6 +246,12 @@ export function SearchApp({
   const forgePick = useListMultiSelect();
   /** Right-click on the tab list's empty space (the list background menu). */
   const [listMenu, setListMenu] = useState<{ x: number; y: number } | null>(null);
+
+  const [spaceMenu, setSpaceMenu] = useState<{ space: SpaceInfo; x: number; y: number } | null>(
+    null,
+  );
+
+  const [namingSpace, setNamingSpace] = useState(false);
 
   // A tab's status menu has `tabId`; a custom todo's has `customId` instead.
   const [statusMenu, setStatusMenu] = useState<{
@@ -287,6 +305,7 @@ export function SearchApp({
     setStatuses,
     setTabTags,
   } = useSearchSnapshot(cache);
+  const spaceLook = useSpaceLook(spaces);
   const { displaySettings, loaded: settingsLoaded, setDisplaySettings } = useDisplaySettings(cache);
   const surfaceSettings = useMemo(
     () =>
@@ -511,6 +530,17 @@ export function SearchApp({
     closeTagMenu();
     setContextMenu(null);
     setListMenu({ x: event.clientX, y: event.clientY });
+    sound.play("open");
+  };
+
+  const openSpaceMenu = (space: SpaceInfo, event: MouseEvent) => {
+    event.preventDefault();
+    setContextMenu(null);
+    setListMenu(null);
+    setFolderMenu(null);
+    setStatusMenu(null);
+    closeTagMenu();
+    setSpaceMenu({ space, x: event.clientX, y: event.clientY });
     sound.play("open");
   };
 
@@ -923,6 +953,8 @@ export function SearchApp({
     setStatusMenu(null);
     closeTagMenu();
     setPinnedUrlDialog(null);
+    setSpaceMenu(null);
+    setNamingSpace(false);
     const frame = requestAnimationFrame(() => {
       const input = navigation.inputRef.current;
       if (input && !input.hasAttribute("inert")) input.focus();
@@ -1443,6 +1475,7 @@ export function SearchApp({
           onClose={onClose}
           onRequestClose={requestClose}
           displaySettings={displaySettings}
+          spaceLook={spaceLook.look}
           aspect={layout === "overlay" || isNewTab ? overlayAspect : "1/1"}
           chassis={
             setupInProgress
@@ -1716,8 +1749,7 @@ export function SearchApp({
                           "[&>li]:py-[var(--zen-section-pad)] [&>section>li]:py-[var(--zen-section-pad)]",
                           "flex-1",
                           searchInteraction.sidebarLayout && "zs-side",
-                          layout === "popup" &&
-                            "zs-card p-[var(--zen-space-5)] [--zs-side-pad:var(--zen-space-5)]",
+                          layout === "popup" && "zs-card p-[var(--zen-space-5)]",
                           compact && "min-h-[60px]",
                         )}
                         role="listbox"
@@ -1785,6 +1817,8 @@ export function SearchApp({
                               : undefined
                           }
                           onContextMenu={openTabContextMenu}
+                          onSpaceContextMenu={SpaceMenu && openSpaceMenu}
+                          onNewSpace={SpaceMenu && (() => setNamingSpace(true))}
                           onFolderContextMenu={
                             searchInteraction.manageDeckFolders
                               ? (folder, event) => {
@@ -2449,6 +2483,19 @@ export function SearchApp({
                     Reopen closed tab
                   </button>
                 </div>
+              )}
+
+              {namingSpace && (
+                <NewSpaceDialog count={spaces.length} onClose={() => setNamingSpace(false)} />
+              )}
+
+              {SpaceMenu && spaceMenu && (
+                <SpaceMenu
+                  {...spaceMenu}
+                  canDelete={spaces.length > 1}
+                  onClose={() => setSpaceMenu(null)}
+                  onPreviewLook={spaceLook.setPreview}
+                />
               )}
 
               {folderMenu && (

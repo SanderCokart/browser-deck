@@ -324,11 +324,16 @@
       var(--zs-chassis) calc(var(--zs-bg-opacity, 1) * 100%),
       transparent
     );
-    background-image: radial-gradient(
-      circle at 20% 0%,
-      color-mix(in srgb, var(--zs-highlight) calc(var(--zs-bg-opacity, 1) * 100%), transparent),
-      transparent 60%
-    );
+    /* The texture of a space's frame lies on top. */
+    background-image:
+      var(--zs-texture, none),
+      radial-gradient(
+        circle at 20% 0%,
+        color-mix(in srgb, var(--zs-highlight) calc(var(--zs-bg-opacity, 1) * 100%), transparent),
+        transparent 60%
+      );
+    /* The texture runs on unbroken from the frame into the panels. */
+    background-attachment: fixed, scroll;
     color: var(--zs-ink-1);
   }
 
@@ -338,6 +343,8 @@
       var(--zs-card) calc(var(--zs-bg-opacity, 1) * 100%),
       transparent
     );
+    background-image: var(--zs-texture, none);
+    background-attachment: fixed;
     border-radius: var(--zs-r-card);
     box-shadow: var(--zs-shadow);
     min-width: 0;
@@ -1244,9 +1251,20 @@
    */
   .zs-deck-list {
     display: flex;
-    min-height: 100%;
+    min-height: 0;
+    flex: 1 1 0;
     flex-direction: column;
     gap: var(--zen-tab-gap);
+  }
+
+  /* The tabs scroll by themselves, so nothing passes under the space bar. */
+  .zs-deck-rows {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--zen-tab-gap);
+    overflow: hidden auto;
   }
 
   .zs-essential-tiles {
@@ -1348,19 +1366,33 @@
 
   /* At the foot of the pane, in view however long the list is. */
   .zs-space-bar {
-    position: sticky;
-    z-index: 1;
-    /* Over the pane's own padding too, or rows show under the bar. */
-    bottom: calc(var(--zs-side-pad, 0px) * -1);
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     justify-content: center;
     gap: var(--zen-space-2);
-    margin: auto 0 calc(var(--zs-side-pad, 0px) * -1);
-    padding: var(--zen-space-2) 0 var(--zs-side-pad, 0px);
-    /* No colour of its own, which would show as a box; rows blur away behind it. */
-    backdrop-filter: blur(12px);
+    margin: 0;
+    padding: var(--zen-space-2) 0 0;
     list-style: none;
+  }
+
+  /* A new space, after the last one: square and brighter, as it is not a space. */
+  .zs-space-add > button {
+    display: flex;
+    width: calc(var(--zen-font-size) * 2);
+    height: calc(var(--zen-font-size) * 2);
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--zen-radius);
+    background: transparent;
+    color: var(--zs-ink-1);
+    cursor: pointer;
+  }
+
+  .zs-space-add > button:hover {
+    background-color: var(--zs-card-hi);
   }
 
   .zs-space-icon {
