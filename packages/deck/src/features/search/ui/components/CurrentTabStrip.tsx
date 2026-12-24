@@ -71,20 +71,16 @@ export function CurrentTabStrip({
     <div
       class={cn(
         // Sized to its content, never wider than the header row.
-        "zs-card flex max-w-full min-w-0 items-center overflow-hidden",
+        "zs-card zs-current-strip flex max-w-full min-w-0 items-center overflow-hidden",
         compact ? "w-full gap-[var(--zen-space-3)]" : "w-fit gap-[var(--zen-space-4)]",
         "min-h-[var(--zen-row-height)] cursor-pointer rounded-[var(--zen-radius-lg)]",
         "py-[var(--zen-space-2)] pr-[var(--zen-space-3)] pl-[var(--zen-space-4)]",
       )}
       data-testid="zen-current-tab"
+      aria-label="Current tab"
       onClick={onClose}
       onContextMenu={(event) => onContextMenu(tab, event)}
     >
-      {!compact && (
-        <span class="text-zen-danger shrink-0 font-mono text-[length:var(--zen-text-xs)] font-semibold tracking-[0.16em]">
-          NOW
-        </span>
-      )}
       {tab.favIconUrl && (
         <img src={tab.favIconUrl} class="size-[var(--zen-icon-lg)] shrink-0 rounded-md" alt="" />
       )}

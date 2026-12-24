@@ -89,7 +89,7 @@ import { primaryButtonClass } from "./lib/styles";
 import { layoutHasIssueColumns, layoutStaysOpen, type SearchLayout } from "./types";
 import { debugError } from "@browser-deck/core/debug";
 import { sendExtensionMessage } from "../../../shared/messaging/client";
-import type { OmnibarView } from "../../../shared/messaging/protocol";
+import type { ExtensionRequest, OmnibarView } from "../../../shared/messaging/protocol";
 import {
   isActivatableTab,
   isEssentialTab,
@@ -363,6 +363,7 @@ export function SearchApp({
     timers: timerIds,
     statuses,
     preserveTabOrder: searchInteraction.preserveTabOrder,
+    sectionOrder: searchInteraction.sidebarLayout,
     groupByIssue,
   });
 
@@ -578,6 +579,20 @@ export function SearchApp({
       ...(deckTabIds.length > 0 ? { deckTabIds } : {}),
     }).catch((error) => debugError("Could not reload tabs:", error));
   }, []);
+
+  const essentialRoom = MAX_DECK_ESSENTIALS - tabs.filter(isEssentialTab).length;
+  /** Rows let go somewhere else in the list. */
+  const moveTabs = useCallback(
+    (requests: ExtensionRequest[]) => {
+      tabPick.clear();
+      for (const request of requests) {
+        void sendExtensionMessage(request).catch((error) =>
+          debugError("Could not move tabs:", error),
+        );
+      }
+    },
+    [tabPick],
+  );
 
   const closeDeckRows = useCallback(
     (picked: readonly TabInfo[]) => {
@@ -801,7 +816,7 @@ export function SearchApp({
       ((layout === "overlay" || isNewTab) &&
         (layout === "newtab" || displaySettings.fullscreen) &&
         !mergeTodosIntoForge));
-  // Stacked overlay (no timers column): the next timers sit in the NOW-row gap
+  // Stacked overlay (no timers column): the next timers sit in the current-tab row's gap
   // as compact LCD chips instead.
   const showCompactTimers =
     !isSidePanel &&
@@ -1300,6 +1315,25 @@ export function SearchApp({
   const onToggleAllTabs = () => {
     tabFolderCollapse.setKeys(tabsAllCollapsed ? [] : tabFolderKeys);
   };
+  const tabCountFigure = (
+    <TipText label={pluralize(tabCount, "tab")} class="text-zen-danger shrink-0">
+      <span data-testid="zen-tab-count">{tabCount}</span>
+    </TipText>
+  );
+  /** The whole list is the side panel's; the pane's own head makes way for the space's name. */
+  const asSidebar = searchInteraction.sidebarLayout === true && !query.trim();
+  const tabTools = (
+    <>
+      {showTabCollapse && (
+        <CollapseAllButton
+          collapsed={tabsAllCollapsed}
+          onToggle={onToggleAllTabs}
+          testId="zen-collapse-tabs"
+        />
+      )}
+      {tabCountFigure}
+    </>
+  );
 
   const forgeKeys = useMemo(
     () => forgeTreeKeys(results.forgeProviderGroups, includeTodosGroup, groupByIssue),
@@ -1650,7 +1684,7 @@ export function SearchApp({
                       )}
                       data-testid="zen-tab-pane"
                     >
-                      {(layout === "overlay" || isNewTab || paneTitle !== null) && (
+                      {!asSidebar && (layout === "overlay" || isNewTab || paneTitle !== null) && (
                         <div class="zs-head">
                           <strong
                             class="min-w-0 truncate font-[inherit] font-medium"
@@ -1671,12 +1705,7 @@ export function SearchApp({
                           ) : (
                             <span class="zs-head-rule" aria-hidden="true" />
                           )}
-                          <TipText
-                            label={pluralize(tabCount, "tab")}
-                            class="text-zen-danger shrink-0"
-                          >
-                            <span data-testid="zen-tab-count">{tabCount}</span>
-                          </TipText>
+                          {tabCountFigure}
                         </div>
                       )}
                       <ul
@@ -1686,7 +1715,9 @@ export function SearchApp({
                           // Each section takes its share of the section gap as padding.
                           "[&>li]:py-[var(--zen-section-pad)] [&>section>li]:py-[var(--zen-section-pad)]",
                           "flex-1",
-                          layout === "popup" && "zs-card p-[var(--zen-space-5)]",
+                          searchInteraction.sidebarLayout && "zs-side",
+                          layout === "popup" &&
+                            "zs-card p-[var(--zen-space-5)] [--zs-side-pad:var(--zen-space-5)]",
                           compact && "min-h-[60px]",
                         )}
                         role="listbox"
@@ -1734,26 +1765,15 @@ export function SearchApp({
                             }
                             return result.activate;
                           }}
-                          onReorder={
-                            searchInteraction.reorderTabs && !query.trim()
-                              ? (ids) => {
-                                  void sendExtensionMessage({ type: "reorderDeckTabs", ids }).catch(
-                                    (error) => debugError("Could not reorder tabs:", error),
-                                  );
-                                }
+                          onMoveTabs={
+                            searchInteraction.reorderTabs && searchInteraction.manageDeckFolders
+                              ? moveTabs
                               : undefined
                           }
-                          onArrange={
-                            searchInteraction.manageDeckFolders && !query.trim()
-                              ? (pinned, normal) => {
-                                  void sendExtensionMessage({
-                                    type: "arrangeDeckTabs",
-                                    pinned,
-                                    normal,
-                                  }).catch((error) => debugError("Could not move tabs:", error));
-                                }
-                              : undefined
-                          }
+                          sidebarLayout={searchInteraction.sidebarLayout}
+                          browsing={!query.trim()}
+                          headTools={asSidebar ? tabTools : undefined}
+                          essentialRoom={essentialRoom}
                           onOpenTab={
                             searchInteraction.openTabAction
                               ? (tab) => activateTab(tabBrowserId(tab), tab.domId, "tab")
@@ -2138,9 +2158,7 @@ export function SearchApp({
                         }
                       : undefined
                   }
-                  canAddEssential={
-                    tabs.filter((item) => isEssentialTab(item)).length < MAX_DECK_ESSENTIALS
-                  }
+                  canAddEssential={essentialRoom > 0}
                   onSetEssential={
                     contextMenu.tab.deckOwned === true
                       ? (picked, essential) => {

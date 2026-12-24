@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { TabInfo } from "@browser-deck/deck/shared/messaging/protocol";
 import { sidebarSections } from "./sections";
-import { dropPlan, essentialColumns, MAX_ESSENTIALS } from "./drop";
+import {
+  dropMark,
+  dropPlan,
+  essentialColumns,
+  MAX_ESSENTIALS,
+} from "@browser-deck/deck/features/tab-list/model/drop";
 
 const row = (domId: string, extra: Partial<TabInfo> = {}): TabInfo => ({
   id: null,
@@ -258,5 +263,47 @@ describe("essentials grid", () => {
       ids: ["e3"],
       beforeId: "e0",
     });
+  });
+});
+
+describe("dropMark", () => {
+  const tab = (id: string) => ({ kind: "tab", id }) as const;
+  const folder = (id: string) => ({ kind: "folder", id }) as const;
+  const none = sidebarSections([], []);
+
+  it("draws the line where the tab lands, at the edge of a row", () => {
+    expect(dropMark(sections, tab("n1"), { kind: "pinnedEnd" })).toEqual({
+      ...{ at: "row", id: "p2", edge: "after" },
+    });
+    expect(dropMark(sections, tab("p1"), { kind: "normalStart" })).toEqual({
+      ...{ at: "row", id: "n1", edge: "before" },
+    });
+    expect(dropMark(sections, tab("p1"), { kind: "normalEnd" })).toEqual({
+      ...{ at: "row", id: "n2", edge: "after" },
+    });
+  });
+
+  it("falls back to the space's name and New Tab in an empty section", () => {
+    expect(dropMark(none, tab("x"), { kind: "pinnedEnd" })).toEqual({ at: "name" });
+    expect(dropMark(none, tab("x"), { kind: "normalStart" })).toEqual({ at: "newTab" });
+    expect(dropMark(none, tab("x"), { kind: "normalEnd" })).toEqual({ at: "newTab" });
+  });
+
+  it("a tab goes into a folder, a folder goes beside one", () => {
+    expect(dropMark(sections, tab("n1"), { kind: "folder", folderId: "f1" })).toEqual({
+      ...{ at: "into", id: "f1" },
+    });
+    expect(dropMark(sections, folder("g1"), { kind: "folder", folderId: "f1" })).toEqual({
+      ...{ at: "folder", id: "f1", edge: "before" },
+    });
+    expect(dropMark(sections, folder("g1"), { kind: "pinnedEnd" })).toEqual({
+      ...{ at: "folder", id: "f1", edge: "after" },
+    });
+    expect(dropMark(sections, folder("f1"), { kind: "normalStart" })).toEqual({ at: "newTab" });
+  });
+
+  it("shows nothing where a drop does nothing", () => {
+    expect(dropMark(sections, tab("n1"), { kind: "after", id: "n1" })).toBeUndefined();
+    expect(dropMark(sections, tab("n1"), { kind: "essentials" })).toBeUndefined();
   });
 });

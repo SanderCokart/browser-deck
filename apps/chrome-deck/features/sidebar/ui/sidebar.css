@@ -51,9 +51,34 @@
   background: var(--zs-card);
 }
 
-.cd-row[data-active] {
+.cd-row[data-active],
+.cd-row[data-lifted] {
   background: var(--zs-card-hi);
   box-shadow: 0 1px 2px var(--zs-shadow, rgb(0 0 0 / 20%));
+}
+
+.cd-essential[data-active],
+.cd-essential[data-lifted] {
+  background: var(--zs-card-hi);
+  box-shadow: inset 0 0 0 1px var(--zs-line-strong, currentColor);
+}
+
+/* A press gives a little, as in Zen. */
+li.cd-row,
+.cd-essential {
+  transition: scale 80ms ease-out;
+}
+
+li.cd-row:active,
+.cd-essential:active {
+  scale: 0.985;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  li.cd-row,
+  .cd-essential {
+    transition: none;
+  }
 }
 
 /* Ctrl/Shift-picked for a bulk action (right-click menu), as the Alt+F list rings them. */
@@ -81,38 +106,53 @@
   opacity: 0.55;
 }
 
-.cd-row[data-dragging] {
-  opacity: 0.4;
-}
-
-/* Where the dragged row will land: Zen's insertion line — the accent colour
-   across the row's full width, with a dot at the left end. */
-.cd-row[data-drop]::before {
+/* Where the dragged thing will land: Zen's insertion line, always between two
+   rows, in the accent colour with a dot at the left end. The dragged row itself
+   stays as it was. */
+.cd-row[data-drop]::before,
+.cd-folder[data-drop]::before {
   position: absolute;
-  top: -1px;
+  z-index: 1;
+  top: -2px;
   right: 0;
   left: 0;
   height: 2px;
   border-radius: 1px;
   background: var(--zs-red);
   content: "";
+  pointer-events: none;
 }
 
-.cd-row[data-drop]::after {
+.cd-row[data-drop]::after,
+.cd-folder[data-drop]::after {
   position: absolute;
-  top: -6px;
-  left: -5px;
-  width: 9px;
-  height: 9px;
+  z-index: 1;
+  top: -5px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
   border: 2px solid var(--zs-red);
   border-radius: 50%;
   background: var(--zs-chassis);
   content: "";
+  pointer-events: none;
 }
 
-.cd-row[data-drop="after"]::after {
+.cd-row[data-drop="after"]::before,
+.cd-folder[data-drop="after"]::before {
   top: auto;
-  bottom: -6px;
+  bottom: -2px;
+}
+
+.cd-row[data-drop="after"]::after,
+.cd-folder[data-drop="after"]::after {
+  top: auto;
+  bottom: -5px;
+}
+
+.cd-folder {
+  position: relative;
 }
 
 .cd-title {
@@ -168,8 +208,7 @@
   stroke-width: 2;
 }
 
-.cd-row:hover .cd-close,
-.cd-row[data-active] .cd-close {
+.cd-row:hover .cd-close {
   display: inline-flex;
 }
 
@@ -202,18 +241,24 @@
   background: var(--zs-card-hi);
 }
 
-.cd-essential[data-active] {
-  background: var(--zs-card-hi);
-  box-shadow: inset 0 0 0 1px var(--zs-line-strong, currentColor);
-}
-
 .cd-space-name {
-  padding: 6px 8px 4px;
+  display: flex;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 8px;
   color: var(--zs-ink-2);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* First among the pins: the name lights up instead of a line above the list. */
+.cd-space-name[data-drop] {
+  background: color-mix(in srgb, var(--zs-red) 28%, transparent);
+  color: var(--zs-ink-1);
 }
 
 .cd-folder-head {
@@ -231,7 +276,7 @@
   background: var(--zs-card);
 }
 
-.cd-folder-head[data-drop] {
+.cd-folder-head[data-drop-into] {
   background: var(--zs-card-hi);
   box-shadow: inset 0 0 0 1px var(--zs-ink-2);
 }
@@ -245,13 +290,12 @@
   font-size: 11px;
 }
 
-/* Zen's divider is the pin/unpin drop target: above the line pins, below it
-   unpins. The strip has a fixed height (the Clear button sits on the line at
-   its right end), so a drag shifts nothing; the line only thickens (shadow,
-   not layout) while it is the target. */
+/* Only there while there are normal tabs; never lit, the insertion line shows
+   where a drop lands. */
 .cd-divider-strip {
   display: flex;
   height: 31px;
+  flex: none;
   align-items: center;
   gap: 6px;
   margin: 2px 0;
@@ -265,34 +309,6 @@
   min-width: 0;
   margin-left: 8px;
   background: var(--zs-line, rgb(128 128 128 / 30%));
-}
-
-.cd-divider-strip:not([data-clear]) .cd-divider {
-  margin-right: 8px;
-}
-
-/* While the divider is the drop target it shows as Zen's insertion line:
-   the accent colour, full width, with a dot at the left end. */
-.cd-divider {
-  position: relative;
-}
-
-.cd-divider-strip[data-over] .cd-divider {
-  background: var(--zs-red);
-  box-shadow: 0 0 0 1px var(--zs-red);
-}
-
-.cd-divider-strip[data-over] .cd-divider::before {
-  position: absolute;
-  top: 50%;
-  left: -5px;
-  width: 9px;
-  height: 9px;
-  transform: translateY(-50%);
-  border: 2px solid var(--zs-red);
-  border-radius: 50%;
-  background: var(--zs-chassis);
-  content: "";
 }
 
 /* Zen's Clear on the divider line at its right end: drops every tab below it. */
@@ -436,10 +452,6 @@
   box-shadow: inset 2px 0 0 var(--zs-red);
 }
 
-.cd-essential[data-dragging] {
-  opacity: 0.4;
-}
-
 .cd-emoji-grid {
   display: grid;
   max-height: 240px;
@@ -476,33 +488,6 @@
 .cd-menu {
   position: fixed;
   z-index: 50;
-}
-
-/* A folder dragged onto another folder goes before it: a line, not a box. */
-.cd-folder-head[data-drop-folder] {
-  background: transparent;
-  box-shadow: none;
-}
-
-.cd-folder-head[data-drop-folder]::before {
-  position: absolute;
-  top: -1px;
-  right: 0;
-  left: 0;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--zs-red);
-  content: "";
-}
-
-.cd-folder[data-dragging] {
-  opacity: 0.4;
-}
-
-/* After the generic rule above, so it wins: the line goes under the row. */
-.cd-row[data-drop="after"]::before {
-  top: auto;
-  bottom: -1px;
 }
 
 /* A named pin browsed away from its pinned page: hover shows its name. */

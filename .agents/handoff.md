@@ -20,8 +20,10 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   5.7.0's server.
 - **`feature/monorepo` is ahead of `main`** (pushed 2026-12-24): the 1.0.1 store
   work, host overrides, Reuse tab, the bug sweep, copying several links,
-  dimmed unloaded issue rows, the toolbar button that opens Settings, and
-  one compact context menu density.
+  dimmed unloaded issue rows, the toolbar button that opens Settings, one
+  compact context menu density, Duplicate, and Alt+F's tab list in the side
+  panel's layout. **Next:** the user tries the overlay's theme and flash fix in
+  Chrome 159 (tested in Chromium 156).
   The user tests this branch before it goes to `main`.
 - **`main` is the monorepo now** (fast-forwarded from `50e71da`). Keep
   `main` and `feature/monorepo` in step until the branch is retired.
@@ -79,6 +81,37 @@ bridge protocol is unchanged (1).
   `screenshots/scenes.ts` keeps `hosts` off).
 - Next: the user confirms the certificate on Windows, then macOS, then the
   notes.
+
+## Dragging and the current tab (2026-12-24)
+
+- Side panel dragging follows the user's Zen recording. The rules are shared
+  with the search: `packages/deck/src/features/tab-list/model/drop.ts`. The
+  insertion line is never on the divider, and the divider only exists with
+  unpinned tabs. With no essentials, the upper half of the space's name opens
+  their slot.
+- Alt+F's tab list has the side panel's layout while nothing is typed
+  (`DeckTabList`, `sidebarLayout` in `CHROME_SEARCH_INTERACTION`). The user
+  called the side panel "perfect": change the search to match it, not the
+  other way round. Zen Deck keeps the numbered sections; not decided yet.
+- Not in the search: Clear on the divider (Chrome can block `confirm` in the
+  overlay's frame), dragging whole folders, and holding a tab on a space icon
+  to go there (switching space closes the overlay).
+- While searching, rows only drag onto the essentials.
+- No NOW text anywhere; the ring marks the current tab. README screenshots
+  still show the old labels.
+
+## Overlay flash (2026-12-24)
+
+- Chrome paints a solid canvas behind a frame whose colour scheme differs from
+  its document's. Both say `light dark` now, so both follow the system whatever
+  the page declares: the frame in `overlay.content.ts`, the document in
+  `popup/index.html`.
+- Not a fixed scheme: Chrome gives the framed page the frame's scheme as its
+  `prefers-color-scheme`, which turned Deck light on a dark system. Playwright's
+  `colorScheme` emulation hides that; test with `colorScheme: null`.
+- Not the page's own scheme either: a `<meta name="color-scheme">` does not show
+  in CSS.
+- The frame is see-through until `load`: an empty one can flash black.
 
 ## Duplicate tabs (2026-12-24)
 

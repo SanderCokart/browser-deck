@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import sharp from "sharp";
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const extensionPath = path.join(appDir, ".output", "chrome-mv3");
@@ -69,9 +70,13 @@ async function launch(headed) {
   return chromium.launchPersistentContext(userDataDir, {
     channel: "chromium",
     headless: !headed,
+    // The browser's own dark mode. Playwright's emulation would hide a frame that
+    // hands the search the wrong system theme.
+    colorScheme: null,
     args: [
       `--disable-extensions-except=${extensionPath}`,
       `--load-extension=${extensionPath}`,
+      "--force-dark-mode",
       "--no-first-run",
       "--no-default-browser-check",
     ],
@@ -490,6 +495,125 @@ try {
     const expected = betaLoaded === false ? 1 : 2;
     if (added !== expected) throw new Error(`expected ${expected} new Chrome tabs, got ${added}`);
     if ((await copiesOf("Alpha main")).length !== 2) throw new Error("a copy was adopted twice");
+  });
+
+  const drag = async (page, from, to) => {
+    const at = async (locator, x, y) => {
+      const box = await locator.boundingBox();
+      return [box.x + box.width * x, box.y + box.height * y];
+    };
+    const [x, y] = await at(from, 0.3, 0.5);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 8, { steps: 3 });
+    // Aim again on the way, as a hand does: a slot opening or closing moves the rows.
+    for (let i = 0; i < 5; i++) {
+      const [toX, toY] = await at(to.locator, to.x ?? 0.3, to.y);
+      await page.mouse.move(toX + (i % 2), toY, { steps: 5 });
+      await sleep(120);
+    }
+    await to.held?.();
+    await page.mouse.up();
+  };
+  const kindOf = async (id) => (await deckState()).tabs.find((tab) => tab.id === id)?.kind;
+
+  await check("overlay: follows the system theme, over a page that stays visible", async () => {
+    // Chrome paints a white canvas behind the frame when the colour schemes differ.
+    const url = "https://dark-by-meta.test/";
+    const head = '<meta name="color-scheme" content="dark">';
+    await context.route(url, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html>${head}<body style="margin:0;background:#202124">`,
+      }),
+    );
+    const page = await context.newPage();
+    await page.goto(url);
+    await surface.evaluate(async (address) => {
+      const { tabs, scripting } = globalThis.chrome;
+      const target = (await tabs.query({})).find((tab) => tab.url === address);
+      await scripting.executeScript({
+        target: { tabId: target.id },
+        files: ["content-scripts/overlay.js"],
+      });
+    }, url);
+    await until(() => page.frames().some((frame) => frame.url().includes("overlay")), "the frame");
+    await sleep(1_500);
+    const corner = await sharp(await page.screenshot({ clip: { x: 2, y: 2, width: 8, height: 8 } }))
+      .stats()
+      .then(({ channels }) => channels[0].mean);
+    const theme = await page
+      .frames()
+      .find((frame) => frame.url().includes("overlay"))
+      .evaluate(() => globalThis.document.querySelector("[data-theme]")?.dataset.theme);
+    await page.close();
+    if (theme !== "dark") throw new Error(`the system is dark, the search is ${theme}`);
+    if (corner > 128) throw new Error(`the page is covered: brightness ${Math.round(corner)}`);
+  });
+
+  await check("search: dragging a row above the list makes it an essential", async () => {
+    await send({ type: "setDeckTabsPinned", ids: [beta.domId], pinned: false });
+    await surface.goto(surfaceUrl, { waitUntil: "domcontentloaded" });
+    await surface.bringToFront();
+    const list = surface.locator("[data-testid='zen-deck-list']");
+    await list.waitFor({ timeout: 10_000 });
+    await sleep(500);
+    const row = list.locator(`[data-deck-id="${beta.domId}"]`);
+    // The list may be scrolled for it: above its edge works from anywhere.
+    await row.scrollIntoViewIfNeeded();
+    await sleep(300);
+    await drag(surface, row, {
+      locator: surface.locator("[role='listbox']"),
+      y: -0.02,
+      held: () => surface.locator("[data-testid='zen-essential-slot']").waitFor({ timeout: 3_000 }),
+    });
+    await until(async () => (await kindOf(beta.domId)) === "essential", "Beta essential", 5_000);
+  });
+
+  await check("search: an essential drags back out, beside a pin", async () => {
+    const tile = surface.locator(`[data-essential][data-deck-id="${beta.domId}"]`);
+    await tile.waitFor({ timeout: 10_000 });
+    const pin = surface.locator(`[data-loose][data-deck-id="${gamma.domId}"]`);
+    await drag(surface, tile, { locator: pin, y: 0.2 });
+    await until(
+      async () => {
+        const pins = (await deckState()).tabs.filter(
+          (tab) => tab.kind === "pinned" && !tab.folderId,
+        );
+        // Issue tabs are pins too, but not in this list, so they may sit between.
+        const at = (id) => pins.findIndex((tab) => tab.id === id);
+        return at(beta.domId) !== -1 && at(beta.domId) < at(gamma.domId);
+      },
+      "Beta a pin before Gamma",
+      5_000,
+    );
+  });
+
+  await check("side panel: a tab dropped on the space name is the first pin", async () => {
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+    await panel.bringToFront();
+    const name = panel.locator(".cd-space-name");
+    const row = panel.locator(
+      `[data-pick-id="${alpha.domId}"], [data-pick-id="deck:${alpha.domId}"]`,
+    );
+    await row.first().waitFor({ timeout: 10_000 });
+    await send({ type: "moveDeckTabsToFolder", ids: [alpha.domId] });
+    await send({ type: "setDeckTabsPinned", ids: [alpha.domId], pinned: false });
+    await sleep(500);
+    await drag(panel, row.first(), { locator: name, y: 0.8 });
+    await until(
+      async () => {
+        const pins = (await deckState()).tabs.filter(
+          (tab) => tab.kind === "pinned" && !tab.folderId,
+        );
+        return pins.find((tab) => tab.spaceId === defaultSpace.id)?.id === alpha.domId;
+      },
+      "Alpha the first pin",
+      5_000,
+    );
+    await panel.close();
+    await send({ type: "setDeckTabsPinned", ids: [alpha.domId], pinned: false });
   });
 
   for (const how of ["tab menu", "custom quick action"]) {

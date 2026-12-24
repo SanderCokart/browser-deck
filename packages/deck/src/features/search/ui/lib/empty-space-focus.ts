@@ -1,6 +1,6 @@
 /**
  * Clicking empty chrome (column leftover, chassis gutter) should put the caret
- * back in search. Rows, keys, fields and the NOW strip keep their own click.
+ * back in search. Rows, keys, fields and the current-tab strip keep their own click.
  *
  * Firefox moves focus on `mousedown`, not `pointerdown`. Folder headers already
  * `preventDefault` on mouse down for the same reason.

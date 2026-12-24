@@ -7,7 +7,6 @@ import { entryTextClass, UNLOADED_CLASS } from "../lib/styles";
 import { TabActions } from "./TabActions";
 import type { DisplaySettings } from "../../../settings/model/display-settings";
 import { tabActionFlags } from "../../../settings/model/complexity";
-import { NowTag } from "./NowTag";
 import type { TabInfo, TabTimer, TrafficLight } from "../../../../shared/types";
 import {
   formatTabDisplayTitle,
@@ -39,6 +38,7 @@ export const TabSearchRow = memo(function TabSearchRow({
   displaySettings,
   onOpenTab,
   onCloseTab,
+  showPin = true,
 }: {
   tab: TabInfo;
   timer?: TabTimer;
@@ -58,6 +58,8 @@ export const TabSearchRow = memo(function TabSearchRow({
   displaySettings?: DisplaySettings;
   onOpenTab?: (tab: TabInfo) => void;
   onCloseTab?: (tab: TabInfo) => void;
+  /** Off where the row's place already says it is pinned. */
+  showPin?: boolean;
 }) {
   const tabId = tabKey(tab);
 
@@ -81,8 +83,7 @@ export const TabSearchRow = memo(function TabSearchRow({
             })
           }
         />
-        {isPinnedTab(tab) && !isEssentialTab(tab) && <PinBadge />}
-        {tab.active === true && <NowTag />}
+        {showPin && isPinnedTab(tab) && !isEssentialTab(tab) && <PinBadge />}
         {!isEssentialTab(tab) && (
           <span class="zs-meta">
             {timer && displaySettings?.timers !== false && (

@@ -92,7 +92,6 @@ function TodoRowBody({
         tab={tab}
         entry={entry}
         truncate={context.truncate}
-        current={tab.active === true}
         timer={timer}
         showTimer={timersOn}
         onActivate={() => onActivate(tab)}
@@ -184,9 +183,8 @@ function ReorderTodoRow({
       data-status-light={light}
       data-todo-selected={selected ? "true" : undefined}
       data-current={tab.active === true ? "true" : undefined}
-      data-timer-open={
-        tabId !== undefined && context.timerTabId === tabId ? "true" : undefined
-      }
+      aria-current={tab.active === true ? "true" : undefined}
+      data-timer-open={tabId !== undefined && context.timerTabId === tabId ? "true" : undefined}
       data-gap-pad=""
       onContextMenu={(event: MouseEvent) => onContextMenu(tab, event)}
       ref={scrollIntoViewWhen(selected)}
@@ -362,7 +360,10 @@ export function TodoNavigator({
         data-status-light={light}
         data-todo-selected={selected ? "true" : undefined}
         data-current={tab.active === true ? "true" : undefined}
-        data-timer-open={tabId !== undefined && rowContext.timerTabId === tabId ? "true" : undefined}
+        aria-current={tab.active === true ? "true" : undefined}
+        data-timer-open={
+          tabId !== undefined && rowContext.timerTabId === tabId ? "true" : undefined
+        }
         data-gap-pad=""
         ref={scrollIntoViewWhen(selected)}
         onContextMenu={(event) => onContextMenu(tab, event)}

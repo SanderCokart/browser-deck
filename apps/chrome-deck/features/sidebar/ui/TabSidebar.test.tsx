@@ -31,6 +31,25 @@ function dragEvent(name: "dragstart" | "dragover" | "drop"): string {
 const dividerEl = (root: HTMLElement) =>
   root.querySelector<HTMLElement>('[data-testid="cd-divider"]')!;
 
+/** Where the insertion line shows: the row's text and the edge. */
+const dropLine = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>("[data-drop]")].map(
+    (el) => `${el.dataset.drop} ${el.querySelector(".cd-title-main, .cd-title")?.textContent}`,
+  );
+
+/** The space's name: its upper half is where essentials start, its lower half the pins. */
+async function nameEvent(root: HTMLElement, name: "dragover" | "drop", half: "upper" | "lower") {
+  await act(async () => {
+    root.querySelector<HTMLElement>(".cd-space-name")!.dispatchEvent(
+      new MouseEvent(dragEvent(name), {
+        bubbles: true,
+        cancelable: true,
+        clientY: half === "upper" ? -1 : 0,
+      }),
+    );
+  });
+}
+
 async function dividerEvent(root: HTMLElement, name: "dragover" | "drop", side: "above" | "below") {
   await act(async () => {
     dividerEl(root).dispatchEvent(
@@ -201,8 +220,7 @@ describe("TabSidebar", () => {
     const pinButton = findRow(root, "p").querySelector(".cd-close")!;
     const normalButton = findRow(root, "n").querySelector(".cd-close")!;
     expect(pinButton.getAttribute("aria-label")).toBe("Unload tab");
-    expect(pinButton.querySelector("circle")).not.toBeNull();
-    expect(normalButton.querySelector("circle")).toBeNull();
+    expect(pinButton.innerHTML).not.toBe(normalButton.innerHTML);
     expect(normalButton.getAttribute("aria-label")).toBe("Close tab");
   });
 
@@ -233,7 +251,8 @@ describe("TabSidebar", () => {
     });
     expect(root.querySelector(".cd-pin-zone")).toBeNull();
     await dividerEvent(root, "dragover", "above");
-    expect(dividerEl(root).getAttribute("data-over")).toBe("pin");
+    // No pins yet, so there is no row to draw the line at: the space's name lights up.
+    expect(root.querySelector(".cd-space-name")!.getAttribute("data-drop")).toBe("true");
     await dividerEvent(root, "drop", "above");
     expect(sent).toContainEqual(
       expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["n2"], normal: ["n1"] }),
@@ -250,7 +269,7 @@ describe("TabSidebar", () => {
     });
     expect(root.querySelector(".cd-pin-zone")).toBeNull();
     await dividerEvent(root, "dragover", "below");
-    expect(dividerEl(root).getAttribute("data-over")).toBe("normal");
+    expect(dropLine(root)).toEqual(["before Title n1"]);
     await dividerEvent(root, "drop", "below");
     expect(sent).toContainEqual(
       expect.objectContaining({ type: "arrangeDeckTabs", pinned: [], normal: ["p", "n1"] }),
@@ -265,7 +284,6 @@ describe("TabSidebar", () => {
     await act(async () => {
       pinEl.dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
-    // Below the line the divider shows as the target; no block overlays the list.
     await act(async () => {
       root
         .querySelector<HTMLElement>(".cd-new-tab")!
@@ -273,8 +291,7 @@ describe("TabSidebar", () => {
           new MouseEvent(dragEvent("dragover"), { bubbles: true, cancelable: true, clientY: 1 }),
         );
     });
-    expect(dividerEl(root).getAttribute("data-over")).toBe("normal");
-    expect(root.querySelector(".cd-divider-block")).toBeNull();
+    expect(dropLine(root)).toEqual(["before Title n1"]);
     await act(async () => {
       root
         .querySelector<HTMLElement>(".cd-new-tab")!
@@ -287,30 +304,57 @@ describe("TabSidebar", () => {
     );
   });
 
-  it("dropping on the space name (where essentials would sit) makes the tab an essential", async () => {
+  it("dropping on the top of the space name (where essentials would sit) makes the tab an essential", async () => {
     const { root, sent } = await mount([row("n1")]);
     await act(async () => {
       root
         .querySelector<HTMLElement>("li.cd-row")!
         .dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
-    await act(async () => {
-      root
-        .querySelector<HTMLElement>(".cd-space-name")!
-        .dispatchEvent(
-          new MouseEvent(dragEvent("dragover"), { bubbles: true, cancelable: true, clientY: -1 }),
-        );
-    });
+    await nameEvent(root, "dragover", "upper");
     // Hovering the area made the essentials pseudo-space appear.
     expect(root.querySelector('[data-testid="cd-essential-slot"]')).not.toBeNull();
-    await act(async () => {
-      root
-        .querySelector<HTMLElement>(".cd-space-name")!
-        .dispatchEvent(
-          new MouseEvent(dragEvent("drop"), { bubbles: true, cancelable: true, clientY: -1 }),
-        );
-    });
+    await nameEvent(root, "drop", "upper");
     expect(sent).toContainEqual(expect.objectContaining({ type: "placeDeckEssential", id: "n1" }));
+  });
+
+  it("dropping on the space name makes a tab the first pin, and lights the name up", async () => {
+    const { root, sent } = await mount([
+      row("e", { essential: true }),
+      row("p", { pinned: true }),
+      row("n1"),
+    ]);
+    await act(async () => {
+      findRow(root, "n1").dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
+    });
+    await nameEvent(root, "dragover", "lower");
+    expect(root.querySelector(".cd-space-name")!.getAttribute("data-drop")).toBe("true");
+    await nameEvent(root, "drop", "lower");
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["n1", "p"], normal: [] }),
+    );
+  });
+
+  it("has no divider without unpinned tabs, not even during a drag; New Tab takes its place", async () => {
+    const { root, sent } = await mount([row("p", { pinned: true }), row("q", { pinned: true })]);
+    await act(async () => {
+      findRow(root, "p").dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
+    });
+    expect(dividerEl(root)).toBeNull();
+    const newTab = root.querySelector<HTMLElement>(".cd-new-tab")!;
+    const drag = (name: "dragover" | "drop") =>
+      act(async () => {
+        newTab.dispatchEvent(
+          new MouseEvent(dragEvent(name), { bubbles: true, cancelable: true, clientY: 1 }),
+        );
+      });
+    await drag("dragover");
+    expect(dropLine(root)).toEqual(["after New Tab"]);
+    expect(dividerEl(root)).toBeNull();
+    await drag("drop");
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["q"], normal: ["p"] }),
+    );
   });
 
   it("the space bar: a dot or the icon per space, switch on click, + adds one", async () => {
@@ -359,11 +403,7 @@ describe("TabSidebar", () => {
     await dividerEvent(root, "dragover", "above");
     expect(root.querySelector('[data-testid="cd-essential-slot"]')).toBeNull();
     // Hovering where essentials live (over the space name) makes the pseudo-space.
-    await act(async () => {
-      root
-        .querySelector<HTMLElement>(".cd-space-name")!
-        .dispatchEvent(new Event(dragEvent("dragover"), { bubbles: true, cancelable: true }));
-    });
+    await nameEvent(root, "dragover", "upper");
     const slot = root.querySelector<HTMLElement>('[data-testid="cd-essential-slot"]')!;
     expect(slot).not.toBeNull();
     expect(slot.getAttribute("data-hot")).toBe("true");
@@ -422,11 +462,7 @@ describe("TabSidebar", () => {
         .querySelector<HTMLElement>("li.cd-row")!
         .dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
-    await act(async () => {
-      root
-        .querySelector<HTMLElement>(".cd-space-name")!
-        .dispatchEvent(new Event(dragEvent("dragover"), { bubbles: true, cancelable: true }));
-    });
+    await nameEvent(root, "dragover", "upper");
     const grid = root.querySelector<HTMLElement>('[data-testid="cd-essentials"]')!;
     expect(grid.style.gridTemplateColumns).toContain("repeat(1");
     expect(root.querySelector('[data-testid="cd-essential-slot"]')?.textContent).toContain(
@@ -727,9 +763,9 @@ describe("TabSidebar", () => {
     });
     expect(root.querySelector(".cd-pin-zone")).toBeNull();
     await dividerEvent(root, "dragover", "above");
-    expect(dividerEl(root).getAttribute("data-over")).toBe("pin");
+    expect(dropLine(root)).toEqual(["after Title p1"]);
     await dividerEvent(root, "dragover", "below");
-    expect(dividerEl(root).getAttribute("data-over")).toBe("normal");
+    expect(dropLine(root)).toEqual(["before Title n1"]);
   });
 
   it("dropping an essential below the divider line makes it the first normal tab", async () => {

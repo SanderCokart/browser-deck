@@ -289,6 +289,7 @@ export function ForgeIssueNavigator({
             data-issue-selected={selected ? "true" : undefined}
             data-picked={picked ? "true" : undefined}
             data-current={isCurrentForgeEntry(entry) ? "true" : undefined}
+            aria-current={isCurrentForgeEntry(entry) ? "true" : undefined}
             data-timer-open={timerOpen ? "true" : undefined}
             data-gap-pad=""
             ref={scrollIntoViewWhen(selected)}
@@ -302,7 +303,6 @@ export function ForgeIssueNavigator({
               tab={entry.tab}
               entry={entry}
               truncate={truncate}
-              current={isCurrentForgeEntry(entry)}
               timer={timer}
               showTimer={displaySettings?.timers !== false}
               todoDot={isTodo}

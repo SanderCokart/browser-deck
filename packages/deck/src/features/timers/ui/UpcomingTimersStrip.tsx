@@ -68,7 +68,7 @@ function lookForTimer(
 }
 
 /**
- * Compact LCD chips for the next timers, in the NOW-row gap when the overlay
+ * Compact LCD chips for the next timers, in the current-tab row's gap when the overlay
  * has no dedicated timers column. Click the readout to open the tab; the clear
  * and edit keys keep the overlay open.
  */

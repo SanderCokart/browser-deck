@@ -62,8 +62,8 @@ const captures: Capture[] = [
     file: "concept-simple.png",
     ready: async (page) => {
       await waitForSearch(page, true);
-      await expect(page.locator("[data-testid='zen-space-section']")).toHaveCount(0);
-      await expect(page.locator("[data-testid='zen-essential-section']")).toHaveCount(0);
+      await expect(page.locator("[data-testid='zen-space-bar']")).toHaveCount(0);
+      await expect(page.locator("[data-testid='zen-essential-grid']")).toHaveCount(0);
     },
     clip: "omnibar",
   },

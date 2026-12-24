@@ -59,7 +59,7 @@ describe("handleEmptySpaceMouseDown", () => {
     other.remove();
   });
 
-  it("leaves the NOW strip's click alone", () => {
+  it("leaves the current-tab strip's click alone", () => {
     const input = document.createElement("input");
     const strip = document.createElement("div");
     strip.setAttribute("data-testid", "zen-current-tab");

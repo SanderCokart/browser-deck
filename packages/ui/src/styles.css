@@ -1058,7 +1058,7 @@
   }
 
   /*
-   * The one row. Tabs, essentials, issues and the NOW strip share it: icon, title,
+   * The one row. Tabs, essentials, issues and the current-tab strip share it: icon, title,
    * meta pushed right, and the three keys only while the row is selected, hovered
    * or holds focus. The keys stay in the DOM, so Tab still reaches them and
    * `:focus-within` brings them back.
@@ -1098,7 +1098,7 @@
   }
 
   /*
-   * The tab the overlay was opened over: a ring and a NOW tag. Box-shadow
+   * The tab the overlay was opened over: a ring, on every kind of row. Box-shadow
    * follows the row radius on every side (outline often only paints part of
    * the curve). Inset, so opening the inline timer grows the same ring
    * instead of swapping marks. The left lamp is dropped — the ring is the
@@ -1114,13 +1114,10 @@
     content: none;
   }
 
-  .zs-now-tag {
-    flex: none;
-    font-family: var(--font-mono);
-    font-size: var(--zen-text-xs);
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    color: var(--zs-red-ink);
+  /* The strip under the search field is that same tab, so it has the same ring. */
+  .zs-current-strip {
+    outline: 2px solid color-mix(in srgb, var(--zs-red) 55%, transparent);
+    outline-offset: -2px;
   }
 
   /*
@@ -1160,6 +1157,250 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  /* A dragged tab over the essentials. Sticky, so it is in view in a scrolled list. */
+  .zs-essential-drop {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    background: var(--zs-card);
+  }
+
+  /* An empty place that opens for a dragged tab. */
+  .zs-drop-slot {
+    display: flex;
+    min-width: 0;
+    min-height: var(--zen-row-height);
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--zs-line-strong, var(--zs-ink-3));
+    border-radius: var(--zen-radius);
+    color: var(--zs-ink-2);
+    font-size: var(--zen-text-sm);
+  }
+
+  .zs-drop-slot[data-hot] {
+    border-color: var(--zs-red);
+    background: color-mix(in srgb, var(--zs-red) 12%, transparent);
+    color: var(--zs-ink-1);
+  }
+
+  .zs-row[data-lifted] {
+    background: var(--zs-card-hi);
+  }
+
+  .zs-pin-divider {
+    height: 1px;
+    flex-shrink: 0;
+    margin: var(--zen-space-2) var(--zen-row-pad);
+    background: var(--zs-hair);
+  }
+
+  /*
+   * Where a dragged tab lands: the side panel's insertion line, always between
+   * two rows, with a dot at the left end.
+   */
+  .zs-row[data-drop]::after,
+  .zs-acc[data-drop]::after {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--zen-tab-gap) / -2 - 4px);
+    right: 0;
+    left: 0;
+    height: 8px;
+    background:
+      radial-gradient(
+          circle at 4px 4px,
+          var(--zs-card) 1.5px,
+          var(--zs-red) 2px 3.5px,
+          transparent 4px
+        )
+        no-repeat,
+      linear-gradient(var(--zs-red), var(--zs-red)) 8px 3px / 100% 2px no-repeat;
+    content: "";
+    pointer-events: none;
+  }
+
+  .zs-row[data-drop="after"]::after,
+  .zs-acc[data-drop="after"]::after {
+    top: auto;
+    bottom: calc(var(--zen-tab-gap) / -2 - 4px);
+  }
+
+  .zs-acc[data-drop] {
+    position: relative;
+  }
+
+  /* The dragged tab goes into this folder. */
+  .zs-acc[data-drop-into] {
+    border-radius: var(--zen-radius);
+    background: color-mix(in srgb, var(--zs-red) 12%, transparent);
+  }
+
+  /*
+   * The search's tab list in the side panel's layout: essentials as tiles, the
+   * space's name, pins, one divider, normal tabs, and the spaces as icons.
+   */
+  .zs-deck-list {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+    gap: var(--zen-tab-gap);
+  }
+
+  .zs-essential-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(calc(var(--zen-font-size) * 4), 1fr));
+    gap: calc(var(--zen-font-size) * 0.429);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .zs-essential-tile {
+    height: calc(var(--zen-font-size) * 3);
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: calc(var(--zen-font-size) * 0.714);
+    font-weight: 600;
+  }
+
+  .zs-essential-tile:not(.zs-drop-slot, [data-status-light]) {
+    background-color: var(--zs-card-hi);
+  }
+
+  .zs-essential-tile img {
+    width: var(--zen-icon-lg);
+    height: var(--zen-icon-lg);
+    border-radius: calc(var(--zen-font-size) * 0.286);
+  }
+
+  .zs-essential-tile .zs-todo-dot {
+    position: absolute;
+    top: calc(var(--zen-font-size) * 0.429);
+    right: calc(var(--zen-font-size) * 0.429);
+  }
+
+  /* The lamp marks a row's left edge; a tile and an icon show the whole shape. */
+  .zs-essential-tile[data-selected="true"]:not([data-current="true"]),
+  .zs-space-icon[data-selected="true"] {
+    box-shadow: inset 0 0 0 2px var(--zs-ink-2);
+  }
+
+  .zs-essential-tile[data-selected="true"]::before,
+  .zs-space-icon[data-selected="true"]::before {
+    content: none;
+  }
+
+  .zs-space-name {
+    display: flex;
+    min-height: calc(var(--zen-font-size) * 2.143);
+    flex: none;
+    align-items: center;
+    gap: var(--zen-space-3);
+    padding: 0 var(--zen-row-pad);
+    border-radius: var(--zen-radius);
+    color: var(--zs-ink-2);
+    font-family: var(--font-mono);
+    font-size: var(--zen-text-xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* First among the pins: the name lights up instead of a line above the list. */
+  .zs-space-name[data-drop] {
+    background: color-mix(in srgb, var(--zs-red) 28%, transparent);
+    color: var(--zs-ink-1);
+  }
+
+  .zs-folder-row {
+    display: flex;
+    min-height: calc(var(--zen-font-size) * 2.429);
+    align-items: center;
+    gap: var(--zen-space-3);
+    padding: 0 var(--zen-row-pad);
+    border: 0;
+    border-radius: var(--zen-radius);
+    color: var(--zs-ink-2);
+    font-family: var(--font-title);
+    font-size: var(--zen-text-base);
+  }
+
+  .zs-folder-row:hover {
+    background: var(--zs-card-hi);
+    color: var(--zs-ink-1);
+  }
+
+  .zs-folder-row > .zs-section-count {
+    margin-left: auto;
+    color: var(--zs-ink-3);
+    font-size: var(--zen-text-xs);
+  }
+
+  .zs-side .zs-tree-kids {
+    margin-left: 0;
+    padding-left: var(--zen-space-5);
+    border-left: 0;
+  }
+
+  /* At the foot of the pane, in view however long the list is. */
+  .zs-space-bar {
+    position: sticky;
+    z-index: 1;
+    /* Over the pane's own padding too, or rows show under the bar. */
+    bottom: calc(var(--zs-side-pad, 0px) * -1);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--zen-space-2);
+    margin: auto 0 calc(var(--zs-side-pad, 0px) * -1);
+    padding: var(--zen-space-2) 0 var(--zs-side-pad, 0px);
+    /* No colour of its own, which would show as a box; rows blur away behind it. */
+    backdrop-filter: blur(12px);
+    list-style: none;
+  }
+
+  .zs-space-icon {
+    height: calc(var(--zen-font-size) * 2);
+    min-width: calc(var(--zen-font-size) * 2);
+    max-width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: var(--zen-space-2);
+    padding: 0 calc(var(--zen-font-size) * 0.429);
+    border-radius: 999px;
+    color: var(--zs-ink-2);
+    font-size: var(--zen-text-sm);
+    line-height: 1;
+  }
+
+  .zs-space-icon:not([data-active-space], :hover, [data-selected="true"], [data-hot]) > span {
+    opacity: 0.7;
+    filter: grayscale(0.6);
+  }
+
+  .zs-space-icon[data-active-space],
+  .zs-space-icon:hover {
+    background-color: var(--zs-card-hi);
+    color: var(--zs-ink-1);
+  }
+
+  .zs-space-icon[data-hot] {
+    background-color: color-mix(in srgb, var(--zs-red) 28%, transparent);
+  }
+
+  .zs-space-dot {
+    width: calc(var(--zen-font-size) * 0.5);
+    height: calc(var(--zen-font-size) * 0.5);
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+  }
+
+  .zs-space-icon[data-active-space] .zs-space-dot {
+    background: currentColor;
   }
 
   .zs-row[data-essential] {

@@ -44,7 +44,7 @@ function idsOf(tabs: readonly TabInfo[]): number[] {
 }
 
 /**
- * Tabs a command should touch. Without `*`, that is the selected/NOW tab.
+ * Tabs a command should touch. Without `*`, that is the selected tab, else the one on screen.
  * With `*`, every current match. Dedupe always looks at the visible list.
  */
 export function commandTargetTabs(options: {

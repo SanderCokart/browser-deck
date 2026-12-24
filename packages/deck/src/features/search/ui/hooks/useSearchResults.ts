@@ -27,6 +27,7 @@ import {
   type ForgeIssueSortMode,
 } from "../../model/ranking";
 import type { ForgeIssueEntry } from "../../../forge/model/forge-label";
+import { inSectionOrder } from "../../model/tab-sections";
 import { activeCollapsedFolders, isUnderCollapsedFolder } from "../../model/tab-folder-collapse";
 import type { DisplaySettings } from "../../../settings/model/display-settings";
 import { layoutHasIssueColumns, type SearchLayout } from "../types";
@@ -84,6 +85,8 @@ export interface UseSearchResultsOptions {
   statuses?: ReadonlyMap<TabKey, TrafficLight>;
   /** Keep snapshot order (Deck) instead of bubbling essentials/spaces. */
   preserveTabOrder?: boolean;
+  /** Chrome Deck: with nothing typed, the list has the side panel's sections. */
+  sectionOrder?: boolean;
   /** Chrome Deck: the navigator groups by issue (unmatched first, then per-issue sections). */
   groupByIssue?: boolean;
 }
@@ -118,6 +121,7 @@ export function useSearchResults({
   timers = NO_TIMERS,
   statuses = NO_STATUSES,
   preserveTabOrder = false,
+  sectionOrder = false,
   groupByIssue = false,
 }: UseSearchResultsOptions) {
   const commandQuery = useMemo(() => parseSearchCommand(rawQuery), [rawQuery]);
@@ -375,11 +379,24 @@ export function useSearchResults({
 
   const filtered = useMemo(() => {
     const matches = filterSearchDocuments(searchDocuments, effectiveQuery);
+    if (sectionOrder && !rawQuery.trim()) {
+      return {
+        items: inSectionOrder(matches.items, displaySettings.groupFolders),
+        bestExactWordCount: 0,
+      };
+    }
     if (queryHasFilterTerms(effectiveQuery) || preserveTabOrder) {
       return matches;
     }
     return { items: pinnedFirst(matches.items), bestExactWordCount: 0 };
-  }, [effectiveQuery, preserveTabOrder, searchDocuments]);
+  }, [
+    displaySettings.groupFolders,
+    effectiveQuery,
+    preserveTabOrder,
+    rawQuery,
+    searchDocuments,
+    sectionOrder,
+  ]);
 
   // What a query matched, and the part of it the list shows: rows under a collapsed
   // folder stay in the folder's count but are not rows, so no key can select them.

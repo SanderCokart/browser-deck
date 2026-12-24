@@ -2,7 +2,6 @@ import { forgeEntryDisplayTitle } from "../../../search/model/ranking";
 import { forgeRowParts, type ForgeIssueEntry } from "../../model/forge-label";
 import { formatForgeEntryDate, formatShortAge } from "../../../search/ui/lib/format";
 import { entryTextClass, UNLOADED_CLASS } from "../../../search/ui/lib/styles";
-import { NowTag } from "../../../search/ui/components/NowTag";
 import { TimerCountdown } from "../../../timers/ui/TimerCountdown";
 import { formatTabDisplayTitle, type TabInfo, type TabTimer } from "../../../../shared/types";
 import { cn } from "@browser-deck/ui/cn";
@@ -50,7 +49,6 @@ export function ForgeRowLine({
   tab,
   entry,
   truncate,
-  current,
   timer,
   showTimer = true,
   todoDot = false,
@@ -62,7 +60,6 @@ export function ForgeRowLine({
   tab: TabInfo;
   entry?: ForgeIssueEntry;
   truncate: boolean;
-  current: boolean;
   timer?: TabTimer;
   showTimer?: boolean;
   /** The lamp at the far right that marks a todo; the todo column leaves it out. */
@@ -106,7 +103,6 @@ export function ForgeRowLine({
           truncate={truncate}
           text={parts ? parts.title : formatTabDisplayTitle(tab)}
         />
-        {current && <NowTag />}
         {unpinned && (
           <span
             class="text-zen-muted inline-flex shrink-0"

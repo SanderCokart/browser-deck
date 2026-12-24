@@ -26,12 +26,16 @@ import {
 import { useDisplaySettings } from "@browser-deck/deck/features/search/ui/hooks/useDisplaySettings";
 import { bookmarkTabs } from "@browser-deck/deck/features/search/model/bookmark-tabs";
 import {
+  dropMark,
   dropPlan,
+  dropRequests,
   essentialColumns,
   MAX_ESSENTIALS,
+  sameDropTarget,
   type Dragged,
   type DropTarget,
-} from "../model/drop";
+} from "@browser-deck/deck/features/tab-list/model/drop";
+import { useRowGlide } from "@browser-deck/deck/features/tab-list/ui/useRowGlide";
 import { EmojiPicker } from "./EmojiPicker";
 import { chromeFaviconUrl } from "@/features/deck-state/background/snapshot";
 import { TimerCountdown } from "@browser-deck/deck/features/timers/ui/TimerCountdown";
@@ -409,49 +413,8 @@ export function TabSidebar() {
 
   const place = (what: Dragged, target: DropTarget) => {
     const plan = dropPlan(sections, what, target);
-    if (!plan) return;
-    if (plan.kind === "folder") {
-      void sendExtensionMessage({
-        type: "moveDeckTabsToFolder",
-        ids: plan.ids,
-        folderId: plan.folderId,
-      }).catch(warn("could not move to the folder"));
-    } else if (plan.kind === "essential") {
-      if (plan.ids.length === 1) {
-        void sendExtensionMessage({
-          type: "placeDeckEssential",
-          id: plan.ids[0]!,
-          ...(plan.beforeId ? { beforeId: plan.beforeId } : {}),
-        }).catch(warn("could not make it an essential"));
-      } else if (plan.beforeId) {
-        // Each tab goes just before the anchor essential, in pick order.
-        for (const id of plan.ids) {
-          void sendExtensionMessage({
-            type: "placeDeckEssential",
-            id,
-            beforeId: plan.beforeId,
-          }).catch(warn("could not make it an essential"));
-        }
-      } else {
-        void sendExtensionMessage({
-          type: "setDeckTabsEssential",
-          ids: plan.ids,
-          essential: true,
-        }).catch(warn("could not make them essentials"));
-      }
-    } else if (plan.kind === "placeFolder") {
-      void sendExtensionMessage({
-        type: "placeDeckFolder",
-        folderId: plan.folderId,
-        pinned: plan.pinned,
-        ...(plan.beforeFolderId ? { beforeFolderId: plan.beforeFolderId } : {}),
-      }).catch(warn("could not move the folder"));
-    } else {
-      void sendExtensionMessage({
-        type: "arrangeDeckTabs",
-        pinned: plan.pinned,
-        normal: plan.normal,
-      }).catch(warn("could not move the tab"));
+    for (const request of plan ? dropRequests(plan) : []) {
+      void sendExtensionMessage(request).catch(warn("could not move it"));
     }
   };
 
@@ -538,28 +501,25 @@ export function TabSidebar() {
   const essentialTiles = sections.essentials.length + (showEssentialSlot ? 1 : 0);
 
   /**
-   * Zen's divider: no drop areas take up layout while dragging (they shoved
-   * the list around). The line alone decides the section — anywhere above it
-   * lands at the end of the pins, anywhere below it at the start of the
-   * normal tabs, for a tab, a picked block, a folder, or a tab brought from
-   * another space. Rows keep their precise insertion; this side-of-the-line
-   * rule covers everything else (the line's own strip, the New Tab row, the
-   * space name, gaps and empty sections). Feedback is only the line itself,
-   * accent-coloured with a dot, as in Zen.
+   * Zen's rule: no drop areas take up layout while dragging (they shoved the
+   * list around). Rows take precise insertions; everywhere else the side of
+   * the boundary decides: above it the end of the pins, below it the start of
+   * the normal tabs. The boundary is the divider, or New Tab while there is no
+   * divider. What lights up is always the place the tab lands (`dropMark`),
+   * never the divider.
    */
+  const listRef = useRef<HTMLDivElement>(null);
+  useRowGlide(listRef, "li.cd-row", (row) => row.dataset.pickId);
   const dividerRef = useRef<HTMLDivElement>(null);
+  const newTabRef = useRef<HTMLButtonElement>(null);
   const spaceNameRef = useRef<HTMLDivElement>(null);
-  const sideOfDivider = (event: DragEvent): DropTarget => {
-    const box = (
-      dividerRef.current ?? (event.currentTarget as Element | null)
-    )?.getBoundingClientRect();
-    if (!box) return { kind: "normalStart" };
-    return event.clientY < box.top + box.height / 2
-      ? { kind: "pinnedEnd" }
-      : { kind: "normalStart" };
+  const isAboveBoundary = (clientY: number): boolean => {
+    const box = (dividerRef.current ?? newTabRef.current)?.getBoundingClientRect();
+    return box !== undefined && clientY < box.top + box.height / 2;
   };
-  const dividerOver =
-    over?.kind === "pinnedEnd" ? "pin" : over?.kind === "normalStart" ? "normal" : undefined;
+  const sideOfDivider = (event: DragEvent): DropTarget =>
+    isAboveBoundary(event.clientY) ? { kind: "pinnedEnd" } : { kind: "normalStart" };
+  const mark = dragging && over ? dropMark(sections, dragging, over) : undefined;
 
   /** Zen's Clear at the divider: every normal tab below the line, folders included. */
   const clearIds = [
@@ -580,32 +540,29 @@ export function TabSidebar() {
   };
 
   /**
-   * Dead space in the scroll area: the side of the line takes the drop. Over
-   * the space name (where essentials would sit) a candidate drag instead
-   * hovers the essentials area, which is what makes the slot appear.
+   * Dead space in the scroll area. The space's name puts a tab first among the
+   * pins (Zen); above it are the essentials. While there are none yet, the
+   * name's upper half counts as that area too, and hovering it opens the slot.
    */
+  const gapTarget = (event: DragEvent): DropTarget => {
+    const name = spaceNameRef.current?.getBoundingClientRect();
+    if (!name || event.clientY > name.bottom) return sideOfDivider(event);
+    const essentialsEnd = sections.essentials.length > 0 ? name.top : name.top + name.height / 2;
+    return essentialCandidate && event.clientY < essentialsEnd
+      ? { kind: "essentials" }
+      : { kind: "pinnedStart" };
+  };
   const scrollDragOver = (event: DragEvent) => {
     if (!dragging) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-    if (essentialCandidate) {
-      const bottom = spaceNameRef.current?.getBoundingClientRect().bottom;
-      if (bottom != null && event.clientY <= bottom) {
-        if (!sameTarget(over, { kind: "essentials" })) setOver({ kind: "essentials" });
-        return;
-      }
-    }
-    const target = sideOfDivider(event);
-    if (!sameTarget(over, target)) setOver(target);
+    const target = gapTarget(event);
+    if (!sameDropTarget(over, target)) setOver(target);
   };
   const scrollDrop = (event: DragEvent) => {
     if (!dragging) return;
     event.preventDefault();
-    const bottom = spaceNameRef.current?.getBoundingClientRect().bottom;
-    const target: DropTarget =
-      essentialCandidate && bottom != null && event.clientY <= bottom
-        ? { kind: "essentials" }
-        : sideOfDivider(event);
+    const target = gapTarget(event);
     const what = dragging;
     endDrag();
     place(what, target);
@@ -618,7 +575,7 @@ export function TabSidebar() {
       // The innermost target wins; lists behind a row must not take it too.
       event.stopPropagation();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-      if (!sameTarget(over, target)) setOver(target);
+      if (!sameDropTarget(over, target)) setOver(target);
     },
     onDrop: (event: DragEvent) => {
       event.preventDefault();
@@ -641,6 +598,13 @@ export function TabSidebar() {
       if (!what) return;
       event.stopPropagation();
       event.dataTransfer?.setData("text/plain", label);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+      // The browser takes its picture of the row right after this: lit, as in Zen.
+      const source = event.currentTarget;
+      if (source instanceof HTMLElement) {
+        source.dataset.lifted = "";
+        setTimeout(() => delete source.dataset.lifted, 0);
+      }
       // Dragging a picked row carries the whole pick, in list order (dormant picks included).
       if (what.kind === "tab" && selection.ids.has(what.id) && selection.ids.size > 1) {
         const block = tabs.flatMap((tab) => {
@@ -670,9 +634,7 @@ export function TabSidebar() {
   };
 
   const rowDropMark = (id: string) =>
-    over && (over.kind === "before" || over.kind === "after") && over.id === id
-      ? over.kind
-      : undefined;
+    mark?.at === "row" && mark.id === id ? mark.edge : undefined;
 
   const row = (tab: TabInfo) => {
     const id = tab.domId ?? `chrome:${tab.id}`;
@@ -741,11 +703,11 @@ export function TabSidebar() {
         class="cd-folder"
         data-open={!folder.collapsed || undefined}
         data-dragging={(dragging?.kind === "folder" && dragging.id === folder.id) || undefined}
+        data-drop={mark?.at === "folder" && mark.id === folder.id ? mark.edge : undefined}
       >
         <div
           class="cd-folder-head"
-          data-drop={sameTarget(over, target) || undefined}
-          data-drop-folder={(sameTarget(over, target) && dragging?.kind === "folder") || undefined}
+          data-drop-into={(mark?.at === "into" && mark.id === folder.id) || undefined}
           onClick={() =>
             void sendExtensionMessage({ type: "toggleDeckFolder", folderId: folder.id }).catch(
               warn("could not toggle the folder"),
@@ -786,12 +748,12 @@ export function TabSidebar() {
           return;
         event.preventDefault();
         // Above the divider a new folder belongs to the pins, below it to the tabs.
-        const box = dividerRef.current?.getBoundingClientRect();
-        const pinned = !box || event.clientY < box.top + box.height / 2;
+        const pinned = isAboveBoundary(event.clientY);
         setMenu({ kind: "sidebar", x: event.clientX, y: event.clientY, pinned });
       }}
     >
       <div
+        ref={listRef}
         class="cd-scroll"
         onDragOver={scrollDragOver}
         onDrop={scrollDrop}
@@ -832,7 +794,7 @@ export function TabSidebar() {
                   data-active={tab.active || undefined}
                   data-picked={selection.ids.has(tabListId(tab)) || undefined}
                   data-unloaded={tab.loaded === false || undefined}
-                  data-drop={(target && sameTarget(over, target)) || undefined}
+                  data-drop={(target && sameDropTarget(over, target)) || undefined}
                   data-dragging={isDraggingTab(tab.domId) || undefined}
                   title={rowTitle(tab)}
                   onClick={rowClick(tab)}
@@ -848,7 +810,7 @@ export function TabSidebar() {
             {showEssentialSlot && (
               <li
                 class="cd-essential cd-essential-slot"
-                data-hot={sameTarget(over, { kind: "essentials" }) || undefined}
+                data-hot={sameDropTarget(over, { kind: "essentials" }) || undefined}
                 data-testid="cd-essential-slot"
                 title="Drop to add to essentials"
               >
@@ -870,14 +832,7 @@ export function TabSidebar() {
           <div
             ref={spaceNameRef}
             class="cd-space-name"
-            onDragOver={(event: DragEvent) => {
-              if (essentialCandidate) dropProps({ kind: "essentials" }).onDragOver(event);
-              else scrollDragOver(event);
-            }}
-            onDrop={(event: DragEvent) => {
-              if (essentialCandidate) dropProps({ kind: "essentials" }).onDrop(event);
-              else scrollDrop(event);
-            }}
+            data-drop={mark?.at === "name" || undefined}
           >
             {activeSpace.name || "Space"}
           </div>
@@ -888,24 +843,18 @@ export function TabSidebar() {
           {sections.pinnedFolders.map(folderBlock)}
         </ul>
 
-        {/* The divider decides the section by side, everywhere in the scroll
-            area. The strip's hit area is always this tall, so starting a drag
-            shifts nothing; the only feedback is Zen's line itself, in the
-            accent colour with a dot at its left end while it is the target. */}
-        <div
-          ref={dividerRef}
-          class="cd-divider-strip"
-          role="separator"
-          data-testid="cd-divider"
-          data-over={dividerOver}
-          data-clear={clearIds.length > 0 || undefined}
-          onDragOver={(event: DragEvent) => dropProps(sideOfDivider(event)).onDragOver(event)}
-          onDrop={(event: DragEvent) => dropProps(sideOfDivider(event)).onDrop(event)}
-        >
-          <div class="cd-divider" />
-          {/* Zen's Clear sits on the line at its right end: everything below
-              the line goes, pins and essentials stay. */}
-          {clearIds.length > 0 && (
+        {/* Zen's divider with Clear on it: everything below the line goes, pins and
+            essentials stay. With no normal tab there is nothing to divide. */}
+        {clearIds.length > 0 && (
+          <div
+            ref={dividerRef}
+            class="cd-divider-strip"
+            role="separator"
+            data-testid="cd-divider"
+            onDragOver={(event: DragEvent) => dropProps(sideOfDivider(event)).onDragOver(event)}
+            onDrop={(event: DragEvent) => dropProps(sideOfDivider(event)).onDrop(event)}
+          >
+            <div class="cd-divider" />
             <button
               type="button"
               class="cd-clear"
@@ -917,10 +866,16 @@ export function TabSidebar() {
               <ClearIcon />
               <span>Clear</span>
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
-        <button type="button" class="cd-row cd-new-tab" onClick={newTab}>
+        <button
+          ref={newTabRef}
+          type="button"
+          class="cd-row cd-new-tab"
+          data-drop={mark?.at === "newTab" ? "after" : undefined}
+          onClick={newTab}
+        >
           <PlusIcon />
           <span class="cd-title">New Tab</span>
         </button>
@@ -1400,10 +1355,6 @@ export function TabSidebar() {
   );
 }
 
-function sameTarget(a: DropTarget | null, b: DropTarget): boolean {
-  return a != null && JSON.stringify(a) === JSON.stringify(b);
-}
-
 /**
  * The sidebar background's right-click menu (Zen's sidebar menu): close the
  * panel, or act on the whole list and the current pick.
@@ -1735,11 +1686,11 @@ function CloseIcon() {
 }
 
 /** A pin's hover button unloads it rather than closing it, so it wears the unload icon. */
+/** Zen's minus: the tab leaves memory, its row stays. */
 function UnloadIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3" />
-      <circle cx="12" cy="12" r="4" />
+      <path d="M5 12h14" />
     </svg>
   );
 }

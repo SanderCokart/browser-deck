@@ -235,6 +235,11 @@ export type SearchInteraction = {
   manageDeckFolders: boolean;
   /** Context-menu rename. Chrome keeps the name in Deck's own state, not the strip. */
   renameTabs: boolean;
+  /**
+   * The tab list looks and works like the side panel: essentials as tiles, the
+   * space's pins, a divider, normal tabs, and the spaces as icons at the foot.
+   */
+  sidebarLayout?: boolean;
   /** Right-clicking the tab list's empty space opens the list background menu. */
   listBackgroundMenu?: boolean;
   /** Shown at the top of the first-run setup card. */
@@ -264,6 +269,7 @@ export const CHROME_SEARCH_INTERACTION: SearchInteraction = {
   deckBulkTabActions: true,
   manageDeckFolders: true,
   renameTabs: true,
+  sidebarLayout: true,
   listBackgroundMenu: true,
   setupIntro:
     "Your open tabs are in TabDeck now: tabs you had pinned are pins, the rest are normal tabs. They are listed in the side panel (Alt+S), where Deck's tabs live from now on.",

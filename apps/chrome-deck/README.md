@@ -201,17 +201,20 @@ Deck's tab list is its own, not Chrome's tab strip:
 ### Search
 
 `Alt+F` opens the search over the current page with a hardware motion and
-voice. The current tab is ringed and tagged **NOW** wherever it appears, and
-the NOW strip under the search field carries its timer, todo and status
-controls — click the strip to close the search; that tab is already on
+voice. The current tab has an accent ring wherever it appears, essentials
+included, and the strip under the search field carries its timer, todo and
+status controls — click the strip to close the search; that tab is already on
 screen.
 
 <p align="center">
   <img src="docs/gifs/overlay-open.gif" alt="Alt+F opening the search over a page" width="100%" />
 </p>
 
-- **Spaces and essential tabs** sit in grids above the list. Searching finds
-  tabs in every space; folders are their own sections.
+- **The tab list is the side panel's**: essentials as tiles, the space's name,
+  its pins, a divider, the normal tabs, and the spaces as icons at the foot.
+  Drag to pin, reorder, file into folders or make an essential, by the same
+  rules. While you type it lists the results instead, and searching finds
+  tabs in every space.
 - **Issues and requests** from GitHub and GitLab open in a navigator beside
   the tabs (see [Issues and requests](#issues-and-requests)).
 - **Todos** sit as tinted blocks with a **Done** button and a **Clear…**
@@ -343,10 +346,11 @@ Unloaded tabs are dimmed but fully listed, timers still counting on them.
 
 Organising is by dragging, Zen-style:
 
-- **Across the divider** pins or unpins. Above the line pins, below it
-  unpins — the line itself, in accent red, is the only feedback. Its right
-  end carries **Clear**, which removes every unpinned tab (pins, folders'
-  pins and essentials stay) after asking.
+- **Across the divider** pins or unpins. An accent line between two rows
+  shows where the tab lands. Drop it on the space's name to make it the
+  first pin. The divider is there while the space has unpinned tabs; its
+  right end carries **Clear**, which removes them all (pins, folders' pins
+  and essentials stay) after asking.
 - **Onto a folder** files tabs there; **onto a folder header** from another
   folder moves the folder. Folders themselves drag between sections.
 - **To the essentials area** (hover the top of the list) makes a tab an
@@ -424,9 +428,9 @@ them, so a profile migration is just: install, bind `Ctrl+W`, done.
 
 Essentials are Deck tabs that sit above every space, as a tile grid at the
 top of the search and of the side panel — up to twelve, four columns.
-Drag a tab onto the essentials area (hover the top of the panel list, or
-the space name where the tiles would sit), or use the tab menu's **Add to
-essentials**; drag a tile back across the divider or remove it from the
+Drag a tab onto the tiles, in the panel or in the search, or use the tab menu's **Add to
+essentials**. With no essentials yet, drag it to the very top of the list
+and a slot opens. Drag a tile back across the divider or remove it from the
 menu to make it a pin of the current space again.
 
 Unloaded essentials and essentials live in another window are dimmed in
@@ -448,12 +452,13 @@ remembers the tab on screen in each space (an essential counts for the
 space it was opened in): switch away and back and you land on it again,
 not on the space's most recent tab.
 
-The space bar along the bottom of the panel — and the spaces grid in the
-search — carries one control per space: a dot until the space has an icon,
+The space bar along the bottom of the panel carries one control per space: a dot until the space has an icon,
 then its emoji. Click to switch, `+` to add one, and right-click for
 **Change icon…** (search over emoji names, or paste one), **Rename…** and
 **Delete space** (not offered for the last space; deleting closes the
 space's tabs and folders). `Alt+Shift+→`/`←` step between spaces.
+The search has the same icons under its tab list, to switch space or to
+drop a tab on.
 
 <p align="center">
   <picture>

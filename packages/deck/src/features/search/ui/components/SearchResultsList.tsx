@@ -1,18 +1,31 @@
+import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
-import { Reorder } from "motion/react";
 import type { SearchItemGroup } from "../../model/ranking";
 import { isCurrentTab, tabFolderKey } from "../../model/tab-folder-collapse";
 import { TabFolderHeader } from "./TabFolderHeader";
 import { TabSearchRow } from "./TabSearchRow";
-import { entryTextClass } from "../lib/styles";
+import { entryTextClass, UNLOADED_CLASS } from "../lib/styles";
+import { Led } from "@browser-deck/ui/primitives/Led";
+import { useTabDrag, type TabDropTarget } from "../hooks/useTabDrag";
+import {
+  dropMark,
+  dropPlan,
+  dropRequests,
+  type Dragged,
+  type DropMark,
+} from "../../../tab-list/model/drop";
+import { tabSections } from "../../model/tab-sections";
+import type { ExtensionRequest } from "../../../../shared/messaging/protocol";
+import { DeckTabList, EssentialSlot, type RowLook } from "./DeckTabList";
 import type { DisplaySettings } from "../../../settings/model/display-settings";
 import { statusRowClass } from "../../../status/ui/traffic-light";
-import { isTodoRowAction, useRowDrag } from "../../../todos/ui/hooks/useRowDrag";
+import { isTodoRowAction } from "../../../todos/ui/hooks/useRowDrag";
 import {
   formatSpaceDisplayTitle,
   isEssentialTab,
   tabKey,
   type SearchItem,
+  type SpaceInfo,
   type TabInfo,
   type TabTimer,
   type TabTodo,
@@ -47,12 +60,23 @@ export interface SearchResultsListProps {
   /** Ctrl/Shift pick set; a false return means the click was pick-only. */
   pickedIds?: ReadonlySet<string>;
   onListClick?: (tab: TabInfo, event: MouseEvent) => boolean;
-  onReorder?: (ids: string[]) => void;
   /**
-   * Deck owns the tabs: the loose list gets Zen's pinned/normal divider, and
-   * a drag reports both sides. Dragging across the divider pins or unpins.
+   * Deck owns the tabs: rows and essentials can be dragged, as in the side
+   * panel. A picked row brings its whole pick, in list order.
    */
-  onArrange?: (pinned: string[], normal: string[]) => void;
+  onMoveTabs?: (requests: ExtensionRequest[]) => void;
+  /** How many more essentials fit. */
+  essentialRoom?: number;
+  /** The side panel's look: no numbered headings. */
+  sidebarLayout?: boolean;
+  /**
+   * Nothing is typed: with `sidebarLayout` the whole list is the side panel's.
+   * While searching, the results keep their own order and rows only go to the
+   * essentials.
+   */
+  browsing?: boolean;
+  /** The right end of the space's name row: collapse all, the tab count. */
+  headTools?: ComponentChildren;
   onOpenTab?: (tab: TabInfo) => void;
   onCloseTab?: (tab: TabInfo) => void;
   /** Right-click on a tab row; spaces have no menu. */
@@ -69,84 +93,108 @@ export interface SearchResultsListProps {
 /** Numbered by CSS counter (the list resets it), so no header text changes. */
 const sectionHeaderClass = "zs-section-label";
 
-function deckIdsForTabs(items: SearchItem[]): string[] | undefined {
-  const tabs = items.filter((item) => item.kind === "tab");
-  const ids = tabs.map((item) => item.data.domId);
-  if (ids.length === 0 || ids.some((id) => !id)) return undefined;
-  return ids as string[];
-}
-
 /** Renders the (possibly folder-nested) tab and space results. */
 export function SearchResultsList(props: SearchResultsListProps) {
-  return <>{renderGroups({ ...props, onDraggingChange: () => undefined }, props.groups, 0)}</>;
+  const { groups, onMoveTabs, pickedIds, essentialRoom = 0, itemIndices } = props;
+  const asSidebar = props.sidebarLayout === true && props.browsing === true;
+  const sections = tabSections(groups);
+  const asDragged = (id: string, ids: ReadonlySet<string>): Dragged => ({
+    kind: "tab",
+    id,
+    ids: [...ids],
+  });
+  const { drag, target, start } = useTabDrag({
+    accepts: ({ id, dragged }, place) =>
+      place.kind === "space" || dropPlan(sections, asDragged(id, dragged), place) !== null,
+    onDrop: ({ id, dragged }, place) => {
+      if (place.kind === "space") {
+        const { spaceId } = place;
+        onMoveTabs?.([{ type: "moveDeckTabsToSpace", ids: [...dragged], spaceId }]);
+        return;
+      }
+      const plan = dropPlan(sections, asDragged(id, dragged), place);
+      if (plan) onMoveTabs?.(dropRequests(plan));
+    },
+  });
+
+  const startDrag = (tab: TabInfo, listbox: Element) => {
+    const isPick = pickedIds !== undefined && pickedIds.size > 1 && pickedIds.has(tabListId(tab));
+    const dragged = isPick
+      ? [...itemIndices.keys()].flatMap((item) =>
+          item.kind === "tab" && item.data.domId && pickedIds.has(tabListId(item.data))
+            ? [item.data]
+            : [],
+        )
+      : [tab];
+    start({
+      listbox,
+      id: tab.domId!,
+      dragged: new Set(dragged.map((item) => item.domId!)),
+      essentials: dragged.filter((item) => !isEssentialTab(item)).length <= essentialRoom,
+      list: asSidebar,
+    });
+  };
+
+  const essentialIds = new Set(sections.essentials.map((tab) => tab.domId));
+  const slotLabel =
+    drag && [...drag.dragged].every((id) => essentialIds.has(id))
+      ? "Drop to move here"
+      : "Drop to add to essentials";
+  const listProps: ListProps = {
+    ...props,
+    dropTarget: target,
+    slotLabel,
+    ...(onMoveTabs ? { startDrag } : {}),
+  };
+
+  if (asSidebar) {
+    const mark =
+      drag && target && target.kind !== "space"
+        ? dropMark(sections, asDragged(drag.id, drag.dragged), target)
+        : undefined;
+    const itemOf = new Map([...groups.flatMap(itemsIn)].map((item) => [item.data, item] as const));
+    return (
+      <DeckTabList
+        sections={sections}
+        target={target}
+        mark={mark}
+        dragging={drag !== undefined}
+        slotLabel={slotLabel}
+        headTools={props.headTools}
+        renderRow={(data, look) => renderItem(listProps, itemOf.get(data)!, true, look, mark)}
+        renderFolder={({ group }) => renderGroups(listProps, [group], 0, false, mark)}
+      />
+    );
+  }
+
+  return (
+    <>
+      {target?.kind === "essentials" && sections.essentials.length === 0 && (
+        <li class="zs-essential-drop min-w-0" data-testid="zen-essential-section">
+          <ul class="zs-essential-grid">
+            <EssentialSlot label={slotLabel} />
+          </ul>
+        </li>
+      )}
+      {renderGroups(listProps, groups, 0)}
+    </>
+  );
 }
 
-type ListProps = SearchResultsListProps & { onDraggingChange: (dragging: boolean) => void };
+/** Every item of a group, its sub-folders included. */
+function itemsIn(group: SearchItemGroup): SearchItem[] {
+  return [...group.items, ...group.children.flatMap(itemsIn)];
+}
 
-/** The divider's value among the dragged ids. */
-const PIN_DIVIDER = "deck:divider";
+type ListProps = SearchResultsListProps & {
+  dropTarget?: TabDropTarget;
+  /** What the open slot among the essentials says. */
+  slotLabel: string;
+  startDrag?: (tab: TabInfo, listbox: Element) => void;
+};
 
-function renderTabList(props: ListProps, tabs: SearchItem[], testId: string) {
-  const listClass = "m-0 flex list-none flex-col gap-[var(--zen-tab-gap)] p-0";
-  const onArrange = props.onArrange;
-  const arrangeIds = onArrange
-    ? (deckIdsForTabs(tabs) ?? (tabs.length === 0 ? [] : undefined))
-    : undefined;
-  if (onArrange && arrangeIds) {
-    const isPin = (item: SearchItem) => item.kind === "tab" && item.data.pinned === true;
-    const pins = tabs.filter(isPin);
-    const rest = tabs.filter((item) => !isPin(item));
-    const domId = (item: SearchItem) => (item.kind === "tab" ? item.data.domId : undefined);
-    const values = [...pins.map(domId), PIN_DIVIDER, ...rest.map(domId)] as string[];
-    return (
-      <Reorder.Group
-        as="ul"
-        axis="y"
-        values={values}
-        onReorder={(next: string[]) => {
-          const at = next.indexOf(PIN_DIVIDER);
-          onArrange(next.slice(0, at), next.slice(at + 1));
-        }}
-        className={listClass}
-        data-testid={testId}
-      >
-        {pins.map((item) => renderItem(props, item, true, domId(item)))}
-        <Reorder.Item
-          as="li"
-          value={PIN_DIVIDER}
-          layout="position"
-          dragListener={false}
-          className="zs-pin-divider my-[2px] h-px shrink-0 bg-[var(--zen-divider,currentColor)] opacity-20"
-          data-testid="zen-pin-divider"
-          role="separator"
-          aria-label="Pinned above, tabs below"
-        />
-        {rest.map((item) => renderItem(props, item, true, domId(item)))}
-      </Reorder.Group>
-    );
-  }
-  const ids = props.onReorder ? deckIdsForTabs(tabs) : undefined;
-  if (!ids || !props.onReorder) {
-    return (
-      <ul class={listClass} data-testid={testId}>
-        {tabs.map((item) => renderItem(props, item))}
-      </ul>
-    );
-  }
-  return (
-    <Reorder.Group
-      as="ul"
-      axis="y"
-      values={ids}
-      onReorder={props.onReorder}
-      className={listClass}
-      data-testid={testId}
-    >
-      {tabs.map((item) =>
-        renderItem(props, item, true, item.kind === "tab" ? item.data.domId : undefined),
-      )}
-    </Reorder.Group>
-  );
+function isEssentialItem(item: SearchItem): boolean {
+  return item.kind === "tab" && isEssentialTab(item.data);
 }
 
 function renderGroups(
@@ -155,20 +203,32 @@ function renderGroups(
   level: number,
   /** A closed panel is drawing this group, so it must not repeat the current-tab row. */
   suppressKeep = false,
+  mark?: DropMark,
 ) {
+  const plain = props.sidebarLayout === true;
   return groups.map((group, groupIndex) => {
     if (group.folderId === undefined) {
       const spaces = group.items.filter((item) => item.kind === "space");
-      const essentialTabs = group.items.filter(
-        (item) => item.kind === "tab" && isEssentialTab(item.data),
-      );
+      const essentialTabs = group.items.filter(isEssentialItem);
+      const slot = props.dropTarget?.kind === "essentials" ? props.dropTarget : undefined;
+      const tiles = essentialTabs.map((item) => renderItem(props, item));
+      if (slot) {
+        const at = essentialTabs.findIndex(
+          (item) => item.kind === "tab" && item.data.domId === slot.beforeId,
+        );
+        tiles.splice(
+          slot.beforeId && at !== -1 ? at : tiles.length,
+          0,
+          <EssentialSlot key="slot" label={props.slotLabel} beforeId={slot.beforeId} />,
+        );
+      }
       const tabs = group.items.filter((item) => item.kind === "tab" && !isEssentialTab(item.data));
 
       return (
         <section key={`ungrouped-${level}-${groupIndex}`} class="contents">
           {spaces.length > 0 && (
             <li class="min-w-0" data-testid="zen-space-section">
-              <div class={sectionHeaderClass}>Spaces</div>
+              {!plain && <div class={sectionHeaderClass}>Spaces</div>}
               <ul
                 class="m-0 grid list-none grid-cols-3 gap-[var(--zen-space-gap)] p-0"
                 data-testid="zen-space-grid"
@@ -178,22 +238,30 @@ function renderGroups(
             </li>
           )}
           {essentialTabs.length > 0 && (
-            <li class="min-w-0" data-testid="zen-essential-section">
-              <div class={sectionHeaderClass}>Essential tabs</div>
+            <li
+              class={cn("min-w-0", slot && "zs-essential-drop")}
+              data-testid="zen-essential-section"
+            >
+              {!plain && <div class={sectionHeaderClass}>Essential tabs</div>}
               <ul class="zs-essential-grid" data-testid="zen-essential-grid">
-                {essentialTabs.map((item) => renderItem(props, item))}
+                {tiles}
               </ul>
             </li>
           )}
           {tabs.length > 0 && (
             <li class="min-w-0">
               {/* Under folders, a bare list would read as part of the folder above it. */}
-              {level === 0 && groups.some((other) => other.folderId !== undefined) && (
+              {!plain && level === 0 && groups.some((other) => other.folderId !== undefined) && (
                 <div class={sectionHeaderClass} data-testid="zen-ungrouped-heading">
                   Tabs
                 </div>
               )}
-              {renderTabList(props, tabs, "zen-tab-list")}
+              <ul
+                class="m-0 flex list-none flex-col gap-[var(--zen-tab-gap)] p-0"
+                data-testid="zen-tab-list"
+              >
+                {tabs.map((item) => renderItem(props, item))}
+              </ul>
             </li>
           )}
         </section>
@@ -216,10 +284,14 @@ function renderGroups(
           level > 0 && "zs-subfolder mt-[var(--zen-folder-gap)]",
         )}
         data-testid="zen-folder-section"
+        data-folder-id={group.folderId}
+        data-drop-into={(mark?.at === "into" && mark.id === group.folderId) || undefined}
+        data-drop={mark?.at === "folder" && mark.id === group.folderId ? mark.edge : undefined}
         data-open={open || undefined}
       >
         <TabFolderHeader
           open={open}
+          plain={plain}
           sub={level > 0}
           dim={level > 1}
           count={count}
@@ -291,14 +363,21 @@ function itemKey(item: SearchItem): string {
   return `tab:${item.data.id ?? "none"}:${item.data.domId ?? item.data.url}`;
 }
 
-function renderItem(props: ListProps, item: SearchItem, interactive = true, reorderValue?: string) {
+function renderItem(
+  props: ListProps,
+  item: SearchItem,
+  interactive = true,
+  look: RowLook = "row",
+  mark?: DropMark,
+) {
   return (
     <SearchResultRow
       key={itemKey(item)}
       props={props}
       item={item}
       interactive={interactive}
-      reorderValue={reorderValue}
+      look={look}
+      mark={mark}
     />
   );
 }
@@ -307,14 +386,15 @@ function SearchResultRow({
   props,
   item,
   interactive,
-  reorderValue,
+  look,
+  mark,
 }: {
   props: ListProps;
   item: SearchItem;
   interactive: boolean;
-  reorderValue?: string;
+  look: RowLook;
+  mark?: DropMark;
 }) {
-  const drag = useRowDrag(props.onDraggingChange);
   const {
     itemIndices,
     selectedIndex,
@@ -339,6 +419,8 @@ function SearchResultRow({
     statuses,
     statusMenuTabId,
     onOpenStatusMenu,
+    startDrag,
+    sidebarLayout,
   } = props;
 
   const index = itemIndices.get(item) ?? -1;
@@ -347,24 +429,32 @@ function SearchResultRow({
   const tabId = item.kind === "tab" ? tabKey(item.data) : undefined;
   const live = item.kind === "tab" && item.data.id != null;
   const light = tabId === undefined ? undefined : statuses.get(tabId);
+  const essential = isEssentialItem(item);
+  const current = item.kind === "tab" && item.data.active === true;
+  const deckId = item.kind === "tab" ? item.data.domId || undefined : undefined;
+  const rowRef = useRef<HTMLLIElement | null>(null);
+  const isIcon = look === "tile" || look === "space";
   const rowClass = cn(
     "zen-search-row zs-row flex min-w-0 cursor-pointer",
-    item.kind === "space" ? "items-center" : "items-start",
+    look === "tile" && "zs-essential-tile",
+    look === "space" && "zs-space-icon",
+    item.kind === "space" || isIcon ? "items-center" : "items-start",
     item.kind === "space"
       ? "[--zen-row-pad-y:var(--zen-space-pad)]"
       : isEssentialTab(item.data)
         ? "[--zen-row-pad-y:var(--zen-essential-pad)]"
         : "[--zen-row-pad-y:var(--zen-tab-pad)]",
-    "rounded-[var(--zen-radius)] px-[var(--zen-row-pad)]",
+    !isIcon && "rounded-[var(--zen-radius)] px-[var(--zen-row-pad)]",
     item.kind === "space" &&
+      !isIcon &&
       "min-h-[calc(var(--zen-row-height)*1.1)] justify-center gap-[var(--zen-space-2)] text-center",
-    item.kind === "tab" && isEssentialTab(item.data) && "shadow-[inset_0_0_0_1px_var(--zs-hair)]",
+    // The current tab's ring is a shadow too, so it takes the place of these.
+    essential && !current && !isIcon && "shadow-[inset_0_0_0_1px_var(--zs-hair)]",
     item.kind === "tab" && !live && "opacity-60",
-    reorderValue && "cursor-grab",
-    item.kind === "space" && item.data.isActive
+    item.kind === "space" && item.data.isActive && !isIcon
       ? "bg-[var(--zs-key)] shadow-[var(--zs-key-shadow)]"
       : statusRowClass(light, selected || picked),
-    picked && "ring-1 ring-inset ring-[var(--zs-hair)]",
+    picked && !current && "ring-1 ring-inset ring-[var(--zs-hair)]",
   );
 
   const skipClick = useRef(false);
@@ -376,7 +466,6 @@ function SearchResultRow({
       return;
     }
     if (isTodoRowAction(event.target)) return;
-    if (reorderValue && drag.consumeClick()) return;
     if (onListClick && item.kind === "tab") {
       const activate = onListClick(item.data, event);
       if (!activate) {
@@ -393,22 +482,21 @@ function SearchResultRow({
   };
 
   const onRowPointerDown = (event: PointerEvent) => {
-    if (event.button !== 0 || isTodoRowAction(event.target)) {
-      if (reorderValue) drag.itemProps.onPointerDown(event);
-      return;
-    }
+    if (event.button !== 0 || isTodoRowAction(event.target)) return;
     if (onListClick && item.kind === "tab" && (event.ctrlKey || event.metaKey || event.shiftKey)) {
       skipClick.current = true;
       event.preventDefault();
       onListClick(item.data, event);
       onSelect?.(index);
-      return;
     }
-    if (reorderValue) drag.itemProps.onPointerDown(event);
   };
 
   const body =
-    item.kind === "space" ? (
+    look === "space" && item.kind === "space" ? (
+      <SpaceIcon space={item.data} named={selected} />
+    ) : look === "tile" && item.kind === "tab" ? (
+      <TileIcon tab={item.data} isTodo={tabId !== undefined && todos.has(tabId)} />
+    ) : item.kind === "space" ? (
       <>
         <span class="flex size-[var(--zen-icon-lg)] shrink-0 items-center justify-center text-[length:var(--zen-text-base)] leading-none">
           {item.data.icon?.trim() || "◆"}
@@ -420,6 +508,7 @@ function SearchResultRow({
     ) : (
       <TabSearchRow
         tab={item.data}
+        showPin={sidebarLayout !== true}
         timer={timers.get(tabId ?? -1)}
         isTodo={tabId !== undefined && todos.has(tabId)}
         displaySettings={props.displaySettings}
@@ -445,15 +534,29 @@ function SearchResultRow({
     "data-testid": "zen-search-item",
     "data-selected": selected ? ("true" as const) : undefined,
     "data-picked": picked ? ("true" as const) : undefined,
-    "data-current":
-      item.kind === "tab" && item.data.active === true ? ("true" as const) : undefined,
+    "data-current": current ? ("true" as const) : undefined,
+    "aria-current": current ? ("true" as const) : undefined,
     "data-timer-open":
       item.kind === "tab" && timerTabId !== null && timerTabId === tabId
         ? ("true" as const)
         : undefined,
     "data-live": item.kind === "tab" ? (live ? "true" : "false") : undefined,
-    "data-essential":
-      item.kind === "tab" && isEssentialTab(item.data) ? ("true" as const) : undefined,
+    "data-essential": essential ? ("true" as const) : undefined,
+    "data-deck-id": deckId,
+    "data-loose": look === "loose" ? "" : undefined,
+    "data-drop": mark?.at === "row" && mark.id === deckId ? mark.edge : undefined,
+    "data-space-id": look === "space" && item.kind === "space" ? item.data.id : undefined,
+    "data-active-space":
+      look === "space" && item.kind === "space" && item.data.isActive ? "" : undefined,
+    "data-hot":
+      look === "space" &&
+      item.kind === "space" &&
+      props.dropTarget?.kind === "space" &&
+      props.dropTarget.spaceId === item.data.id
+        ? ""
+        : undefined,
+    title: isIcon ? iconTitle(item) : undefined,
+    "aria-label": isIcon ? iconTitle(item) : undefined,
     "data-status-light": light,
     "data-gap-pad": "",
     role: "option" as const,
@@ -466,28 +569,60 @@ function SearchResultRow({
   };
 
   const setRef = (element: HTMLLIElement | null) => {
+    rowRef.current = element;
     if (interactive && index >= 0) registerOption(index, element);
   };
 
-  if (reorderValue) {
-    return (
-      <Reorder.Item
-        as="li"
-        value={reorderValue}
-        layout="position"
-        {...drag.itemProps}
-        {...rowProps}
-        className={rowClass}
-        ref={setRef}
-      >
-        {body}
-      </Reorder.Item>
-    );
-  }
-
   return (
-    <li {...rowProps} class={rowClass} ref={setRef}>
+    <li
+      {...rowProps}
+      class={rowClass}
+      ref={setRef}
+      draggable={(startDrag !== undefined && deckId !== undefined) || undefined}
+      onDragStart={(event: DragEvent) => {
+        const row = rowRef.current;
+        const listbox = row?.closest("[role='listbox']");
+        if (!row || !listbox || !startDrag || item.kind !== "tab" || !deckId) return;
+        event.dataTransfer?.setData("text/plain", item.data.url);
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+        // The browser takes its picture of the row right after this: lit.
+        row.dataset.lifted = "";
+        setTimeout(() => delete row.dataset.lifted, 0);
+        startDrag(item.data, listbox);
+      }}
+    >
       {body}
     </li>
+  );
+}
+
+/** An icon has no room for its name, so it is a tooltip. */
+function iconTitle(item: SearchItem): string {
+  return item.kind === "space"
+    ? formatSpaceDisplayTitle(item.data)
+    : item.data.customLabel?.trim() || item.data.title;
+}
+
+/** A space at the foot of the list; the arrow keys also spell out its name. */
+function SpaceIcon({ space, named }: { space: SpaceInfo; named: boolean }) {
+  return (
+    <>
+      {space.icon?.trim() ? <span>{space.icon.trim()}</span> : <span class="zs-space-dot" />}
+      {named && <span class="truncate">{formatSpaceDisplayTitle(space)}</span>}
+    </>
+  );
+}
+
+function TileIcon({ tab, isTodo }: { tab: TabInfo; isTodo: boolean }) {
+  const label = tab.customLabel?.trim() || tab.title;
+  return (
+    <span class={cn("contents", tab.loaded === false && UNLOADED_CLASS)}>
+      {tab.favIconUrl ? (
+        <img src={tab.favIconUrl} alt="" draggable={false} />
+      ) : (
+        <span aria-hidden="true">{label.slice(0, 1).toUpperCase()}</span>
+      )}
+      {isTodo && <Led on class="zs-todo-dot" />}
+    </span>
   );
 }

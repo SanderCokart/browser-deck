@@ -1124,16 +1124,28 @@ describe("SearchApp", () => {
     root.remove();
   });
 
+  it("rings the current tab when it is an essential too", async () => {
+    const { root } = mountSearchApp(
+      vi.fn(),
+      tabs.map((tab) => ({ ...tab, essential: true })),
+      "overlay",
+    );
+    await vi.waitFor(() => expect(root.textContent).toContain("Second tab"));
+    const [current, other] = root.querySelectorAll<HTMLElement>("[data-essential]");
+    expect(current!.dataset.current).toBe("true");
+    // A shadow class of its own would hide the ring.
+    expect(current!.className).not.toMatch(/shadow-|ring-/);
+    expect(other!.className).toMatch(/shadow-/);
+  });
+
   it("marks the current tab in the tab list, and no other row", async () => {
     const { root } = mountSearchApp(vi.fn(), tabs, "overlay");
     await vi.waitFor(() => expect(root.textContent).toContain("Second tab"));
 
     const current = [...root.querySelectorAll("[data-testid='zen-search-item'][data-current]")];
     expect(current.map((row) => row.textContent)).toEqual([expect.stringContaining("First tab")]);
-    expect(current[0]?.querySelector("[data-testid='zen-now-tag']")).not.toBeNull();
-    expect(
-      root.querySelectorAll("[data-testid='zen-search-item'] [data-testid='zen-now-tag']"),
-    ).toHaveLength(1);
+    // The ring says it; no label takes room from the title.
+    expect(root.textContent).not.toContain("NOW");
     expect(current[0]?.getAttribute("data-selected")).toBe("true");
     expect(
       current[0]?.querySelector("[data-testid='zen-tab-actions']")?.hasAttribute("data-always"),
@@ -1629,10 +1641,9 @@ describe("SearchApp", () => {
       expect(root.querySelector("[data-todo-selected='true']")?.textContent).toContain("First tab"),
     );
     expect(todoRows()[0]?.textContent).toContain("Second tab");
-    expect(todoRows()[0]?.querySelector("[data-testid='zen-now-tag']")).toBeNull();
+    expect(todoRows()[0]?.getAttribute("data-current")).toBeNull();
     expect(todoRows()[1]?.textContent).toContain("First tab");
     expect(todoRows()[1]?.getAttribute("data-current")).toBe("true");
-    expect(todoRows()[1]?.querySelector("[data-testid='zen-now-tag']")).not.toBeNull();
     // The todo column has the keyboard, so nothing in the tab list is selected.
     expect(root.querySelector("[data-selected='true']")).toBeNull();
 
@@ -2002,6 +2013,44 @@ describe("SearchApp", () => {
       return { ...mounted, run };
     }
 
+    it("lists the tabs as the side panel does, and as headed results while searching", async () => {
+      const essential = {
+        ...{ id: 5, domId: "deck-mail", deckOwned: true, essential: true },
+        ...{ title: "Mail", url: "https://mail.example.com/", favIconUrl: "", windowId: 1 },
+      };
+      const { root } = await mountChromeCommandTabs([...chromeTabs, essential]);
+      const rows = () =>
+        [...root.querySelectorAll<HTMLElement>("[data-testid='zen-search-item']")].map(
+          (row) => row.dataset.deckId ?? row.dataset.spaceId,
+        );
+      expect(rows()).toEqual([
+        ...["deck-mail", "deck-pin", "deck-live", "deck-parked", "space-work", "space-home"],
+      ]);
+      expect(root.querySelector("[data-space-name]")?.textContent).toContain("Work");
+      expect(root.querySelector(".zs-section-label")).toBeNull();
+      // A tile and a space are icons; their names are tooltips.
+      const tile = root.querySelector<HTMLElement>("[data-deck-id='deck-mail']")!;
+      expect(tile.title).toBe("Mail");
+      expect(tile.textContent).toBe("M");
+
+      // Down from the tab on screen goes to the row below it, not to one elsewhere.
+      const input = root.querySelector<HTMLInputElement>("[data-testid='zen-search-input']")!;
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      await vi.waitFor(() =>
+        expect(root.querySelector<HTMLElement>("[data-selected]")?.dataset.deckId).toBe(
+          "deck-parked",
+        ),
+      );
+
+      input.value = "mail";
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(rows()).toEqual(["deck-mail"]));
+      expect(root.querySelector("[data-space-name]")).toBeNull();
+      expect(root.querySelector("[data-deck-id='deck-mail']")!.textContent).toContain("Mail");
+      render(null, root);
+      root.remove();
+    });
+
     it("unloads every match by Deck id with >close *", async () => {
       const { root, sendMessage, run } = await mountChromeCommandTabs();
       await run(">close * example");
@@ -2009,7 +2058,8 @@ describe("SearchApp", () => {
         expect(sendMessage).toHaveBeenCalledWith({
           type: "sleepTabs",
           tabIds: [1],
-          deckTabIds: ["deck-parked", "deck-pin"],
+          // Pins first, as the list shows them.
+          deckTabIds: ["deck-pin", "deck-parked"],
         }),
       );
       render(null, root);
@@ -2022,7 +2072,7 @@ describe("SearchApp", () => {
       await vi.waitFor(() =>
         expect(sendMessage).toHaveBeenCalledWith({
           type: "removeDeckTabs",
-          ids: ["deck-live", "deck-parked", "deck-pin"],
+          ids: ["deck-pin", "deck-live", "deck-parked"],
         }),
       );
       expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "closeTab" }));
@@ -4770,7 +4820,6 @@ describe("SearchApp", () => {
     expect(current.map((entry) => entry.textContent)).toEqual([
       expect.stringContaining("Older issue"),
     ]);
-    expect(current[0]?.querySelector("[data-testid='zen-now-tag']")).not.toBeNull();
     expect(
       [...root.querySelectorAll("[data-testid='zen-prefix-hint']")].map((hint) => hint.textContent),
     ).toContain("! / # - ");
@@ -5889,7 +5938,7 @@ describe("SearchApp current-tab strip and toolbar toggles", () => {
     finish(root);
   });
 
-  it("hides the NOW strip on New Tab", async () => {
+  it("hides the current-tab strip on New Tab", async () => {
     const { root } = mountSearchApp(vi.fn(), tabs, "newtab");
     await vi.waitFor(() => expect(root.textContent).toContain("First tab"));
     expect(strip(root)).toBeNull();

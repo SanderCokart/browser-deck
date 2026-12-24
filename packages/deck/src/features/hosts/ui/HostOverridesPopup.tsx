@@ -1,4 +1,3 @@
-import { NowTag } from "../../search/ui/components/NowTag";
 import { TabSummary } from "../../../shared/ui/TabSummary";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { debugError } from "@browser-deck/core/debug";
@@ -478,7 +477,6 @@ export function HostOverridesPopup({
                   label="Routes for"
                   tab={tab}
                   title={tab ? formatTabDisplayTitle(tab) : "Loading tab…"}
-                  badge={tab?.active === true && <NowTag />}
                 />
               </motion.div>
             )}

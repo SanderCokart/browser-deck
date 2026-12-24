@@ -11,6 +11,7 @@ const chevronClass = "zen-icon h-[calc(var(--zen-icon-sm)*0.85)] w-[calc(var(--z
  */
 export function TabFolderHeader({
   open,
+  plain = false,
   sub,
   dim,
   count,
@@ -19,6 +20,8 @@ export function TabFolderHeader({
   children,
 }: {
   open: boolean;
+  /** The side panel's look: a folder icon and the name, no number or line. */
+  plain?: boolean;
   /** A sub-folder: no section number. */
   sub: boolean;
   dim?: boolean;
@@ -32,7 +35,11 @@ export function TabFolderHeader({
   return (
     <button
       type="button"
-      class={cn("zs-section-label zs-folder-header", dim && "opacity-80")}
+      class={cn(
+        plain ? "zs-folder-row" : "zs-section-label",
+        "zs-folder-header",
+        dim && "opacity-80",
+      )}
       data-sub={sub || undefined}
       data-testid="zen-folder-group"
       aria-expanded={open}
@@ -44,13 +51,19 @@ export function TabFolderHeader({
         onToggle();
       }}
     >
-      <span class="zs-tree-toggle zs-folder-toggle" aria-hidden="true">
-        <svg class={chevronClass} viewBox="0 0 24 24">
-          <path d={open ? "m7 10 5 5 5-5" : "m10 7 5 5-5 5"} />
+      {plain ? (
+        <svg class="zen-icon size-[var(--zen-icon-md)]" viewBox="0 0 24 24" aria-hidden="true">
+          <path d={open ? "M3 7h6l2 2h10v9H3zM3 11h18" : "M3 6h6l2 2h10v10H3z"} />
         </svg>
-      </span>
+      ) : (
+        <span class="zs-tree-toggle zs-folder-toggle" aria-hidden="true">
+          <svg class={chevronClass} viewBox="0 0 24 24">
+            <path d={open ? "m7 10 5 5 5-5" : "m10 7 5 5-5 5"} />
+          </svg>
+        </span>
+      )}
       {children}
-      <span class="zs-section-count zs-digits">{count}</span>
+      {(!plain || !open) && <span class="zs-section-count zs-digits">{count}</span>}
     </button>
   );
 }

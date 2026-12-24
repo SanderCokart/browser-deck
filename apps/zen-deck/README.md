@@ -165,8 +165,8 @@ The **Complexity** slider at the top of Display options picks how much deck you 
 
 - **Search** titles, URLs, and custom labels across every Zen space.
 - **Spaces and essential tabs** sit in grids above the list. Zen folders become their own sections.
-- **NOW strip** under the search field shows the tab you are on, with its status, timer, and todo controls. Click the strip to close the search: that tab is already on screen. The keys on the strip keep the search open.
-- **The current tab** is ringed and tagged **NOW** wherever it appears, in the tab list and in the issue navigator. When its folder or project is folded, it still peeks out.
+- **The current-tab strip** under the search field shows the tab you are on, with its status, timer, and todo controls. Click the strip to close the search: that tab is already on screen. The keys on the strip keep the search open.
+- **The current tab** has an accent ring wherever it appears: the tab list, the essentials and the issue navigator. When its folder or project is folded, it still peeks out.
 - **Tab keys** for close, rename, todo, copy link, timer, and host sit on the right of each row; you choose which ones, and add your own (see [Quick actions](#quick-actions)). They appear when you point at the row, and the timer and host readout steps aside for them.
 - **Tooltips** print each key's legend on a small LCD when the pointer rests on it. A cut-off title shows in full the same way.
 - **Issues** from GitHub and GitLab open in a navigator beside the tabs, grouped by project, with each request's target branch shown.

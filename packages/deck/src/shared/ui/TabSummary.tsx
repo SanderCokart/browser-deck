@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import type { TabInfo } from "../types";
 import { cn } from "@browser-deck/ui/cn";
 
@@ -19,15 +18,13 @@ export interface TabSummaryProps {
   title: string;
   /** Drop the inset well when the summary sits on a card that is already a surface. */
   plain?: boolean;
-  /** Shown after the title, such as the NOW tag on the tab the user is on. */
-  badge?: ComponentChildren;
 }
 
 /**
  * Names the tab a timer or host override form acts on, with its icon, space
  * and hostname, so the user can tell which tab they are editing.
  */
-export function TabSummary({ label, tab, title, plain = false, badge }: TabSummaryProps) {
+export function TabSummary({ label, tab, title, plain = false }: TabSummaryProps) {
   const host = tab ? hostname(tab.url) : "";
   const details = tab ? [tab.workspaceName, host || tab.url || "No URL"].filter(Boolean) : [];
 
@@ -55,7 +52,6 @@ export function TabSummary({ label, tab, title, plain = false, badge }: TabSumma
             >
               {title}
             </strong>
-            {badge}
           </div>
           {details.length > 0 && (
             <span class="text-zen-subtle truncate text-[length:var(--zen-text-sm)]">

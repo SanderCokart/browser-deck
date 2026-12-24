@@ -50,7 +50,7 @@ function duplicateGroups(tabs: readonly TabInfo[]): TabInfo[][] {
   return [...groups.values()].filter((group) => group.length >= 2);
 }
 
-/** Tabs to close so each duplicate group keeps one tab (NOW, else newest). */
+/** Tabs to close so each duplicate group keeps one tab (the one on screen, else the newest). */
 export function duplicateTabsToClose(tabs: readonly TabInfo[]): TabInfo[] {
   const close: TabInfo[] = [];
   for (const group of duplicateGroups(tabs)) {
@@ -62,7 +62,7 @@ export function duplicateTabsToClose(tabs: readonly TabInfo[]): TabInfo[] {
   return close;
 }
 
-/** Browser ids to close so each duplicate group keeps one tab (NOW, else newest). */
+/** Browser ids to close so each duplicate group keeps one tab (the one on screen, else the newest). */
 export function duplicateTabIdsToClose(tabs: readonly TabInfo[]): number[] {
   const close: number[] = [];
   for (const group of duplicateGroups(tabs)) {
