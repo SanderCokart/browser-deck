@@ -16,10 +16,14 @@ export function helperCommand(fileName: string, extensionId: string, windows: bo
 
 /**
  * The same for a file saved elsewhere. Explorer's "Copy as path" puts quotes
- * around it. A folder is completed with the file's name.
+ * around it, and a shell does not expand `~` between them. A folder is completed
+ * with the file's name.
  */
 export function helperCommandAt(typed: string, fileName: string, extensionId: string): string {
-  const path = typed.trim().replace(/^["']|["']$/g, "");
+  const path = typed
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/^~(?=[\\/]|$)/, "$$HOME");
   if (/\.mjs$/i.test(path)) {
     return installCommand(path, extensionId);
   }

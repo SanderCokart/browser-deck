@@ -19,5 +19,6 @@ describe("the helper's install command", () => {
     expect(helperCommandAt("/home/x/dl", "h.mjs", "abc")).toBe(
       'node "/home/x/dl/h.mjs" install abc',
     );
+    expect(helperCommandAt("~/dl", "h.mjs", "abc")).toBe('node "$HOME/dl/h.mjs" install abc');
   });
 });
