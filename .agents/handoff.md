@@ -20,7 +20,8 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   5.7.0's server.
 - **`feature/monorepo` is ahead of `main`** (pushed 2026-12-24): the 1.0.1 store
   work, host overrides, Reuse tab, the bug sweep, copying several links,
-  dimmed unloaded issue rows, and the toolbar button that opens Settings.
+  dimmed unloaded issue rows, the toolbar button that opens Settings, and
+  one compact context menu density.
   The user tests this branch before it goes to `main`.
 - **`main` is the monorepo now** (fast-forwarded from `50e71da`). Keep
   `main` and `feature/monorepo` in step until the branch is retired.
@@ -79,6 +80,19 @@ bridge protocol is unchanged (1).
 - Next: the user confirms the certificate on Windows, then macOS, then the
   notes. The tracked `chrome-deck/` beta build was not refreshed: run
   `pnpm build:chrome-beta`.
+
+## Menu density in Chrome Deck (2026-12-24)
+
+- `apps/chrome-deck/shared/ui/menu-density.css` sizes every Chrome Deck
+  context menu through `--zs-menu-*`; `packages/ui` keeps the roomy fallbacks
+  for Zen Deck. A new entrypoint with menus must import it.
+- Search menus follow the display font size, the side panel does not, so
+  they only match at the default 14px.
+- Checked in the screenshot harness, not in real Chrome; the status, space
+  and tag menus were not looked at. README screenshots and the tracked
+  `chrome-deck/` build still show the old menus.
+- `pnpm check` fails here on `ForgeIssueNavigator.test.tsx`: `framer-motion`
+  cannot find `react`. Not looked into; no dependency was changed.
 
 ## Reuse tab in Chrome Deck (2026-12-24)
 

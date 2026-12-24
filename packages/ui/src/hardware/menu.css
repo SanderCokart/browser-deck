@@ -1,8 +1,12 @@
+/*
+ * An app sets the `--zs-menu-*` lengths to change its menus' density; the
+ * fallbacks are the roomy default.
+ */
 .zs-hardware-menu {
   display: grid;
   gap: 1px;
-  min-width: 190px;
-  padding: var(--zen-space-2);
+  min-width: var(--zs-menu-min-width, 190px);
+  padding: var(--zs-menu-pad, var(--zen-space-2));
   border: 0;
   border-radius: var(--zs-r-card);
   background: var(--zs-pressed);
@@ -18,17 +22,17 @@
 .zs-hardware-menu-item {
   display: flex;
   min-width: 0;
-  height: calc(var(--zen-font-size) * 2.143);
+  height: var(--zs-menu-row, calc(var(--zen-font-size) * 2.143));
   align-items: center;
-  gap: var(--zen-space-2);
-  padding: 0 var(--zen-space-2);
+  gap: var(--zs-menu-gap, var(--zen-space-2));
+  padding: 0 var(--zs-menu-row-pad, var(--zen-space-2));
   border: 0;
   border-radius: calc(var(--zen-font-size) * 0.214);
   background: transparent;
   color: var(--zs-ink-2);
   cursor: pointer;
-  font: 500 var(--zen-text-sm) / 1 var(--font-mono);
-  letter-spacing: 0.08em;
+  font: 500 var(--zs-menu-text, var(--zen-text-sm)) / 1 var(--font-mono);
+  letter-spacing: var(--zs-menu-tracking, 0.08em);
   text-align: left;
   text-transform: uppercase;
   transition:
@@ -68,7 +72,7 @@
 
 .zs-hardware-menu-separator {
   height: 1px;
-  margin: var(--zen-space-1) 0;
+  margin: var(--zs-menu-separator-gap, var(--zen-space-1)) 0;
   background: var(--zs-hair);
 }
 
@@ -76,7 +80,7 @@
   display: flex;
   align-items: center;
   gap: var(--zen-space-1);
-  padding: var(--zen-space-1);
+  padding: var(--zs-menu-group-pad, var(--zen-space-1));
 }
 
 .zs-hardware-menu-group > .zs-hardware-menu-item {

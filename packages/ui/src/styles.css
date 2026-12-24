@@ -939,7 +939,7 @@
     display: block;
     box-sizing: border-box;
     width: 100%;
-    min-height: calc(var(--zen-font-size) * 2.143);
+    min-height: var(--zs-menu-row, calc(var(--zen-font-size) * 2.143));
     margin-bottom: var(--zen-space-1);
     padding: var(--zen-space-1) var(--zen-space-2);
     border-radius: calc(var(--zen-font-size) * 0.214);

@@ -533,20 +533,6 @@
   white-space: nowrap;
 }
 
-/* The side panel's context menu breathes more than the overlay's. */
-.cd-sidebar [data-testid="zen-tab-context-menu"] {
-  padding: 6px;
-}
-.cd-sidebar [data-testid="zen-tab-context-menu"] .zs-hardware-menu-item {
-  min-height: 34px;
-  padding-block: 8px;
-  padding-inline: 12px;
-  gap: 12px;
-}
-.cd-sidebar [data-testid="zen-tab-context-menu"] .zs-hardware-menu-separator {
-  margin-block: 6px;
-}
-
 .cd-sidebar [data-testid="cd-sidebar-menu"] .zs-hardware-menu-item:disabled {
   opacity: 0.45;
   pointer-events: none;

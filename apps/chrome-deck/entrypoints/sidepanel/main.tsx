@@ -9,6 +9,7 @@ import {
 import { TabSidebar } from "@/features/sidebar/ui/TabSidebar";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
+import "@/shared/ui/menu-density.css";
 import "@/features/sidebar/ui/sidebar.css";
 
 for (const el of [document.documentElement, document.body, document.getElementById("app")!]) {

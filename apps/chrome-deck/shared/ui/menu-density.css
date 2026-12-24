@@ -1,0 +1,24 @@
+/*
+ * Chrome Deck's one menu density: every context menu, in the side panel and in
+ * search, takes its sizes from here. Do not size a menu per surface.
+ */
+.zs-hardware-menu {
+  --zs-menu-min-width: 160px;
+  --zs-menu-pad: var(--zen-space-1);
+  --zs-menu-row: calc(var(--zen-font-size) * 1.714);
+  --zs-menu-row-pad: calc(var(--zen-font-size) * 0.429);
+  --zs-menu-gap: calc(var(--zen-font-size) * 0.5);
+  --zs-menu-text: var(--zen-text-xs);
+  --zs-menu-tracking: 0.04em;
+  --zs-menu-separator-gap: calc(var(--zen-font-size) * 0.143);
+  --zs-menu-group-pad: 0;
+  /* Menu icons and status dots ask for the medium size. */
+  --zen-icon-md: var(--zen-icon-sm);
+}
+
+/* Near the panel's edge a menu moves over; it does not squeeze and wrap.
+   The tag menu keeps its own fixed width. */
+.zs-hardware-menu.fixed:not(.zs-tag-menu) {
+  width: max-content;
+  max-width: 100vw;
+}

@@ -13,6 +13,7 @@ import { isHideOmnibarMessage } from "@/features/search/overlay-hide";
 import { CHROME_REQUIRED_SHORTCUTS } from "@/features/search/required-shortcuts";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
+import "@/shared/ui/menu-density.css";
 
 /**
  * Zen Deck's search, unchanged. `?overlay` is the in-page frame Alt+F injects

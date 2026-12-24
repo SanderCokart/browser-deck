@@ -19,6 +19,7 @@ import { installBrowserMock } from "@/screenshots/browser-mock";
 import { displaySettingsFor, sceneFromSearch } from "@/screenshots/scenes";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
+import "@/shared/ui/menu-density.css";
 import "@/features/sidebar/ui/sidebar.css";
 import "@/screenshots/harness.css";
 
