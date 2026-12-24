@@ -35,14 +35,6 @@ if (inOverlay) {
     el.style.height = "100%";
     el.style.overflow = "hidden";
   }
-  // The content script passes the host page's used colour scheme: Chrome
-  // paints the frame's canvas opaque when it differs from the page's (a
-  // dark canvas over YouTube, whose used scheme is light). Matching it
-  // keeps the frame transparent outside the deck.
-  const scheme = new URLSearchParams(location.search).get("scheme");
-  if (scheme === "light" || scheme === "dark") {
-    document.documentElement.style.colorScheme = scheme;
-  }
 } else {
   for (const el of [document.documentElement, document.body, document.getElementById("app")!]) {
     el.style.width = TOOLBAR_POPUP_WIDTH;

@@ -16,25 +16,6 @@ const HOST_ID = "chrome-deck-overlay";
 const REQUEST_CLOSE = "chrome-deck:request-close";
 const CLOSED = "chrome-deck:close";
 
-/**
- * The host page's used colour scheme ("light" or "dark"). Chrome paints an
- * iframe with an opaque canvas (black for a dark scheme) when the framed
- * document's used scheme differs from the host page's — YouTube declares no
- * scheme (`normal`, used as light) while this UI's stylesheet resolves
- * `light dark` to dark under a dark OS, so the frame used to cover YouTube
- * in black. The content script can read the host scheme, so it passes the
- * used value to the framed page, which sets it on its root element.
- */
-function hostUsedColorScheme(): "light" | "dark" {
-  const tokens = getComputedStyle(document.documentElement).colorScheme.trim().split(/\s+/);
-  const hasLight = tokens.includes("light");
-  const hasDark = tokens.includes("dark");
-  if (hasDark && !hasLight) return "dark";
-  if (hasLight && hasDark)
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  return "light";
-}
-
 function requestOverlayClose(host: Element): void {
   host.dispatchEvent(new Event(REQUEST_CLOSE));
   window.setTimeout(() => {
@@ -69,13 +50,21 @@ export default defineContentScript({
     // Shadow DOM so page styles cannot reach the frame's box.
     const shadow = host.attachShadow({ mode: "closed" });
     const frame = document.createElement("iframe");
-    frame.src = browser.runtime.getURL(`/popup.html?overlay&scheme=${hostUsedColorScheme()}`);
+    frame.src = browser.runtime.getURL("/popup.html?overlay");
     frame.allow = "clipboard-write";
     frame.style.cssText =
       "position:fixed;inset:0;width:100vw;height:100vh;border:0;margin:0;padding:0;" +
-      // No color-scheme on the frame element: that does not reach the framed
-      // document's canvas. The scheme travels in the URL instead (see above).
-      "z-index:2147483647;background:transparent;";
+      "z-index:2147483647;background:transparent;" +
+      // Chrome paints a solid canvas behind a frame whose colour scheme differs
+      // from its document's: white over Google, black over YouTube. Left alone
+      // the frame takes the page's scheme. `light dark` is the system's instead,
+      // which popup/index.html asks for too, so the two always agree. Not a fixed
+      // scheme: the framed page sees the frame's as the system's, and Deck's
+      // system theme would follow it.
+      "color-scheme:light dark;" +
+      // Until its page is there, Chrome paints an empty frame in the system's
+      // dark. See-through, not hidden: a hidden frame could not take the focus.
+      "opacity:0;";
     shadow.append(frame);
 
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -94,7 +83,10 @@ export default defineContentScript({
     };
     host.addEventListener(REQUEST_CLOSE, onRequestClose);
     window.addEventListener("message", onMessage);
-    frame.addEventListener("load", () => frame.contentWindow?.focus());
+    frame.addEventListener("load", () => {
+      frame.style.opacity = "1";
+      frame.contentWindow?.focus();
+    });
 
     (document.body ?? document.documentElement).append(host);
   },

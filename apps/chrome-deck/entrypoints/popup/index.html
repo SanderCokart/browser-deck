@@ -8,6 +8,9 @@
     <!-- In the overlay frame the page shows through, as in Zen Deck's omnibar. -->
     <style>
       :root {
+        /* The overlay's frame has the same (overlay.content.ts), or Chrome paints a
+           solid canvas over the page. Here, so it holds before the stylesheet. */
+        color-scheme: light dark;
         background: transparent;
       }
       html,
