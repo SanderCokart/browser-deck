@@ -110,6 +110,20 @@ describe("the HTTPS helper setup", () => {
     await vi.waitFor(() => expect(root.textContent).toContain("Chrome did not allow it."));
   });
 
+  it("says what the command installs, only where there is a helper to install", async () => {
+    const without = mount();
+    await vi.waitFor(() => expect(without.root.textContent).toContain("Staging"));
+    expect(without.root.textContent).not.toContain("What does this install?");
+    render(null, without.root);
+    without.root.remove();
+
+    report = { logPath: "", proxies: [], helperSetup: setup };
+    const { root } = mount();
+    await vi.waitFor(() => expect(root.textContent).toContain("What does this install?"));
+    expect(root.textContent).toContain("No admin rights");
+    expect(root.querySelector("details a")!.getAttribute("href")).toMatch(/README\.md#host-/);
+  });
+
   it("restarts the extension once the permission is granted", async () => {
     report = { logPath: "", proxies: [], helperSetup: { ...setup, needsRestart: true } };
     const { root } = mount();

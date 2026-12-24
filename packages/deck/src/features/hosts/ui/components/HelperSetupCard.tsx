@@ -5,6 +5,7 @@ import type { HostHelperSetup } from "../../../../shared/messaging/protocol";
 import { TextField } from "@browser-deck/ui/primitives/TextField";
 import { helperCommandAt } from "../../model/helper-command";
 import { linkButtonClass, primaryButtonClass } from "../lib/styles";
+import { HelperFacts } from "./HelperFacts";
 
 export interface HelperSetupCardProps {
   setup: HostHelperSetup;
@@ -123,6 +124,7 @@ export function HelperSetupCard({ setup, onOpenWindow }: HelperSetupCardProps) {
                 }}
               />
             </details>
+            <HelperFacts />
           </li>
           <li>
             {setup.needsRestart || setup.stillWorks ? (
