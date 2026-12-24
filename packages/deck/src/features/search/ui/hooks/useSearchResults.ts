@@ -85,8 +85,10 @@ export interface UseSearchResultsOptions {
   statuses?: ReadonlyMap<TabKey, TrafficLight>;
   /** Keep snapshot order (Deck) instead of bubbling essentials/spaces. */
   preserveTabOrder?: boolean;
-  /** Chrome Deck: with nothing typed, the list has the side panel's sections. */
+  /** With nothing typed, the list has the side panel's sections. */
   sectionOrder?: boolean;
+  /** With `sectionOrder`: leave out the tabs of spaces other than the active one. */
+  browseActiveSpace?: boolean;
   /** Chrome Deck: the navigator groups by issue (unmatched first, then per-issue sections). */
   groupByIssue?: boolean;
 }
@@ -122,6 +124,7 @@ export function useSearchResults({
   statuses = NO_STATUSES,
   preserveTabOrder = false,
   sectionOrder = false,
+  browseActiveSpace = false,
   groupByIssue = false,
 }: UseSearchResultsOptions) {
   const commandQuery = useMemo(() => parseSearchCommand(rawQuery), [rawQuery]);
@@ -344,6 +347,10 @@ export function useSearchResults({
     [listedForgeIssueEntries],
   );
 
+  const browsing = sectionOrder && !rawQuery.trim();
+  const activeSpaceId = spaces.find((space) => space.isActive)?.id;
+  const onlySpaceId = browsing && browseActiveSpace ? activeSpaceId : undefined;
+
   const searchable = useMemo(() => {
     const forgeTabs =
       forgeNavigatorQuery.active && !displaySettings.forgeTree
@@ -354,10 +361,16 @@ export function useSearchResults({
       excludeEssentials: displaySettings.hideEssentialsInOverlay,
       query: effectiveQuery,
     });
+    const spaceTabs =
+      onlySpaceId === undefined
+        ? searchable.tabs
+        : searchable.tabs.filter(
+            (tab) => isEssentialTab(tab) || !tab.workspaceId || tab.workspaceId === onlySpaceId,
+          );
     const tabs =
       command && commandIgnoresEssentials(command.name)
-        ? searchable.tabs.filter((tab) => !isEssentialTab(tab))
-        : searchable.tabs;
+        ? spaceTabs.filter((tab) => !isEssentialTab(tab))
+        : spaceTabs;
     if (command && commandReskinsTabPane(command.name)) {
       return { tabs, spaces: [] };
     }
@@ -368,6 +381,7 @@ export function useSearchResults({
     effectiveQuery,
     forgeNavigatorQuery.active,
     listedForgeTabs,
+    onlySpaceId,
     spaces,
     visibleTabs,
   ]);
@@ -379,9 +393,13 @@ export function useSearchResults({
 
   const filtered = useMemo(() => {
     const matches = filterSearchDocuments(searchDocuments, effectiveQuery);
-    if (sectionOrder && !rawQuery.trim()) {
+    if (browsing) {
       return {
-        items: inSectionOrder(matches.items, displaySettings.groupFolders),
+        items: inSectionOrder(
+          matches.items,
+          displaySettings.groupFolders,
+          displaySettings.groupSubfolders,
+        ),
         bestExactWordCount: 0,
       };
     }
@@ -390,12 +408,12 @@ export function useSearchResults({
     }
     return { items: pinnedFirst(matches.items), bestExactWordCount: 0 };
   }, [
+    browsing,
     displaySettings.groupFolders,
+    displaySettings.groupSubfolders,
     effectiveQuery,
     preserveTabOrder,
-    rawQuery,
     searchDocuments,
-    sectionOrder,
   ]);
 
   // What a query matched, and the part of it the list shows: rows under a collapsed

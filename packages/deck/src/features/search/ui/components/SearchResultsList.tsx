@@ -68,6 +68,8 @@ export interface SearchResultsListProps {
   onMoveTabs?: (requests: ExtensionRequest[]) => void;
   /** How many more essentials fit. */
   essentialRoom?: number;
+  /** Essentials cannot be put in order; a dropped tab goes last. */
+  essentialsLast?: boolean | undefined;
   /** The side panel's look: no numbered headings. */
   sidebarLayout?: boolean;
   /**
@@ -76,6 +78,8 @@ export interface SearchResultsListProps {
    * essentials.
    */
   browsing?: boolean;
+  /** While browsing, every row is in the active space, so none names it. */
+  oneSpace?: boolean | undefined;
   /** The right end of the space's name row: collapse all, the tab count. */
   headTools?: ComponentChildren;
   onOpenTab?: (tab: TabInfo) => void;
@@ -117,7 +121,7 @@ export function SearchResultsList(props: SearchResultsListProps) {
         return;
       }
       const plan = dropPlan(sections, asDragged(id, dragged), place);
-      if (plan) onMoveTabs?.(dropRequests(plan));
+      if (plan) onMoveTabs?.(dropRequests(plan, [...dragged]));
     },
   });
 
@@ -130,11 +134,13 @@ export function SearchResultsList(props: SearchResultsListProps) {
             : [],
         )
       : [tab];
+    const added = dragged.filter((item) => !isEssentialTab(item)).length;
     start({
       listbox,
       id: tab.domId!,
       dragged: new Set(dragged.map((item) => item.domId!)),
-      essentials: dragged.filter((item) => !isEssentialTab(item)).length <= essentialRoom,
+      essentials: added <= essentialRoom && !(props.essentialsLast === true && added === 0),
+      essentialsLast: props.essentialsLast === true,
       list: asSidebar,
     });
   };
@@ -322,7 +328,7 @@ function renderGroups(
         {showCurrent && (
           <ul class="zs-tree-kids m-0 flex list-none flex-col gap-[var(--zen-tab-gap)]">
             {showCurrent.items.map((item) => renderItem(props, item))}
-            {renderGroups(props, showCurrent.children, level + 1)}
+            {renderGroups(props, showCurrent.children, level + 1, false, mark)}
           </ul>
         )}
         {/* Stays mounted, like an issue folder, so the height can ease shut. */}
@@ -332,7 +338,7 @@ function renderGroups(
               {(showCurrent ? group.items.filter((item) => !isCurrentTab(item)) : group.items).map(
                 (item) => renderItem(props, item, open),
               )}
-              {renderGroups(props, group.children, level + 1, !open)}
+              {renderGroups(props, group.children, level + 1, !open, mark)}
             </ul>
           </div>
         </div>
@@ -518,6 +524,7 @@ function SearchResultRow({
       <TabSearchRow
         tab={item.data}
         showPin={sidebarLayout !== true}
+        showSpace={!(props.oneSpace === true && props.browsing === true)}
         timer={timers.get(tabId ?? -1)}
         isTodo={tabId !== undefined && todos.has(tabId)}
         displaySettings={props.displaySettings}

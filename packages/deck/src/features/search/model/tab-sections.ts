@@ -1,4 +1,4 @@
-import type { SearchItemGroup } from "./ranking";
+import { groupSearchItems, type SearchItemGroup } from "./ranking";
 import {
   isEssentialTab,
   type SearchItem,
@@ -51,29 +51,22 @@ export function tabSections(groups: readonly SearchItemGroup[]): TabSections {
 }
 
 /**
- * The same order for the flat list, which the arrow keys walk: essentials,
- * loose pins, pinned folders, normal folders, loose tabs, spaces.
+ * The same order for the flat list, which the arrow keys walk. It is read off
+ * the drawn sections, so a folder's own tabs come before its sub-folders'.
  */
-export function inSectionOrder(items: readonly SearchItem[], groupFolders: boolean): SearchItem[] {
-  const folderOrder = new Map<string, number>();
-  const rank = (item: SearchItem): number => {
-    if (item.kind === "space") return 5;
-    const { folderId, pinned } = item.data;
-    if (isEssentialTab(item.data)) return 0;
-    const inFolder = groupFolders && folderId !== undefined;
-    if (inFolder && !folderOrder.has(folderId)) folderOrder.set(folderId, folderOrder.size + 1);
-    if (pinned === true) return inFolder ? 2 : 1;
-    return inFolder ? 3 : 4;
-  };
-  return items
-    .map((item, index) => {
-      const section = rank(item);
-      const folder =
-        (section === 2 || section === 3) && item.kind === "tab"
-          ? folderOrder.get(item.data.folderId!)!
-          : 0;
-      return { item, index, section, folder };
-    })
-    .sort((a, b) => a.section - b.section || a.folder - b.folder || a.index - b.index)
-    .map(({ item }) => item);
+export function inSectionOrder(
+  items: readonly SearchItem[],
+  groupFolders: boolean,
+  groupSubfolders = true,
+): SearchItem[] {
+  const sections = tabSections(groupSearchItems([...items], { groupFolders, groupSubfolders }));
+  const itemOf = new Map<unknown, SearchItem>(items.map((item) => [item.data, item]));
+  return [
+    ...sections.essentials,
+    ...sections.pinned,
+    ...sections.pinnedFolders.flatMap((folder) => folder.tabs),
+    ...sections.normalFolders.flatMap((folder) => folder.tabs),
+    ...sections.normal,
+    ...sections.spaces,
+  ].map((data) => itemOf.get(data)!);
 }

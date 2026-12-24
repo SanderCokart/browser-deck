@@ -19,6 +19,7 @@ import {
   isExtensionRequestType,
   parseExtensionRequest,
 } from "@browser-deck/deck/shared/messaging/protocol";
+import type { ListRequest } from "@/features/zen/list-requests";
 
 /** Zen tabs always have an id; only Chrome Deck sends a Deck id instead. */
 function zenTabId(tabId: number | undefined): number {
@@ -72,6 +73,8 @@ export interface MessageRouterHandlers {
   sleepTabs(tabIds: number[]): Promise<void>;
   groupTabs(tabIds: number[], name: string, anchorTabId?: number): Promise<void>;
   moveTabsToNamedSpace(tabIds: number[], name: string, anchorTabId?: number): Promise<void>;
+  /** Drags and bulk actions of the search's tab list, by DOM id. */
+  changeTabList(request: ListRequest, anchorTabId?: number): Promise<void>;
   getFolders(anchorTabId?: number): Promise<OverlayFolderInfo[]>;
   moveTabToFolder(tabId: number, folderId: string): Promise<void>;
   removeTabFromFolder(tabId: number): Promise<void>;
@@ -281,24 +284,25 @@ function handleParsedRequest(
       return isUsableSenderTab(sender.tab) && sender.tab?.id !== undefined
         ? handlers.linkOpensNewTab(sender.tab.id, message.url)
         : Promise.resolve();
-    case "reorderDeckTabs":
     case "arrangeDeckTabs":
+    case "moveDeckTabsToFolder":
+    case "moveDeckTabsToSpace":
+    case "setDeckTabsPinned":
+    case "setDeckTabsEssential":
+    case "placeDeckEssential":
+    case "createDeckSpace":
+      return handlers.changeTabList(message, anchorTabId);
+    case "reorderDeckTabs":
     case "toggleDeckFolder":
     case "placeDeckFolder":
     case "renameDeckTab":
-    case "moveDeckTabsToFolder":
-    case "setDeckTabsPinned":
     case "closeDeckTabs":
     case "removeDeckTabs":
     case "moveDeckFolderToSpace":
-    case "moveDeckTabsToSpace":
-    case "setDeckTabsEssential":
-    case "createDeckSpace":
     case "renameDeckSpace":
     case "deleteDeckSpace":
     case "setDeckSpaceIcon":
     case "setDeckSpaceLook":
-    case "placeDeckEssential":
     case "createDeckFolder":
     case "renameDeckFolder":
     case "deleteDeckFolder":

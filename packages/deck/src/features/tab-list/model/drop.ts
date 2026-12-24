@@ -243,13 +243,23 @@ export function dropMark(
   }
 }
 
-/** The requests that carry out a plan. */
-export function dropRequests(plan: DropPlan): ExtensionRequest[] {
+/**
+ * The requests that carry out a plan. `moved` names the dragged tabs, for a
+ * browser whose own strip has to be told tab by tab (Zen).
+ */
+export function dropRequests(plan: DropPlan, moved?: readonly string[]): ExtensionRequest[] {
   switch (plan.kind) {
     case "folder":
       return [{ type: "moveDeckTabsToFolder", ids: plan.ids, folderId: plan.folderId }];
     case "arrange":
-      return [{ type: "arrangeDeckTabs", pinned: plan.pinned, normal: plan.normal }];
+      return [
+        {
+          type: "arrangeDeckTabs",
+          pinned: plan.pinned,
+          normal: plan.normal,
+          ...(moved ? { moved: [...moved] } : {}),
+        },
+      ];
     case "placeFolder": {
       const { folderId, pinned, beforeFolderId } = plan;
       return [

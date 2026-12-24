@@ -69,6 +69,7 @@ function handlers(overrides: Partial<MessageRouterHandlers> = {}): MessageRouter
     sleepTabs: vi.fn(async () => undefined),
     groupTabs: vi.fn(async () => undefined),
     moveTabsToNamedSpace: vi.fn(async () => undefined),
+    changeTabList: vi.fn(async () => undefined),
     getFolders: vi.fn(async () => []),
     moveTabToFolder: vi.fn(async () => undefined),
     removeTabFromFolder: vi.fn(async () => undefined),
