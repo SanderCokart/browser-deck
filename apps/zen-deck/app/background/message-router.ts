@@ -35,6 +35,7 @@ export interface MessageRouterHandlers {
   switchTab(tabId?: number, domId?: string, anchorTabId?: number): Promise<void>;
   switchSpace(spaceId: string, anchorTabId?: number): Promise<void>;
   renameSpace(spaceId: string, name: string): Promise<void>;
+  setSpaceIcon(spaceId: string, icon: string): Promise<void>;
   /** Without a look the space shows the theme's own colours again. */
   setSpaceLook(spaceId: string, look: SpaceLook | undefined): Promise<void>;
   getTab(tabId: number): Promise<unknown>;
@@ -170,6 +171,8 @@ function handleParsedRequest(
       return handlers.switchSpace(message.spaceId, anchorTabId);
     case "renameDeckSpace":
       return handlers.renameSpace(message.id, message.name);
+    case "setDeckSpaceIcon":
+      return handlers.setSpaceIcon(message.id, message.icon);
     case "setDeckSpaceLook":
       return handlers.setSpaceLook(message.id, message.look);
     case "getTab":
@@ -308,7 +311,6 @@ function handleParsedRequest(
     case "removeDeckTabs":
     case "moveDeckFolderToSpace":
     case "deleteDeckSpace":
-    case "setDeckSpaceIcon":
     case "createDeckFolder":
     case "renameDeckFolder":
     case "deleteDeckFolder":

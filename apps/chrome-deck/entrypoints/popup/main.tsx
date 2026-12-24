@@ -10,6 +10,7 @@ import {
   CHROME_SETTINGS_CAPABILITIES,
 } from "@browser-deck/deck/features/settings/model/complexity";
 import { isHideOmnibarMessage } from "@/features/search/overlay-hide";
+import { IconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { SpaceMenu } from "@browser-deck/deck/features/spaces/ui/SpaceMenu";
 import { CHROME_REQUIRED_SHORTCUTS } from "@/features/search/required-shortcuts";
 import "@browser-deck/ui/fonts.css";
@@ -71,6 +72,7 @@ function OverlaySearch() {
       settingsCapabilities={CHROME_SETTINGS_CAPABILITIES}
       searchInteraction={CHROME_SEARCH_INTERACTION}
       spaceMenu={SpaceMenu}
+      iconPicker={IconPicker}
       requiredShortcuts={CHROME_REQUIRED_SHORTCUTS}
       playOpenTransitionSound={false}
     />
@@ -96,6 +98,7 @@ render(
       settingsCapabilities={CHROME_SETTINGS_CAPABILITIES}
       searchInteraction={CHROME_SEARCH_INTERACTION}
       spaceMenu={SpaceMenu}
+      iconPicker={IconPicker}
       requiredShortcuts={CHROME_REQUIRED_SHORTCUTS}
     />
   ),

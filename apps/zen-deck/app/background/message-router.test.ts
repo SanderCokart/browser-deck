@@ -13,6 +13,7 @@ function handlers(overrides: Partial<MessageRouterHandlers> = {}): MessageRouter
     getDebugInfo: vi.fn(async () => ({ ok: true })),
     switchTab: vi.fn(async () => undefined),
     switchSpace: vi.fn(async () => undefined),
+    setSpaceIcon: vi.fn(async () => undefined),
     renameSpace: vi.fn(async () => undefined),
     setSpaceLook: vi.fn(async () => undefined),
     getTab: vi.fn(async () => ({
@@ -141,6 +142,14 @@ describe("dispatchExtensionMessage", () => {
       }
       await result.promise;
     }
+    const icon = dispatchExtensionMessage(api, {
+      type: "setDeckSpaceIcon",
+      id: "s1",
+      icon: "zen:rocket",
+    });
+    if (!icon.handled || !icon.async) throw new Error("expected async dispatch");
+    await icon.promise;
+    expect(api.setSpaceIcon).toHaveBeenCalledWith("s1", "zen:rocket");
     expect(api.renameSpace).toHaveBeenCalledWith("s1", "Work");
     expect(api.setSpaceLook).toHaveBeenNthCalledWith(1, "s1", look);
     expect(api.setSpaceLook).toHaveBeenNthCalledWith(2, "s1", undefined);

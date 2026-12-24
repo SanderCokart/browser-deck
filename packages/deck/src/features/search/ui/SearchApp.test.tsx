@@ -2,6 +2,7 @@ import { render } from "preact";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSearchSessionCache, SearchApp } from "./SearchApp";
 import { BasicSpaceMenu } from "../../spaces/ui/BasicSpaceMenu";
+import { IconPicker } from "../../icons/ui/IconPicker";
 import { SpaceMenu } from "../../spaces/ui/SpaceMenu";
 import { DEFAULT_DISPLAY_SETTINGS } from "../../settings/model/display-settings";
 import {
@@ -1547,7 +1548,15 @@ describe("SearchApp", () => {
     expect(root.querySelector("[role='menu']")).toBeNull();
     expect(root.querySelectorAll("[data-testid='zen-space-add']")).toHaveLength(1);
 
-    render(<SearchApp onClose={vi.fn()} layout="overlay" spaceMenu={SpaceMenu} />, root);
+    render(
+      <SearchApp
+        onClose={vi.fn()}
+        layout="overlay"
+        spaceMenu={SpaceMenu}
+        iconPicker={IconPicker}
+      />,
+      root,
+    );
     expect(root.querySelectorAll("[data-testid='zen-space-add']")).toHaveLength(1);
     await rightClickSpace();
     await choose("Rename…");

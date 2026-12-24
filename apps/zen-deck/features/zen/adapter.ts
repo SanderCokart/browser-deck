@@ -1,3 +1,4 @@
+import { zenIconValue } from "@/features/zen/space-icons";
 import { debugLog, debugWarn } from "@browser-deck/core/debug";
 import {
   isEssentialTab,
@@ -99,6 +100,8 @@ export interface WorkspaceAdapter {
   moveTabsToNamedSpace(tabIds: number[], name: string, anchorTabId?: number): Promise<void>;
   createSpace(name: string, anchorTabId?: number): Promise<string>;
   renameSpace(spaceId: string, name: string): Promise<void>;
+  /** `icon` is a reference (`icon-ref.ts`); empty takes the icon away. */
+  setSpaceIcon(spaceId: string, icon: string): Promise<void>;
   moveFolder(
     folderId: string,
     placement: { spaceId?: string; parentId?: string; afterFolderId?: string },
@@ -821,6 +824,14 @@ export function createZenWorkspaceAdapter(
         throw new Error("Zen spaces API unavailable");
       }
       await zenTabs.renameSpace(spaceId, name);
+    },
+
+    async setSpaceIcon(spaceId, icon) {
+      const zenTabs = getApi();
+      if (!zenTabs?.setSpaceIcon) {
+        throw new Error("Zen spaces API unavailable");
+      }
+      await zenTabs.setSpaceIcon(spaceId, await zenIconValue(icon));
     },
 
     async moveFolder(folderId, placement) {

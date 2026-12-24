@@ -17,6 +17,8 @@ export interface TextPromptDialogProps {
   /** Gets the field's value as typed; tidy it (trim, collapse spaces) here. */
   onSubmit: (value: string) => void;
   onCancel: () => void;
+  /** More to set, below the field. */
+  children?: ComponentChildren;
 }
 
 /** A modal with one text field, focused and selected on open, and Cancel / Save. */
@@ -29,6 +31,7 @@ export function TextPromptDialog({
   onChange,
   onSubmit,
   onCancel,
+  children,
 }: TextPromptDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const typing = useTypingSound();
@@ -76,6 +79,7 @@ export function TextPromptDialog({
           onKeyUp={typing.onKeyUp}
         />
       </label>
+      {children}
       {error && (
         <p class="text-zen-danger mt-[var(--zen-space-2)] mb-0 text-[length:var(--zen-text-xs)]">
           {error}

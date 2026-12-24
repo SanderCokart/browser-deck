@@ -14,20 +14,20 @@ import {
   type EmojiEntry,
   type LucideEntry,
 } from "../model/icon-catalog";
-import { imageRef, lucideRef, parseIconRef, typedEmoji } from "../model/icon-ref";
+import { imageRef, lucideRef, parseIconRef, typedEmoji, zenIconRef } from "../model/icon-ref";
 import {
   addCustomIcon,
   CUSTOM_ICONS_MAX,
   removeCustomIcon,
   saveLucideIcon,
 } from "../model/saved-icons";
-import { LucideDrawing } from "./DeckIcon";
+import { LucideDrawing, ZenDrawing } from "./DeckIcon";
 import { IconGrid, type GridIcon } from "./IconGrid";
-import { useCustomIcons } from "./useSavedIcon";
+import { useCustomIcons, useZenIcons } from "./useSavedIcon";
 
 const SMALL_BUTTON = "px-[var(--zen-space-3)] py-[var(--zen-space-1)]";
 
-type Tab = "lucide" | "emoji" | "image";
+type Tab = "zen" | "lucide" | "emoji" | "image";
 
 interface Catalog {
   lucide: LucideEntry[];
@@ -55,17 +55,31 @@ function useCatalog(): Catalog | undefined {
   return catalog;
 }
 
-function startTab(value: string | undefined): Tab {
+function startTab(value: string | undefined, first: Tab): Tab {
   const ref = value ? parseIconRef(value) : undefined;
-  if (ref?.kind === "text") return typedEmoji(ref.text) ? "emoji" : "lucide";
-  return ref?.kind ?? "lucide";
+  if (ref?.kind === "text") return typedEmoji(ref.text) ? "emoji" : first;
+  return ref?.kind ?? first;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+export interface IconPickerProps {
+  title: string;
+  value?: string | undefined;
+  onPick: (icon: string) => void;
+  /** Set where having no icon is a choice, and there is one now. */
+  onClear?: (() => void) | undefined;
+  onCancel: () => void;
+}
+
+/** The picker for a Zen space, which starts with the icons Zen itself offers. */
+export function ZenIconPicker(props: IconPickerProps) {
+  return <IconPicker {...props} zenIcons />;
+}
+
 /**
  * Picks an icon: a Lucide drawing, an emoji, or an image of the user's own.
- * One search covers all three, with the number found on each tab. `onPick` gets
+ * One search covers them all, with the number found on each tab. `onPick` gets
  * what to store (see `icon-ref.ts`); its drawing is saved by then.
  */
 export function IconPicker({
@@ -74,21 +88,16 @@ export function IconPicker({
   onPick,
   onClear,
   onCancel,
-}: {
-  title: string;
-  value?: string | undefined;
-  onPick: (icon: string) => void;
-  /** Set where having no icon is a choice, and there is one now. */
-  onClear?: (() => void) | undefined;
-  onCancel: () => void;
-}) {
+  zenIcons = false,
+}: IconPickerProps & { zenIcons?: boolean }) {
   const gridId = useId();
   const input = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const columns = useRef(1);
   const catalog = useCatalog();
   const images = useCustomIcons();
-  const [tab, setTab] = useState<Tab>(() => startTab(value));
+  const zen = useZenIcons(zenIcons);
+  const [tab, setTab] = useState<Tab>(() => startTab(value, zenIcons ? "zen" : "lucide"));
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(-1);
   const [error, setError] = useState("");
@@ -102,7 +111,18 @@ export function IconPicker({
 
   const found = useMemo((): Record<Tab, readonly GridIcon[]> => {
     const own = Object.entries(images ?? {}).map(([id, image]) => ({ ...image, id, extra: [] }));
+    const ofZen = Object.entries(zen ?? {}).map(([id, path]) => ({
+      id,
+      name: id.replaceAll("-", " "),
+      path,
+      extra: [],
+    }));
     return {
+      zen: searchNamed(ofZen, query).map(({ id, name, path }) => ({
+        ref: zenIconRef(id),
+        name,
+        draw: () => <ZenDrawing path={path} class="size-[18px]" />,
+      })),
       lucide: searchNamed(catalog?.lucide ?? [], query).map(({ id, name, nodes }) => ({
         ref: lucideRef(id),
         name,
@@ -119,7 +139,7 @@ export function IconPicker({
         draw: () => <img src={data} alt="" class="size-[24px] object-contain" />,
       })),
     };
-  }, [catalog, images, query]);
+  }, [catalog, images, query, zen]);
 
   const icons = found[tab];
   const searching = query.trim() !== "";
@@ -234,6 +254,7 @@ export function IconPicker({
             onChange={show}
             options={(
               [
+                ...(zenIcons ? [["zen", "Zen"] as const] : []),
                 ["lucide", "Icons"],
                 ["emoji", "Emoji"],
                 ["image", "Yours"],
@@ -255,9 +276,9 @@ export function IconPicker({
             />
           ) : (
             <p class="m-0 flex h-[252px] items-center justify-center text-center text-[length:var(--zen-text-sm)] text-[var(--zs-ink-3)]">
-              {!catalog || !images
+              {!catalog || !images || (zenIcons && !zen)
                 ? "Loading…"
-                : searching
+                : searching || tab !== "image"
                   ? "Nothing found here."
                   : "Add a PNG, JPG, WebP or SVG. It is kept in this browser only."}
             </p>

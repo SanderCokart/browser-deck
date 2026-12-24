@@ -122,7 +122,12 @@ export async function handleDeckRequest(
       return undefined;
     }
     case "createDeckSpace":
-      await deps.dispatch({ type: "createSpace", name: message.name, windowId });
+      await deps.dispatch({
+        type: "createSpace",
+        name: message.name,
+        ...(message.icon ? { icon: message.icon } : {}),
+        windowId,
+      });
       return undefined;
     case "renameDeckSpace":
       await deps.dispatch({ type: "renameSpace", spaceId: message.id, name: message.name });

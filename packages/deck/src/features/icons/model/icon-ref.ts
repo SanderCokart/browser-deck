@@ -6,20 +6,23 @@
 export type IconRef =
   | { kind: "lucide"; name: string }
   | { kind: "image"; id: string }
+  /** One of Zen Browser's own space icons. */
+  | { kind: "zen"; name: string }
   | { kind: "text"; text: string };
 
 /** Room for the longest reference, and for one emoji with its sequences. */
 export const ICON_REF_MAX = 64;
 
-const NAMED = /^(lucide|image):([a-z0-9-]+)$/;
+const NAMED = /^(lucide|image|zen):([a-z0-9-]+)$/;
 
 export const lucideRef = (name: string) => `lucide:${name}`;
+export const zenIconRef = (name: string) => `zen:${name}`;
 export const imageRef = (id: string) => `image:${id}`;
 
 export function parseIconRef(icon: string): IconRef {
   const text = icon.trim();
   const [, kind, name] = NAMED.exec(text) ?? [];
-  if (kind === "lucide" && name) return { kind, name };
+  if ((kind === "lucide" || kind === "zen") && name) return { kind, name };
   if (kind === "image" && name) return { kind, id: name };
   return { kind: "text", text };
 }
@@ -37,5 +40,5 @@ export function typedEmoji(query: string): string | undefined {
 export function iconSearchText(icon: string): string {
   const ref = parseIconRef(icon);
   if (ref.kind === "image") return "";
-  return ref.kind === "lucide" ? ref.name.replaceAll("-", " ") : ref.text;
+  return ref.kind === "text" ? ref.text : ref.name.replaceAll("-", " ");
 }

@@ -39,6 +39,7 @@ import { useRowGlide } from "@browser-deck/deck/features/tab-list/ui/useRowGlide
 import { DeckIcon } from "@browser-deck/deck/features/icons/ui/DeckIcon";
 import { frameStyle } from "@browser-deck/deck/features/spaces/model/frame-style";
 import { useSpaceLook } from "@browser-deck/deck/features/spaces/ui/useSpaceLook";
+import { IconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { NewSpaceDialog } from "@browser-deck/deck/features/spaces/ui/NewSpaceDialog";
 import { SpaceMenu } from "@browser-deck/deck/features/spaces/ui/SpaceMenu";
 import { chromeFaviconUrl } from "@/features/deck-state/background/snapshot";
@@ -1181,6 +1182,7 @@ export function TabSidebar() {
       )}
       {spaceMenu && (
         <SpaceMenu
+          iconPicker={IconPicker}
           {...spaceMenu}
           canDelete={spaces.length > 1}
           onClose={() => setSpaceMenu(null)}
@@ -1284,7 +1286,11 @@ export function TabSidebar() {
         />
       )}
       {prompt?.kind === "newSpace" && (
-        <NewSpaceDialog count={spaces.length} onClose={() => setPrompt(null)} />
+        <NewSpaceDialog
+          count={spaces.length}
+          iconPicker={IconPicker}
+          onClose={() => setPrompt(null)}
+        />
       )}
       {(prompt?.kind === "newFolder" || prompt?.kind === "renameFolder") && (
         <TextPromptDialog

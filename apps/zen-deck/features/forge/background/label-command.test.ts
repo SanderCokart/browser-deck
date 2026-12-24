@@ -50,6 +50,7 @@ function workspace(partial: Partial<WorkspaceAdapter> = {}): WorkspaceAdapter {
     groupTabs: async () => undefined,
     moveTabsToNamedSpace: async () => undefined,
     createSpace: async () => "space-1",
+    setSpaceIcon: async () => undefined,
     renameSpace: async () => undefined,
     moveFolder: async () => undefined,
     deleteFolders: async () => undefined,

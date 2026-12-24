@@ -461,6 +461,31 @@
         ]
       },
       {
+        "name": "setSpaceIcon",
+        "type": "function",
+        "description": "Give a Zen space an icon: an emoji, the address of an SVG image, or an empty string for none",
+        "async": true,
+        "parameters": [
+          {
+            "name": "spaceId",
+            "type": "string",
+            "description": "Zen space UUID"
+          },
+          {
+            "name": "icon",
+            "type": "string",
+            "description": "The icon as Zen stores it"
+          }
+        ]
+      },
+      {
+        "name": "listSpaceIcons",
+        "type": "function",
+        "description": "The drawings Zen offers as space icons: name to SVG path on a 512 grid",
+        "async": true,
+        "parameters": []
+      },
+      {
         "name": "moveFolder",
         "type": "function",
         "description": "Move a folder to another space and/or parent folder without switching space. Omitting parentId places it at the space root",

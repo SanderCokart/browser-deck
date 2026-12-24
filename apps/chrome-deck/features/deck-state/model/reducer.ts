@@ -135,7 +135,7 @@ export type DeckEvent =
       spaceId?: string;
     }
   | { type: "toggleFolder"; folderId: string }
-  | { type: "createSpace"; name: string; windowId?: number }
+  | { type: "createSpace"; name: string; icon?: string; windowId?: number }
   | { type: "renameSpace"; spaceId: string; name: string }
   /** The space's icon, as the picker names it; blank goes back to the plain dot. */
   | { type: "setSpaceIcon"; spaceId: string; icon: string }
@@ -365,7 +365,7 @@ class Draft {
       case "toggleFolder":
         return this.toggleFolder(event.folderId);
       case "createSpace":
-        return this.createSpace(event.name, event.windowId);
+        return this.createSpace(event.name, event.icon, event.windowId);
       case "renameSpace":
         return this.renameSpace(event.spaceId, event.name);
       case "setSpaceIcon":
@@ -882,11 +882,12 @@ class Draft {
 
   // ------------------------------------------------------------ spaces
 
-  private createSpace(name: string, windowId: number | undefined): void {
+  private createSpace(name: string, icon: string | undefined, windowId: number | undefined): void {
     const cleaned = cleanName(name);
     if (!cleaned) return;
     const space: DeckSpace = { id: this.ctx.newId(), name: cleaned };
     this.state.spaces.push(space);
+    if (icon) this.setSpaceIcon(space.id, icon);
     if (windowId != null) this.switchSpace(windowId, space.id);
   }
 

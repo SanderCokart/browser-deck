@@ -4,7 +4,9 @@ import {
   CUSTOM_ICONS_KEY,
   parseCustomIcons,
   parseSavedIcons,
+  parseZenIcons,
   SAVED_ICONS_KEY,
+  ZEN_ICONS_KEY,
 } from "../model/saved-icons";
 
 /**
@@ -45,4 +47,5 @@ function sharedMap<T>(key: string, parse: (raw: unknown) => Record<string, T>) {
 }
 
 export const useSavedIcons = sharedMap(SAVED_ICONS_KEY, parseSavedIcons);
+export const useZenIcons = sharedMap(ZEN_ICONS_KEY, parseZenIcons);
 export const useCustomIcons = sharedMap(CUSTOM_ICONS_KEY, parseCustomIcons);

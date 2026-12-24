@@ -45,6 +45,7 @@ import {
   recordTabLastOpened,
   registerTabLastOpenedTracking,
 } from "@/features/zen/tab-last-opened";
+import { storeZenIcons } from "@/features/zen/space-icons";
 import { readSpaceLooks, saveSpaceLook } from "@/features/zen/space-looks";
 import { registerBrowserExternalTabReuse } from "@/features/intercept/background/external-tab";
 import { registerBrowserPageLinkReuse } from "@/features/intercept/background/page-link";
@@ -193,6 +194,8 @@ export default defineBackground(() => {
     void enableEmptyTabHome(browser.runtime.getURL("/home.html")).catch((error: unknown) => {
       debugLog(`${LOG_PREFIX} Empty-tab home failed:`, formatError(error));
     });
+    // Needs a window too, so it is tried again with each one.
+    void storeZenIcons();
   };
   enableHome();
   browser.windows.onCreated.addListener(enableHome);
@@ -318,6 +321,10 @@ export default defineBackground(() => {
     },
     renameSpace: async (spaceId, name) => {
       await workspace.renameSpace(spaceId, name);
+      notify();
+    },
+    setSpaceIcon: async (spaceId, icon) => {
+      await workspace.setSpaceIcon(spaceId, icon);
       notify();
     },
     setSpaceLook: async (spaceId, look) => {

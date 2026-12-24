@@ -4,6 +4,7 @@ import {
   createSearchSessionCache,
   SearchApp,
 } from "@browser-deck/deck/features/search/ui/SearchApp";
+import { ZenIconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { BasicSpaceMenu } from "@browser-deck/deck/features/spaces/ui/BasicSpaceMenu";
 import {
   sendExtensionMessage,
@@ -71,6 +72,7 @@ function OmnibarPage() {
       reveal={reveal}
       hideRequest={hideRequest}
       spaceMenu={BasicSpaceMenu}
+      iconPicker={ZenIconPicker}
     />
   );
 }

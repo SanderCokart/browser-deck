@@ -10,7 +10,7 @@
 //
 // Exits non-zero if any check fails. Never touches your own Zen or its profile.
 
-/* global browser, document, DataTransfer, DragEvent, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
+/* global browser, document, DataTransfer, DragEvent, Event, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
    -- in functions that run inside Zen */
 
 import { spawnSync } from "node:child_process";
@@ -622,6 +622,92 @@ try {
     await expectEqual(() => frameColor(OVERLAY), color, "frame when opened again");
     await screenshot("theme-saved");
     await closeOverlay();
+  });
+
+  await check("space icons: Zen's own, a line icon, an image and an emoji, in both", async () => {
+    const picker = "[data-testid='zen-icon-picker']";
+    const inOverlay = (fn, ...args) => zen.inBrowser(OVERLAY, fn, ...args);
+    const clickText = (selector, text) =>
+      until(
+        () =>
+          inOverlay(
+            (query, wanted) => {
+              const found = [...document.querySelectorAll(query)].find((element) =>
+                element.textContent.trim().startsWith(wanted),
+              );
+              found?.click();
+              return found !== undefined;
+            },
+            selector,
+            text,
+          ),
+        text,
+      );
+    const deckIcon = async (id) =>
+      (await send({ type: "getSnapshot" })).spaces.find((space) => space.id === id)?.icon;
+    const pickIcon = async (tab, search, ref) => {
+      await openOverlay();
+      await click(OVERLAY, "[data-space-id][data-active-space]", { button: 2 });
+      await clickText("[role='menuitem']", "Change icon…");
+      await until(() => shows(OVERLAY, picker), "the picker");
+      await clickText(`${picker} [role='radio']`, tab);
+      if (tab === "Zen") {
+        await until(() => shows(OVERLAY, `${picker} [role='option']`), "Zen's icons");
+        await screenshot("icon-picker");
+      }
+      await inOverlay((text) => {
+        const input = document.querySelector("[data-testid='zen-icon-picker-search']");
+        input.value = text;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }, search);
+      await until(() => shows(OVERLAY, `[data-testid='zen-icon-${ref}']`), `${ref} in the picker`);
+      await click(OVERLAY, `[data-testid='zen-icon-${ref}']`);
+      await expectEqual(() => deckIcon(home.id), ref, "icon in Zen Deck");
+    };
+    const inZen = () =>
+      zen.chrome((id) => {
+        const { icon } = gZenWorkspaces.getWorkspaceFromId(id);
+        const button = document.querySelector(`#zen-workspaces-button [zen-workspace-id="${id}"]`);
+        const image = button?.querySelector("img.zen-workspace-icon");
+        return {
+          icon,
+          drawn: image ? image.complete && image.naturalWidth > 0 : button?.textContent,
+        };
+      }, home.id);
+
+    const zenIcons = await zenTabs("listSpaceIcons");
+    if (Object.keys(zenIcons).length < 80) throw new Error("Zen's icons were not read");
+    await pickIcon("Zen", "rocket", "zen:rocket");
+    await expectEqual(
+      inZen,
+      { icon: "chrome://browser/skin/zen-icons/selectable/rocket.svg", drawn: true },
+      "Zen's rocket",
+    );
+    await screenshot("icon-zen");
+    await closeOverlay();
+
+    await pickIcon("Icons", "coffee", "lucide:coffee");
+    await expectEqual(async () => (await inZen()).drawn, true, "line icon drawn by Zen");
+    await screenshot("icon-line");
+    await closeOverlay();
+
+    const image = "image:dot";
+    await send({ type: "setDeckSpaceIcon", id: home.id, icon: image });
+    await expectEqual(async () => (await inZen()).drawn, true, "image drawn by Zen");
+    await expectEqual(() => deckIcon(home.id), image, "image in Zen Deck");
+
+    await send({ type: "setDeckSpaceIcon", id: home.id, icon: "🦊" });
+    await expectEqual(inZen, { icon: "🦊", drawn: "🦊" }, "emoji");
+    await send({ type: "setDeckSpaceIcon", id: home.id, icon: "" });
+    await expectEqual(() => deckIcon(home.id), "", "no icon");
+
+    await send({ type: "createDeckSpace", name: "Iconic", icon: "zen:heart" });
+    await expectEqual(
+      async () => deckIcon(await spaceId("Iconic")),
+      "zen:heart",
+      "a new space with an icon",
+    );
+    await switchInZen(home.id);
   });
 
   await check("dropping a row on another row moves the tab in Zen", async () => {

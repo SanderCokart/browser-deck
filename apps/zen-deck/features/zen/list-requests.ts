@@ -37,6 +37,7 @@ export type ListWorkspace = Pick<
   | "removeTabsFromFolder"
   | "moveTabsToSpace"
   | "createSpace"
+  | "setSpaceIcon"
   | "switchSpace"
 >;
 
@@ -50,7 +51,12 @@ export async function runListRequest(
 ): Promise<void> {
   if (request.type === "createDeckSpace") {
     const spaceId = await workspace.createSpace(request.name, anchorTabId);
-    // The space exists either way; not showing it is no reason to report a failure.
+    // The space exists either way: neither of these is a reason to report a failure.
+    if (request.icon) {
+      await workspace.setSpaceIcon(spaceId, request.icon).catch((error: unknown) => {
+        debugWarn(`${LOG_PREFIX} Could not set the new space's icon:`, formatError(error));
+      });
+    }
     await workspace.switchSpace(spaceId, anchorTabId).catch((error: unknown) => {
       debugWarn(`${LOG_PREFIX} Could not open the new space:`, formatError(error));
     });

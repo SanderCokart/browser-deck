@@ -65,6 +65,7 @@ async function run(request: ListRequest, entries = strip, failing: string[] = []
       calls.push(["createSpace", label]);
       return "new";
     },
+    setSpaceIcon: log("setSpaceIcon"),
     switchSpace: log("switchSpace"),
   };
   const error = await runListRequest(workspace, request).then(
@@ -184,6 +185,11 @@ describe("folders and spaces", () => {
       calls: created,
       error: undefined,
     });
+    expect((await run({ ...request, icon: "zen:rocket" }, strip, ["setSpaceIcon"])).calls).toEqual([
+      ["createSpace", "Side"],
+      ["setSpaceIcon", "new", "zen:rocket"],
+      ["switchSpace", "new"],
+    ]);
   });
 });
 

@@ -574,13 +574,41 @@ this.zenTabs = class extends ExtensionAPI {
       return value;
     }
 
-    function formatSpaceIcon(icon, name) {
-      if (typeof icon === "string" && icon && !icon.startsWith("chrome://")) {
-        return icon;
-      }
+    const ZEN_ICON_FOLDER = "chrome://browser/skin/zen-icons/selectable/";
 
-      const trimmedName = (name || "Space").trim();
-      return trimmedName.charAt(0).toUpperCase() || "S";
+    /**
+     * A space's icon under the names Zen Deck uses: one of Zen's drawings, one
+     * Zen Deck put there (its name is in the address, see `space-icons.ts`), or
+     * an emoji. Zen shows any value that ends in ".svg" as an image.
+     */
+    function formatSpaceIcon(icon) {
+      const value = typeof icon === "string" ? icon : "";
+      if (!value.endsWith(".svg")) {
+        return value;
+      }
+      const own = value.match(/#zen-deck=((?:lucide|image):[a-z0-9-]+)\.svg$/);
+      if (own) {
+        return own[1];
+      }
+      const name = value.startsWith(ZEN_ICON_FOLDER) && value.slice(ZEN_ICON_FOLDER.length, -4);
+      return name && /^[a-z0-9-]+$/.test(name) ? `zen:${name}` : "";
+    }
+
+    /** The icons in Zen's own picker, as name and path. Newer ones come along by themselves. */
+    async function readZenIcons(win) {
+      const read = async (url) => (await win.fetch(url)).text();
+      const picker = await read("chrome://browser/content/zen-components/ZenEmojiPicker.mjs");
+      const names = new Set([...picker.matchAll(/"([a-z0-9-]+)\.svg"/g)].map(([, name]) => name));
+      const icons = await Promise.all(
+        [...names].map(async (name) => {
+          const svg = await read(`${ZEN_ICON_FOLDER}${name}.svg`).catch(() => "");
+          const paths = [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(([, path]) => path);
+          return svg.includes('viewBox="0 0 512 512"') && paths.length > 0
+            ? [[name, paths.join(" ")]]
+            : [];
+        }),
+      );
+      return Object.fromEntries(icons.flat());
     }
 
     function collectTabs(win, zenWorkspaces) {
@@ -1652,7 +1680,7 @@ this.zenTabs = class extends ExtensionAPI {
                 .map((space) => ({
                   id: String(space.uuid || ""),
                   name: String(space.name || "Untitled"),
-                  icon: formatSpaceIcon(space.icon, space.name),
+                  icon: formatSpaceIcon(space.icon),
                   color: typeof space.color === "string" ? space.color : undefined,
                   isActive: String(space.uuid || "") === activeSpaceId,
                 }))
@@ -2180,6 +2208,27 @@ this.zenTabs = class extends ExtensionAPI {
             } catch (error) {
               throw new Error(`renameSpace failed: ${formatError(error)}`);
             }
+          },
+
+          /** `icon` as Zen keeps it: an emoji, an address that ends in ".svg", or nothing. */
+          async setSpaceIcon(spaceId, icon) {
+            try {
+              const zenWorkspaces = await zenWorkspacesOf(getWin());
+              const workspace = zenWorkspaces.getWorkspaceFromId(spaceId);
+              if (!workspace) {
+                throw new Error(`Space not found: ${spaceId}`);
+              }
+              workspace.icon = icon || undefined;
+              zenWorkspaces.saveWorkspace(workspace);
+              return true;
+            } catch (error) {
+              throw new Error(`setSpaceIcon failed: ${formatError(error)}`);
+            }
+          },
+
+          async listSpaceIcons() {
+            const win = getWin();
+            return win ? readZenIcons(win) : {};
           },
 
           async moveFolder(folderId, spaceId = "", parentId = "", afterFolderId = "") {

@@ -5,6 +5,11 @@ import { imageRef, lucideRef } from "./icon-ref";
 export const SAVED_ICONS_KEY = "savedIcons";
 /** The user's own images, by id. Backed up. */
 export const CUSTOM_ICONS_KEY = "customIcons";
+/**
+ * Zen Deck: the icons Zen itself offers for a space, by name, each one path on a
+ * 512 grid. Read from the installed Zen at every start, so not backed up.
+ */
+export const ZEN_ICONS_KEY = "zenIcons";
 
 /** Chrome gives an extension 10 MB in all; an image is a few KB. */
 export const CUSTOM_ICONS_MAX = 100;
@@ -52,6 +57,8 @@ function parseMap<T>(raw: unknown, schema: v.GenericSchema<unknown, T>): Record<
 }
 
 export const parseSavedIcons = (raw: unknown) => parseMap(raw, iconNodesSchema);
+const zenIconSchema = v.pipe(v.string(), v.regex(/^[\d\s,.eMLHVCSQTAZ+-]+$/i), v.maxLength(20_000));
+export const parseZenIcons = (raw: unknown) => parseMap(raw, zenIconSchema);
 export const parseCustomIcons = (raw: unknown) => parseMap(raw, customIconSchema);
 
 async function readKey(key: string): Promise<unknown> {

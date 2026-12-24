@@ -3,6 +3,7 @@ import {
   createSearchSessionCache,
   SearchApp,
 } from "@browser-deck/deck/features/search/ui/SearchApp";
+import { ZenIconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { BasicSpaceMenu } from "@browser-deck/deck/features/spaces/ui/BasicSpaceMenu";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
@@ -25,6 +26,7 @@ render(
     cache={createSearchSessionCache()}
     reveal={1}
     spaceMenu={BasicSpaceMenu}
+    iconPicker={ZenIconPicker}
   />,
   root,
 );

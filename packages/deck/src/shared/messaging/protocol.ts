@@ -620,6 +620,7 @@ export const extensionRequestSchema = v.variant("type", [
   v.object({
     type: v.literal("createDeckSpace"),
     name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(80)),
+    icon: v.optional(v.pipe(v.string(), v.maxLength(ICON_REF_MAX))),
   }),
   v.object({
     type: v.literal("renameDeckSpace"),

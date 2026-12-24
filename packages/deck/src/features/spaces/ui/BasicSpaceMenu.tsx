@@ -1,9 +1,10 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { debugError } from "@browser-deck/core/debug";
 import type { ExtensionRequest } from "../../../shared/messaging/protocol";
 import { sendExtensionMessage } from "../../../shared/messaging/client";
 import type { SpaceInfo } from "../../../shared/types";
+import type { IconPickerProps } from "../../icons/ui/IconPicker";
 import { TextPromptDialog } from "../../search/ui/components/TextPromptDialog";
 import { isPlainLook } from "../model/space-look";
 import { SpaceLookDialog } from "./SpaceLookDialog";
@@ -20,6 +21,8 @@ export interface SpaceMenuProps {
   onPreviewLook: (preview: LookPreview | undefined) => void;
   /** The menu, or the dialog it opened, is done. */
   onClose: () => void;
+  /** Without one the icon cannot be changed (`iconPicker` of `SearchApp`). */
+  iconPicker?: ComponentType<IconPickerProps> | undefined;
 }
 
 export function sendSpaceRequest(request: ExtensionRequest): void {
@@ -29,15 +32,14 @@ export function sendSpaceRequest(request: ExtensionRequest): void {
 }
 
 interface BasicSpaceMenuProps extends Omit<SpaceMenuProps, "canDelete"> {
-  /** Items above and below the shared ones. */
-  before?: ComponentChildren;
+  /** Items below the shared ones. */
   after?: ComponentChildren;
 }
 
 /**
  * The right-click menu of a space with what every app offers, and the dialogs
- * behind it: its theme and its name. Zen Deck shows this one. Never import the
- * icon picker here: Zen's content script would carry all its icon data.
+ * behind it: its icon, its theme and its name. Zen Deck shows this one. Only the
+ * picker's type is imported: Zen's content script would carry all its icon data.
  */
 export function BasicSpaceMenu({
   space,
@@ -45,12 +47,27 @@ export function BasicSpaceMenu({
   y,
   onPreviewLook,
   onClose,
-  before,
+  iconPicker: IconPicker,
   after,
 }: BasicSpaceMenuProps) {
-  const [step, setStep] = useState<"menu" | "look" | "rename">("menu");
+  const [step, setStep] = useState<"menu" | "icon" | "look" | "rename">("menu");
   const [name, setName] = useState(space.name);
 
+  if (step === "icon" && IconPicker) {
+    const setIcon = (icon: string) => {
+      onClose();
+      sendSpaceRequest({ type: "setDeckSpaceIcon", id: space.id, icon });
+    };
+    return (
+      <IconPicker
+        title={`Icon for ${space.name}`}
+        value={space.icon}
+        onCancel={onClose}
+        onPick={setIcon}
+        onClear={space.icon ? () => setIcon("") : undefined}
+      />
+    );
+  }
   if (step === "look") {
     return (
       <SpaceLookDialog
@@ -96,7 +113,16 @@ export function BasicSpaceMenu({
   }
   return (
     <Menu x={x} y={y} onClose={onClose}>
-      {before}
+      {IconPicker && (
+        <MenuItem
+          icon={
+            <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
+          }
+          onClick={() => setStep("icon")}
+        >
+          Change icon…
+        </MenuItem>
+      )}
       <MenuItem
         icon={
           <path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.5.3-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10zM7.5 12h.01M10 7.5h.01M15 7.5h.01" />

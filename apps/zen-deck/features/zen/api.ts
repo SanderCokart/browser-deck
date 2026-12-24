@@ -69,6 +69,8 @@ export interface ZenTabsApi {
   moveTab?(tabId: number, beforeTabId?: number, afterTabId?: number): Promise<boolean>;
   createSpace?(name: string, anchorTabId?: number): Promise<string>;
   renameSpace?(spaceId: string, name: string): Promise<boolean>;
+  setSpaceIcon?(spaceId: string, icon: string): Promise<boolean>;
+  listSpaceIcons?(): Promise<Record<string, string>>;
   moveFolder?(
     folderId: string,
     spaceId?: string,

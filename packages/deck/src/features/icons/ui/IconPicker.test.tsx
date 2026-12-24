@@ -1,8 +1,8 @@
 import { render } from "preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CUSTOM_ICONS_KEY, SAVED_ICONS_KEY } from "../model/saved-icons";
+import { CUSTOM_ICONS_KEY, SAVED_ICONS_KEY, ZEN_ICONS_KEY } from "../model/saved-icons";
 import { DeckIcon } from "./DeckIcon";
-import { IconPicker } from "./IconPicker";
+import { IconPicker, ZenIconPicker } from "./IconPicker";
 
 type Listener = (changes: Record<string, { newValue: unknown }>, area: string) => void;
 let stored: Record<string, unknown>;
@@ -97,6 +97,21 @@ describe("IconPicker", () => {
     await vi.waitFor(() => expect(byId("🦊")).toBeTruthy());
   });
 
+  it("starts with Zen's own icons for a Zen space, and only there", async () => {
+    stored[ZEN_ICONS_KEY] = { rocket: "M1 1 2 2Z", "globe-1": "M3 3 4 4Z", bad: "url(x)" };
+    await open();
+    expect(root.textContent).not.toContain("Zen");
+    render(null, root);
+
+    const onPick = vi.fn();
+    render(<ZenIconPicker title="Icon" onPick={onPick} onCancel={vi.fn()} />, root);
+    await vi.waitFor(() => expect(cells()).toHaveLength(2));
+    type("globe");
+    await vi.waitFor(() => expect(cells()).toHaveLength(1));
+    byId("zen:globe-1")!.click();
+    await vi.waitFor(() => expect(onPick).toHaveBeenCalledWith("zen:globe-1"));
+  });
+
   it("deletes one of the user's images", async () => {
     stored[CUSTOM_ICONS_KEY] = { a1: { name: "logo", data: "data:image/png;base64,AAAA" } };
     const onPick = await open();
@@ -114,10 +129,12 @@ describe("DeckIcon", () => {
   it("draws saved icons and images, and falls back for a deleted one", async () => {
     stored[SAVED_ICONS_KEY] = { x: [["path", { d: "M1 1" }]] };
     stored[CUSTOM_ICONS_KEY] = { a1: { name: "", data: "data:image/png;base64,AAAA" } };
+    stored[ZEN_ICONS_KEY] = { bell: "M9 9Z" };
     render(
       <>
         <DeckIcon icon="lucide:x" />
         <DeckIcon icon="image:a1" />
+        <DeckIcon icon="zen:bell" />
         <DeckIcon icon="image:gone" fallback="plain" />
         <DeckIcon icon="🚀" />
       </>,
@@ -125,6 +142,7 @@ describe("DeckIcon", () => {
     );
     await vi.waitFor(() => expect(root.querySelector("svg path")?.getAttribute("d")).toBe("M1 1"));
     await vi.waitFor(() => expect(root.querySelector("img")?.src).toContain("AAAA"));
+    await vi.waitFor(() => expect(root.querySelector("path[d='M9 9Z']")).toBeTruthy());
     expect(root.textContent).toBe("plain🚀");
   });
 });

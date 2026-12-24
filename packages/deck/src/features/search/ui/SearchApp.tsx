@@ -49,6 +49,7 @@ import { refFilterQuery } from "../model/query-operators";
 import { EditPinnedUrlDialog } from "./components/EditPinnedUrlDialog";
 import { NewSpaceDialog } from "../../spaces/ui/NewSpaceDialog";
 import { useSpaceLook } from "../../spaces/ui/useSpaceLook";
+import type { IconPickerProps } from "../../icons/ui/IconPicker";
 import type { SpaceMenuProps } from "../../spaces/ui/BasicSpaceMenu";
 import { RenameTabDialog } from "./components/RenameTabDialog";
 import { TextPromptDialog } from "./components/TextPromptDialog";
@@ -160,11 +161,14 @@ export interface SearchAppProps {
   searchInteraction?: SearchInteraction;
   /**
    * The right-click menu of a space, where the app can change its spaces; the
-   * space bar then also has a button for a new one. Handed in because Chrome
-   * Deck's holds the icon picker, whose data must stay out of Zen Deck's
-   * content script; that one passes `BasicSpaceMenu`.
+   * space bar then also has a button for a new one.
    */
   spaceMenu?: ComponentType<SpaceMenuProps>;
+  /**
+   * Picks the icon of a space. Handed in because its data must stay out of Zen
+   * Deck's content script, which passes none.
+   */
+  iconPicker?: ComponentType<IconPickerProps>;
   /** Commands the user must bind by hand; a bar asks for them while unbound. */
   requiredShortcuts?: readonly RequiredShortcut[];
   /**
@@ -197,6 +201,7 @@ export function SearchApp({
   settingsCapabilities = ZEN_SETTINGS_CAPABILITIES,
   searchInteraction = ZEN_SEARCH_INTERACTION,
   spaceMenu: SpaceMenu,
+  iconPicker,
   requiredShortcuts,
   playOpenTransitionSound = true,
 }: SearchAppProps) {
@@ -1312,9 +1317,11 @@ export function SearchApp({
         closeTagMenu();
         return;
       }
-      // The theme dialog listens on the window too, and drops the unsaved look.
+      // The theme dialog listens on the window too, and drops the unsaved look;
+      // the icon picker closes itself.
       const page = navigation.inputRef.current?.getRootNode() as ParentNode | undefined;
-      if (page?.querySelector("[data-testid='zen-space-look']")) return;
+      if (page?.querySelector("[data-testid='zen-space-look'], [data-testid='zen-icon-picker']"))
+        return;
       if (event.target instanceof Element) {
         if (event.target.closest("[data-testid='zen-custom-todo-row']")) return;
         // The host override editors close themselves on Escape.
@@ -2512,12 +2519,17 @@ export function SearchApp({
               )}
 
               {namingSpace && (
-                <NewSpaceDialog count={spaces.length} onClose={() => setNamingSpace(false)} />
+                <NewSpaceDialog
+                  count={spaces.length}
+                  iconPicker={iconPicker}
+                  onClose={() => setNamingSpace(false)}
+                />
               )}
 
               {SpaceMenu && spaceMenu && (
                 <SpaceMenu
                   {...spaceMenu}
+                  iconPicker={iconPicker}
                   canDelete={spaces.length > 1}
                   onClose={() => setSpaceMenu(null)}
                   onPreviewLook={setLookPreview}
