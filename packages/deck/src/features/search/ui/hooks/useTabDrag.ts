@@ -10,6 +10,8 @@ export type DropLimits = {
   dragged: ReadonlySet<string>;
   /** The essentials have room for what is dragged. */
   essentials: boolean;
+  /** Essentials have no order to drop into: always last. */
+  essentialsLast?: boolean;
   /** The rest of the list takes drops too; not while searching. */
   list: boolean;
 };
@@ -44,7 +46,7 @@ function essentialAfterPoint(listbox: Element, point: Point, dragged: ReadonlySe
 export function tabDropTargetAt(
   listbox: Element,
   point: Point,
-  { dragged, essentials, list }: DropLimits,
+  { dragged, essentials, essentialsLast, list }: DropLimits,
 ): TabDropTarget | undefined {
   const box = (selector: string) => listbox.querySelector(selector)?.getBoundingClientRect();
   const bounds = listbox.getBoundingClientRect();
@@ -71,6 +73,7 @@ export function tabDropTargetAt(
     : (box(TABS_SELECTOR)?.top ?? bounds.top);
   if (y < Math.max(bounds.top, essentialsEnd)) {
     if (!essentials) return undefined;
+    if (essentialsLast) return { kind: "essentials" };
     // The open slot moves the tiles aside: over it, nothing changes.
     const slot = listbox.querySelector<HTMLElement>("[data-testid='zen-essential-slot']");
     const beforeId =

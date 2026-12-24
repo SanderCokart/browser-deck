@@ -383,6 +383,7 @@ export function SearchApp({
     statuses,
     preserveTabOrder: searchInteraction.preserveTabOrder,
     sectionOrder: searchInteraction.sidebarLayout,
+    browseActiveSpace: searchInteraction.browseActiveSpace,
     groupByIssue,
   });
 
@@ -1261,6 +1262,14 @@ export function SearchApp({
 
   const tagMenuOpen = tagState.menu !== null;
 
+  /**
+   * The menu's tab can become an essential or be closed for good: any Zen tab,
+   * and in Chrome one that Deck owns.
+   */
+  const menuTabIsOurs =
+    contextMenu !== null &&
+    (contextMenu.tab.deckOwned === true || !searchInteraction.deckBulkTabActions);
+
   // Tags show on issue, request and todo rows only, so only their context menu offers them.
   const contextMenuTags = ((): TabContextMenuTags | undefined => {
     if (!contextMenu || !displaySettings.tags) return undefined;
@@ -1347,7 +1356,11 @@ export function SearchApp({
     showTabCollapse && tabFolderKeys.every((key) => tabFolderCollapse.collapsed.has(key));
   const tabCount = results.matchedItems.filter((item) => item.kind === "tab").length;
   const onToggleAllTabs = () => {
-    tabFolderCollapse.setKeys(tabsAllCollapsed ? [] : tabFolderKeys);
+    // Folders of the spaces not listed keep their state.
+    const elsewhere = searchInteraction.browseActiveSpace
+      ? [...tabFolderCollapse.collapsed].filter((key) => !tabFolderKeys.includes(key))
+      : [];
+    tabFolderCollapse.setKeys([...elsewhere, ...(tabsAllCollapsed ? [] : tabFolderKeys)]);
   };
   const tabCountFigure = (
     <TipText label={pluralize(tabCount, "tab")} class="text-zen-danger shrink-0">
@@ -1785,7 +1798,11 @@ export function SearchApp({
                             // A modifier click that hands over "active" (shift-click's
                             // tab, or the topmost remaining pick) opens under the
                             // overlay; the overlay itself stays up for the bulk menu.
-                            if (!result.activate && result.activateId) {
+                            if (
+                              searchInteraction.pickOpensTab &&
+                              !result.activate &&
+                              result.activateId
+                            ) {
                               const target = tabs.find(
                                 (item) => tabListId(item) === result.activateId,
                               );
@@ -1799,15 +1816,13 @@ export function SearchApp({
                             }
                             return result.activate;
                           }}
-                          onMoveTabs={
-                            searchInteraction.reorderTabs && searchInteraction.manageDeckFolders
-                              ? moveTabs
-                              : undefined
-                          }
+                          onMoveTabs={searchInteraction.reorderTabs ? moveTabs : undefined}
                           sidebarLayout={searchInteraction.sidebarLayout}
                           browsing={!query.trim()}
                           headTools={asSidebar ? tabTools : undefined}
                           essentialRoom={essentialRoom}
+                          essentialsLast={searchInteraction.essentialsLast}
+                          oneSpace={searchInteraction.browseActiveSpace}
                           onOpenTab={
                             searchInteraction.openTabAction
                               ? (tab) => activateTab(tabBrowserId(tab), tab.domId, "tab")
@@ -1820,7 +1835,11 @@ export function SearchApp({
                           }
                           onContextMenu={openTabContextMenu}
                           onSpaceContextMenu={SpaceMenu && openSpaceMenu}
-                          onNewSpace={SpaceMenu && (() => setNamingSpace(true))}
+                          onNewSpace={
+                            SpaceMenu || searchInteraction.addSpaces
+                              ? () => setNamingSpace(true)
+                              : undefined
+                          }
                           onFolderContextMenu={
                             searchInteraction.manageDeckFolders
                               ? (folder, event) => {
@@ -1911,7 +1930,7 @@ export function SearchApp({
                     pickedIds={forgePick.selection.ids}
                     onListClick={(entry, event) => {
                       const result = forgePick.click(forgePickOrder, forgeListId(entry), event);
-                      if (!result.activate && result.activateId) {
+                      if (searchInteraction.pickOpensTab && !result.activate && result.activateId) {
                         const target = results.navigatorEntries.find(
                           (item) => forgeListId(item) === result.activateId,
                         )?.tab;
@@ -2163,9 +2182,7 @@ export function SearchApp({
                       statusActions.setStatus(tabId, light);
                     }
                   }}
-                  pickedTabs={
-                    searchInteraction.deckBulkTabActions ? contextMenu.pickedTabs : undefined
-                  }
+                  pickedTabs={searchInteraction.bulkTabActions ? contextMenu.pickedTabs : undefined}
                   onCloseTab={(tabId) => {
                     setContextMenu(null);
                     closeDeckRows([
@@ -2179,7 +2196,7 @@ export function SearchApp({
                     closeDeckRows(picked);
                   }}
                   onPinTabs={
-                    searchInteraction.deckBulkTabActions
+                    searchInteraction.bulkTabActions
                       ? (picked, pinned) => {
                           setContextMenu(null);
                           tabPick.clear();
@@ -2196,7 +2213,7 @@ export function SearchApp({
                   }
                   canAddEssential={essentialRoom > 0}
                   onSetEssential={
-                    contextMenu.tab.deckOwned === true
+                    menuTabIsOurs
                       ? (picked, essential) => {
                           setContextMenu(null);
                           const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
@@ -2210,9 +2227,13 @@ export function SearchApp({
                       : undefined
                   }
                   onRemoveTabs={
-                    contextMenu.tab.deckOwned === true
+                    menuTabIsOurs
                       ? (picked) => {
                           setContextMenu(null);
+                          if (!searchInteraction.deckBulkTabActions) {
+                            closeDeckRows(picked);
+                            return;
+                          }
                           const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
                           if (ids.length === 0) return;
                           void sendExtensionMessage({ type: "removeDeckTabs", ids }).catch(
@@ -2226,7 +2247,7 @@ export function SearchApp({
                     reloadPickedTabs([tab]);
                   }}
                   onReloadTabs={
-                    searchInteraction.deckBulkTabActions
+                    searchInteraction.bulkTabActions
                       ? (picked) => {
                           setContextMenu(null);
                           reloadPickedTabs(picked);
@@ -2246,7 +2267,7 @@ export function SearchApp({
                       : undefined
                   }
                   onMoveTabsToFolder={
-                    searchInteraction.manageDeckFolders
+                    searchInteraction.bulkTabActions
                       ? (picked, folderId) => {
                           setContextMenu(null);
                           const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
@@ -2260,7 +2281,7 @@ export function SearchApp({
                       : undefined
                   }
                   onCreateFolderForTabs={
-                    searchInteraction.manageDeckFolders
+                    searchInteraction.bulkTabActions
                       ? (picked) => {
                           setContextMenu(null);
                           setFolderPrompt({
@@ -2342,7 +2363,7 @@ export function SearchApp({
                     );
                   }}
                   onCreateFolder={
-                    searchInteraction.manageDeckFolders
+                    searchInteraction.bulkTabActions
                       ? () => {
                           const tab = contextMenu.tab;
                           setContextMenu(null);
@@ -2637,6 +2658,14 @@ export function SearchApp({
                         id: prompt.folderId,
                         name,
                       }).catch((error) => debugError("Could not rename folder:", error));
+                      return;
+                    }
+                    if (!searchInteraction.manageDeckFolders) {
+                      const picked = prompt.tabs ?? (prompt.tab ? [prompt.tab] : []);
+                      const tabIds = tabBrowserIds(picked);
+                      void sendExtensionMessage({ type: "groupTabs", tabIds, name }).catch(
+                        (error) => debugError("Could not create folder:", error),
+                      );
                       return;
                     }
                     void sendExtensionMessage({

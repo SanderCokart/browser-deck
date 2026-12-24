@@ -35,6 +35,7 @@ import { createTabSwitcher } from "@/features/zen/tabs-switch";
 import { createTimerService } from "@/features/timers/background/timer-service";
 import { createZenWorkspaceAdapter } from "@/features/zen/adapter";
 import { enableEmptyTabHome } from "@/features/zen/empty-tab-home";
+import { runListRequest } from "@/features/zen/list-requests";
 import { organizeForgeIssueTabs } from "@/features/forge/background/forge-tab-organize-service";
 import { logZenDebugInfo, warmUpZenTabsApi } from "@/features/zen/debug";
 import { isAllowedTimerEnd } from "@browser-deck/deck/features/timers/model/timer";
@@ -440,6 +441,14 @@ export default defineBackground(() => {
     moveTabsToNamedSpace: async (tabIds, name, anchorTabId) => {
       await workspace.moveTabsToNamedSpace(tabIds, name, anchorTabId);
       notify();
+    },
+    changeTabList: async (request, anchorTabId) => {
+      try {
+        await runListRequest(workspace, request, anchorTabId);
+      } finally {
+        // Also after a failure half way: the list must show what did move.
+        notify();
+      }
     },
     getFolders: async (anchorTabId) => {
       try {

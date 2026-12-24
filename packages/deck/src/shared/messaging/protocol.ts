@@ -592,6 +592,8 @@ export const extensionRequestSchema = v.variant("type", [
     type: v.literal("arrangeDeckTabs"),
     pinned: v.array(v.pipe(v.string(), v.minLength(1))),
     normal: v.array(v.pipe(v.string(), v.minLength(1))),
+    /** The dragged tabs. Zen moves only these; Chrome Deck stores the whole order. */
+    moved: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
   }),
   v.object({
     type: v.literal("reorderDeckTabs"),
