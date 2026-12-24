@@ -10,6 +10,8 @@
   place-items: center;
   background: var(--zs-scrim);
   padding: var(--zen-space-4);
+  /* Only a window shorter than the dialog scrolls; its buttons stay reachable. */
+  overflow-y: auto;
 }
 
 [data-kit="backdrop"].zs-dialog-backdrop[data-clear] {
@@ -25,6 +27,10 @@
   background: transparent;
   color: var(--zs-ink-1);
   font: inherit;
+}
+
+[data-kit="dialog"].zs-dialog[data-wide] {
+  max-inline-size: calc(var(--zen-font-size) * 34);
 }
 
 [data-kit="dialog-surface"].zs-dialog-surface {

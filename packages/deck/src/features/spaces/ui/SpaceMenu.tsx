@@ -54,7 +54,7 @@ export function SpaceMenu({ space, x, y, canDelete, onPreviewLook, onClose }: Sp
   if (step === "look") {
     return (
       <SpaceLookDialog
-        title={`Color of ${space.name}`}
+        title={`Theme of ${space.name}`}
         value={space.look}
         onPreview={(look) => onPreviewLook({ spaceId: space.id, look })}
         onCancel={() => {
@@ -110,7 +110,7 @@ export function SpaceMenu({ space, x, y, canDelete, onPreviewLook, onClose }: Sp
         }
         onClick={() => setStep("look")}
       >
-        Change color…
+        Change theme…
       </MenuItem>
       <MenuItem
         icon={<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" />}

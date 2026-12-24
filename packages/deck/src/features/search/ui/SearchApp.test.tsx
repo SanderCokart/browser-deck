@@ -1476,7 +1476,7 @@ describe("SearchApp", () => {
     const chassis = () =>
       root.querySelector<HTMLElement>("[data-zen-ui]")!.style.getPropertyValue("--zs-chassis");
     await rightClickSpace();
-    await choose("Change color…");
+    await choose("Change theme…");
     const color = await vi.waitFor(() => {
       const input = root.querySelector<HTMLInputElement>("[role='dialog'] .zs-dialog-field");
       expect(input).toBeTruthy();

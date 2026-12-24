@@ -455,7 +455,7 @@ not on the space's most recent tab.
 The space bar along the bottom of the panel carries one control per space: a dot until the space has an icon,
 then that icon. Click to switch, the `+` after the last one to add one, and right-click for
 **Change icon…** (all of [Lucide](https://lucide.dev)'s line icons, every
-emoji, or a PNG, JPG, WebP or SVG of your own), **Change color…** (the
+emoji, or a PNG, JPG, WebP or SVG of your own), **Change theme…** (the
 space's own color for the frame and panels, picked on a wheel, with a grain, grit, dot or line
 texture as strong and as large as you like; without one the theme's colors show),
 **Rename…** and

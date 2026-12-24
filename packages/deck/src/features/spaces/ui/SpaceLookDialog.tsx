@@ -87,6 +87,7 @@ export function SpaceLookDialog({
     <Dialog
       title={title}
       clearBackdrop
+      wide
       onSubmit={(event) => {
         event.preventDefault();
         onSave(look);
@@ -106,10 +107,7 @@ export function SpaceLookDialog({
         </>
       }
     >
-      <div
-        class="zen-scroll -m-[3px] flex max-h-[calc(100vh-190px)] flex-col gap-[var(--zen-space-3)] overflow-y-auto p-[3px]"
-        data-testid="zen-space-look"
-      >
+      <div class="flex flex-col gap-[var(--zen-space-3)]" data-testid="zen-space-look">
         <div class="flex items-center gap-[var(--zen-space-4)]">
           <ColorWheel value={hsv} onChange={pick} />
           <div class="flex min-w-0 flex-1 flex-col gap-[var(--zen-space-2)]">
@@ -118,7 +116,7 @@ export function SpaceLookDialog({
               <input
                 class="zs-dialog-field"
                 value={typed}
-                placeholder="Theme"
+                placeholder="Default"
                 spellcheck={false}
                 maxLength={7}
                 onInput={(event) => type(event.currentTarget.value)}
@@ -134,7 +132,7 @@ export function SpaceLookDialog({
                 change(rest);
               }}
             >
-              Use theme
+              Use default
             </button>
           </div>
         </div>
