@@ -100,6 +100,16 @@ bridge protocol is unchanged (1).
 - No NOW text anywhere; the ring marks the current tab. README screenshots
   still show the old labels.
 
+## Side branches (2026-12-24)
+
+Both start from `feature/monorepo` at `73e74c5`; neither is meant to merge as is.
+
+- `examples/zen-sidebar`: a working Zen sidebar (`sidebar_action`) with issues,
+  todos and timers, opened from the toolbar button's right-click menu.
+- `research/zen-experimental`: `.agents/zen-experiment-apis.md`, what keeps Zen
+  Deck off the Firefox store. Short answer: `experiment_apis`, and 18 of the 35
+  `zenTabs` functions have no public equivalent. No store version is planned.
+
 ## Overlay flash (2026-12-24)
 
 - Chrome paints a solid canvas behind a frame whose colour scheme differs from
