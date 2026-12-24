@@ -1018,4 +1018,46 @@ describe("Deck-owned tabs", () => {
     edit!.click();
     expect(onEdit).toHaveBeenCalledWith(undefined);
   });
+
+  it("duplicates one tab, or the whole pick", () => {
+    const onDuplicateTabs = vi.fn();
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const unloaded: TabInfo = { ...tab, id: null, domId: "d1", loaded: false };
+    const show = (pickedTabs?: TabInfo[]) =>
+      render(
+        <TabContextMenu
+          tab={tab}
+          x={0}
+          y={0}
+          isTodo={false}
+          pickedTabs={pickedTabs}
+          onRename={vi.fn()}
+          onCopyLink={vi.fn()}
+          onOpenTimer={vi.fn()}
+          onOpenHostOverrides={vi.fn()}
+          onSetTodo={vi.fn()}
+          onSetLight={vi.fn()}
+          onCloseTab={vi.fn()}
+          onDuplicateTabs={onDuplicateTabs}
+          onEditPinnedUrl={vi.fn()}
+          onReplacePinnedUrl={vi.fn()}
+          onMoveToFolder={vi.fn()}
+          onRemoveFromFolder={vi.fn()}
+        />,
+        root,
+      );
+    show();
+    root.querySelector<HTMLButtonElement>("[data-testid='zen-duplicate-menu']")!.click();
+    expect(onDuplicateTabs).toHaveBeenLastCalledWith([tab]);
+
+    show([tab, unloaded]);
+    expect(root.querySelector("[data-testid='zen-duplicate-menu']")).toBeNull();
+    const bulk = root.querySelector<HTMLButtonElement>("[data-testid='zen-duplicate-tabs-menu']")!;
+    expect(bulk.textContent).toContain("Duplicate 2 tabs");
+    bulk.click();
+    expect(onDuplicateTabs).toHaveBeenLastCalledWith([tab, unloaded]);
+    render(null, root);
+    root.remove();
+  });
 });

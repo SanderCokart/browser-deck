@@ -3274,6 +3274,7 @@ describe("SearchApp", () => {
       ),
     ).toEqual([
       "Close tab",
+      "Duplicate",
       "Rename",
       "Copy link",
       "Move to folder",
@@ -3829,6 +3830,7 @@ describe("SearchApp", () => {
       "New tab",
       "New folder",
       "Reload selected tabs",
+      "Duplicate selected tabs",
       "Copy selected links",
       "Bookmark selected tabs",
       "Select all tabs",
@@ -3854,6 +3856,12 @@ describe("SearchApp", () => {
     item("zen-list-reload-menu").click();
     await vi.waitFor(() =>
       expect(sendMessage).toHaveBeenCalledWith({ type: "reloadTabs", tabIds: [1, 2] }),
+    );
+
+    await openListMenu();
+    item("zen-list-duplicate-menu").click();
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith({ type: "duplicateTabs", tabIds: [1, 2] }),
     );
 
     await openListMenu();

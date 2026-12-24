@@ -1672,3 +1672,64 @@ describe("pin icons", () => {
     });
   });
 });
+
+describe("duplicating tabs", () => {
+  const copyOf = (from: string, to: string) => ({
+    kind: "copyTabRoutes",
+    fromDeckTabId: from,
+    toDeckTabId: to,
+  });
+
+  it("puts one copy next to its original, in its folder, and opens it", () => {
+    const start = model({
+      folders: [folder("f", "s1")],
+      tabs: [pinned("p", "s1", 5, { folderId: "f", name: "Docs" }), pinned("q", "s1")],
+    });
+    const { model: after, effects } = run(start, [
+      { type: "duplicate", deckTabIds: ["p"], windowId: 1, open: true },
+    ]);
+    expect(ids(after.state.tabs)).toEqual(["p", "new-1", "q"]);
+    expect(after.state.tabs[1]).toMatchObject({
+      ...{ kind: "pinned", folderId: "f", name: "Docs", pinnedUrl: "https://x.test/p" },
+    });
+    expect(effects).toEqual([
+      copyOf("p", "new-1"),
+      {
+        kind: "createTab",
+        deckTabId: "new-1",
+        windowId: 1,
+        url: "https://x.test/p",
+        active: true,
+      },
+    ]);
+  });
+
+  it("copies several in the background, and leaves an unloaded one's copy unloaded", () => {
+    const start = model({
+      tabs: [normal("a", "s1"), normal("u", "s1")],
+      links: { a: 100 },
+      active: { 1: 100 },
+    });
+    const { model: after, effects } = run(start, [
+      { type: "duplicate", deckTabIds: ["a", "u", "gone"], windowId: 1, open: false },
+    ]);
+    expect(ids(after.state.tabs)).toEqual(["a", "new-1", "u", "new-2"]);
+    expect(effects.filter((effect) => effect.kind === "createTab")).toEqual([
+      expect.objectContaining({ deckTabId: "new-1", active: false }),
+    ]);
+  });
+
+  it("makes an essential's copy a normal tab of the window's space, in order", () => {
+    const start = model({
+      spaces: [space("s1"), space("s2")],
+      tabs: [essential("e"), essential("g"), normal("n", "s2")],
+      windows: { 1: "s2" },
+    });
+    const { model: after } = run(start, [
+      { type: "duplicate", deckTabIds: ["e", "g"], windowId: 1, open: false },
+    ]);
+    expect(ids(after.state.tabs)).toEqual(["e", "g", "new-1", "new-2", "n"]);
+    expect(after.state.tabs[2]).toMatchObject({ kind: "normal", spaceId: "s2" });
+    expect(after.state.tabs[2]!.pinnedUrl).toBeUndefined();
+  });
+});

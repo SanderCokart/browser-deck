@@ -52,6 +52,8 @@ export type DeckEffect =
     }
   /** Bring a window to the front (after Deck moved a tab into it). */
   | { kind: "focusWindow"; windowId: number }
+  /** Give a duplicated tab what it needs before its page loads (host overrides). */
+  | { kind: "copyTabRoutes"; fromDeckTabId: string; toDeckTabId: string }
   /** Drop the tab's labels, timers, todos, tags and status. */
   | { kind: "forgetTab"; deckTabId: string };
 
@@ -107,6 +109,8 @@ export type DeckEvent =
   | { type: "removeTabs"; deckTabIds: string[] }
   /** Bring back the most recently closed tab (Deck's own stack, unloaded ones included). */
   | { type: "reopenClosedTab"; windowId: number }
+  /** Copy the rows, each next to its original. `open` puts the (last) copy on screen. */
+  | { type: "duplicate"; deckTabIds: string[]; windowId: number; open: boolean }
   | { type: "resetPinnedUrl"; deckTabId: string }
   /** No `url`: the page the tab shows now becomes its pinned URL. */
   | { type: "setPinnedUrl"; deckTabId: string; url?: string }
@@ -344,6 +348,8 @@ class Draft {
         return this.removeTabs(event.deckTabIds.flatMap((id) => this.tab(id) ?? []));
       case "reopenClosedTab":
         return this.reopenClosedTab(event.windowId);
+      case "duplicate":
+        return this.duplicate(event.deckTabIds, event.windowId, event.open);
       case "renameTab":
         return this.renameTab(event.deckTabId, event.name);
       case "createFolder":
@@ -484,6 +490,47 @@ class Draft {
     if (this.tab(tab.id)) tab.id = this.ctx.newId();
     this.state.tabs.push(tab);
     this.open(tab.id, windowId);
+  }
+
+  /**
+   * A copy sits right after its original, in the same section and folder. An
+   * essential's copy is a normal tab: the grid has a fixed size. Timers, todos,
+   * tags and status stay with the original. Copies that do not open are loaded
+   * in the background when their original is loaded, else they stay unloaded.
+   */
+  private duplicate(ids: string[], windowId: number, open: boolean): void {
+    const spaceId =
+      windowSpaceId(this.session, windowId) ?? this.state.lastSpaceId ?? this.state.spaces[0]?.id;
+    const fromEssentials: DeckTab[] = [];
+    const copies: { copy: DeckTab; loaded: boolean }[] = [];
+    for (const id of ids) {
+      const tab = this.tab(id);
+      if (!tab) continue;
+      const row = { ...tab, id: this.ctx.newId(), lastUsed: 0 };
+      let copy: DeckTab = row;
+      if (tab.kind === "essential") {
+        if (!spaceId) continue;
+        copy = asKind(row, "normal", spaceId);
+        fromEssentials.push(copy);
+      } else {
+        this.state.tabs.splice(this.state.tabs.indexOf(tab) + 1, 0, copy);
+      }
+      copies.push({ copy, loaded: this.link(id) !== undefined });
+      this.effects.push({ kind: "copyTabRoutes", fromDeckTabId: id, toDeckTabId: copy.id });
+    }
+    this.insertAtTop(fromEssentials, (row) => row.kind === "normal" && row.spaceId === spaceId);
+    const shown = open ? copies.at(-1) : undefined;
+    for (const { copy, loaded } of copies) {
+      if (copy === shown?.copy || !loaded) continue;
+      this.effects.push({
+        kind: "createTab",
+        deckTabId: copy.id,
+        windowId,
+        url: copy.url,
+        active: false,
+      });
+    }
+    if (shown) this.open(shown.copy.id, windowId);
   }
 
   private showSpace(windowId: number, spaceId: string): void {

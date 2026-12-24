@@ -98,6 +98,7 @@ export function registerHostOverrides(): void {
   setDeckTabHooks({
     beforeLoad: (deckTabId) => hostOverrides.beforeTabLoads(deckTabId),
     beforeForget: (deckTabId) => hostOverrides.keepForReopen(deckTabId),
+    duplicated: (from, to) => hostOverrides.copyTabOverrides(from, to),
   });
   onDeckChanged(checkRoutedTabs);
   void reopenEditor();

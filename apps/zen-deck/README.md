@@ -260,7 +260,7 @@ Name tags and pick their colours in Settings (they are backed up with your setti
 
 ### Quick actions
 
-Settings → **Quick actions** decides which keys sit on a tab row. Turn off the built-in keys you do not use (To-do, Copy link, Timer, Status, Tags; Reload starts off). Add your own keys: a timer of a set length, such as 25 minutes, or a tag toggle, each with an icon, a name and a tooltip you choose.
+Settings → **Quick actions** decides which keys sit on a tab row. Turn off the built-in keys you do not use (To-do, Copy link, Timer, Status, Tags; Reload starts off). Add your own keys: a timer of a set length, such as 25 minutes, a tag toggle, or a key that duplicates the tab, each with an icon, a name and a tooltip you choose.
 
 <p align="center">
   <picture>
@@ -336,7 +336,7 @@ Clicking Zen Deck's toolbar button opens **Display options** in its own window. 
 
 Right-click a tab to open its context menu. All of the extension's extra features are gathered there, and some of Zen's own browser features are built into it too:
 
-- **Close tab**, **Rename**, **Copy link**, and **Move to folder** or **Remove from folder**
+- **Close tab**, **Duplicate**, **Rename**, **Copy link**, and **Move to folder** or **Remove from folder**
 - The pinned URL actions for pinned and essential tabs
 - A status row
 - **Mark as todo**, **Timer**, and **Host overrides**

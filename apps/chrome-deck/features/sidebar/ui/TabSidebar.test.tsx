@@ -869,6 +869,7 @@ describe("TabSidebar", () => {
       "New tab",
       "New folder",
       "Reload selected tabs",
+      "Duplicate selected tabs",
       "Copy selected links",
       "Bookmark selected tabs",
       "Select all tabs",
@@ -904,6 +905,10 @@ describe("TabSidebar", () => {
     await openSidebarMenu(root);
     await act(async () => menuItem(root, "Reload selected tabs").click());
     expect(sent).toContainEqual(expect.objectContaining({ type: "reloadTabs", tabIds: [7, 8] }));
+
+    await openSidebarMenu(root);
+    await act(async () => menuItem(root, "Duplicate selected tabs").click());
+    expect(sent).toContainEqual(expect.objectContaining({ type: "duplicateTabs", tabIds: [7, 8] }));
 
     const writeText = vi.fn(async (_text: string) => undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
@@ -1050,6 +1055,10 @@ describe("TabSidebar", () => {
     await rightClickRow(root, "n2");
     await act(async () => tabMenuItem(root, "zen-reload-tabs-menu").click());
     expect(sent).toContainEqual(expect.objectContaining({ type: "reloadTabs", tabIds: [7, 8] }));
+
+    await rightClickRow(root, "n1");
+    await act(async () => tabMenuItem(root, "zen-duplicate-tabs-menu").click());
+    expect(sent).toContainEqual(expect.objectContaining({ type: "duplicateTabs", tabIds: [7, 8] }));
 
     await rightClickRow(root, "n1");
     await act(async () => tabMenuItem(root, "zen-bookmark-tabs-menu").click());

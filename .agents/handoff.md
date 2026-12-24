@@ -80,13 +80,23 @@ bridge protocol is unchanged (1).
 - Next: the user confirms the certificate on Windows, then macOS, then the
   notes.
 
+## Duplicate tabs (2026-12-24)
+
+- `duplicateTabs` in both apps: tab menu, Chrome Deck's pick and background
+  menus, and the `duplicateTab` quick-action command. One tab opens its copy,
+  several copy in the background.
+- Chrome Deck copies the Deck row and opens its address (`duplicate` in the
+  reducer), so a background copy, an unloaded one and a tab's own host
+  overrides work. The cost: no Back history or form contents.
+- Zen Deck calls Firefox's `tabs.duplicate`. **Unverified in real Zen**, above
+  all what a copy of a pinned or essential tab becomes. Its search has no
+  multi-select, so only one tab at a time there.
+
 ## Builds (2026-12-24)
 
 - The tracked root `chrome-deck/` build, its zip and `build:chrome-beta` are
   gone. Load `apps/chrome-deck/.output/chrome-mv3` instead. Chrome sees the
   new path as another extension, with its own empty storage.
-- The old `.prettierignore` also hid `apps/chrome-deck`: 71 files there are
-  not formatted yet, so the hook reformats the ones it covers when touched.
 
 ## Menu density in Chrome Deck (2026-12-24)
 
@@ -98,8 +108,6 @@ bridge protocol is unchanged (1).
 - Checked in the screenshot harness, not in real Chrome; the status, space
   and tag menus were not looked at. README screenshots still
   show the old menus.
-- `pnpm check` fails here on `ForgeIssueNavigator.test.tsx`: `framer-motion`
-  cannot find `react`. Not looked into; no dependency was changed.
 
 ## Reuse tab in Chrome Deck (2026-12-24)
 

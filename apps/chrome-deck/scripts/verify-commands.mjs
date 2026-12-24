@@ -466,6 +466,72 @@ try {
       .first()
       .waitFor({ state: "visible", timeout: 15_000 });
   });
+
+  const chromeTabs = () => surface.evaluate(async () => globalThis.chrome.tabs.query({}));
+  const activeUrl = async () => (await chromeTabs()).find((tab) => tab.active)?.url;
+  const copiesOf = async (name) => (await deckState()).tabs.filter((tab) => tab.name === name);
+
+  await check("duplicating a pick copies it in the background, next to the originals", async () => {
+    await send({ type: "reloadTabs", tabIds: [], deckTabIds: [alpha.domId] });
+    await surface.bringToFront();
+    await until(async () => (await activeUrl())?.startsWith(surfaceUrl), "search on screen");
+    const before = (await chromeTabs()).length;
+    await send({ type: "duplicateTabs", tabIds: [], deckTabIds: [alpha.domId, beta.domId] });
+    const state = await until(async () => {
+      const now = await deckState();
+      return now.tabs.filter((tab) => tab.name === "Alpha main").length === 2 ? now : null;
+    }, "a second Alpha row");
+    const at = state.tabs.findIndex((tab) => tab.id === alpha.domId);
+    if (state.tabs[at + 1]?.name !== "Alpha main") throw new Error("copy is not next to Alpha");
+    if (!(await activeUrl())?.startsWith(surfaceUrl)) throw new Error("a copy took the screen");
+    await sleep(1_000);
+    const betaLoaded = (await snapshot()).tabs.find((tab) => tab.domId === beta.domId)?.loaded;
+    const added = (await chromeTabs()).length - before;
+    const expected = betaLoaded === false ? 1 : 2;
+    if (added !== expected) throw new Error(`expected ${expected} new Chrome tabs, got ${added}`);
+    if ((await copiesOf("Alpha main")).length !== 2) throw new Error("a copy was adopted twice");
+  });
+
+  for (const how of ["tab menu", "custom quick action"]) {
+    await check(`${how}: Duplicate opens the copy`, async () => {
+      await surface.evaluate(async () =>
+        globalThis.chrome.storage.local.set({
+          quickActions: {
+            custom: [
+              {
+                ...{ id: "dup", title: "Copy tab", tooltip: "", iconId: "copy" },
+                command: { type: "duplicateTab" },
+              },
+            ],
+          },
+        }),
+      );
+      const before = (await copiesOf("Alpha main")).length;
+      await surface.goto(surfaceUrl, { waitUntil: "domcontentloaded" });
+      await surface.bringToFront();
+      await surface.locator("[data-testid='zen-search-input']").fill("Alpha main");
+      const row = surface
+        .locator("[data-testid='zen-search-item']")
+        .filter({ hasText: "Alpha main" })
+        .first();
+      if (how === "tab menu") {
+        await row.click({ button: "right", timeout: 10_000 });
+        await surface.locator("[data-testid='zen-duplicate-menu']").click({ timeout: 10_000 });
+      } else {
+        await row.hover({ timeout: 10_000 });
+        await row.locator("[data-testid='zen-custom-action-dup']").click({ timeout: 10_000 });
+      }
+      await until(
+        async () => (await copiesOf("Alpha main")).length === before + 1,
+        "one more Alpha row",
+      );
+      await until(
+        async () => (await activeUrl()) === "https://example.com/",
+        "the copy on screen",
+        10_000,
+      );
+    });
+  }
 } catch (error) {
   failures.push("setup");
   console.log(`FAIL setup\n     ${error instanceof Error ? error.message : String(error)}`);

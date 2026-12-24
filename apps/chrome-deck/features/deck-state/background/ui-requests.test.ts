@@ -4,13 +4,15 @@ import { model, normal, essential } from "../model/test-helpers";
 import type { DeckEvent } from "../model/reducer";
 
 const reload = vi.fn(async (_chromeTabId: number) => undefined);
+const duplicate = vi.fn(async (_chromeTabId: number) => undefined);
 
 beforeEach(() => {
   reload.mockClear();
+  duplicate.mockClear();
   Object.assign(globalThis, {
     browser: {
       runtime: { id: "test-extension" },
-      tabs: { reload },
+      tabs: { reload, duplicate },
     },
   });
 });
@@ -68,5 +70,32 @@ describe("handleDeckRequest reload/unload by Deck id", () => {
     );
     expect(result).toBeUndefined();
     expect(dispatched).toEqual([{ type: "unload", deckTabIds: ["e"] }]);
+  });
+});
+
+describe("handleDeckRequest duplicate", () => {
+  const current = model({ tabs: [essential("e"), normal("a", "s1")], links: { a: 7 } });
+
+  it("opens the copy of one tab, whichever id names it", async () => {
+    const { dispatched, deps: d } = deps(current);
+    await handleDeckRequest({ type: "duplicateTabs", tabIds: [7] }, 1, d);
+    await handleDeckRequest({ type: "duplicateTabs", tabIds: [], deckTabIds: ["e"] }, 1, d);
+    expect(dispatched).toEqual([
+      { type: "duplicate", deckTabIds: ["a"], windowId: 1, open: true },
+      { type: "duplicate", deckTabIds: ["e"], windowId: 1, open: true },
+    ]);
+  });
+
+  it("copies several in list order in the background, and leaves Chrome's own tabs to Chrome", async () => {
+    const { dispatched, deps: d } = deps(current);
+    await handleDeckRequest(
+      { type: "duplicateTabs", tabIds: [7, 99], deckTabIds: ["e", "gone"] },
+      1,
+      d,
+    );
+    expect(dispatched).toEqual([
+      { type: "duplicate", deckTabIds: ["e", "a"], windowId: 1, open: false },
+    ]);
+    expect(duplicate.mock.calls).toEqual([[99]]);
   });
 });

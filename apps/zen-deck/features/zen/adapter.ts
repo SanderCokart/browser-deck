@@ -48,6 +48,7 @@ export interface WorkspaceBrowserHost {
   }): Promise<BrowserTabSnapshot>;
   removeTab(tabId: number | number[]): Promise<void>;
   reloadTab(tabId: number): Promise<void>;
+  duplicateTab(tabId: number, active: boolean): Promise<void>;
   /** Unload tabs from memory without closing them. Throws when the browser cannot. */
   discardTabs(tabIds: number[]): Promise<void>;
 }
@@ -87,6 +88,8 @@ export interface WorkspaceAdapter {
   closeTab(tabId: number): Promise<void>;
   closeTabs(tabIds: number[]): Promise<void>;
   reloadTabs(tabIds: number[]): Promise<void>;
+  /** One tab switches to its copy; several copy in the background. */
+  duplicateTabs(tabIds: number[]): Promise<void>;
   /** Wakes discarded tabs together, then switches to the last one. */
   openTabs(tabIds: number[], anchorTabId?: number): Promise<void>;
   sleepTabs(tabIds: number[]): Promise<void>;
@@ -143,6 +146,13 @@ function defaultBrowserHost(): WorkspaceBrowserHost {
     },
     reloadTab: async (tabId) => {
       await browser.tabs.reload(tabId);
+    },
+    duplicateTab: async (tabId, active) => {
+      // Firefox takes options here; the shared types only know Chrome's.
+      const tabs = browser.tabs as unknown as {
+        duplicate(tabId: number, options: { active: boolean }): Promise<unknown>;
+      };
+      await tabs.duplicate(tabId, { active });
     },
     discardTabs: async (tabIds) => {
       const discard = (browser.tabs as { discard?: (ids: number | number[]) => Promise<unknown> })
@@ -636,6 +646,12 @@ export function createZenWorkspaceAdapter(
     async reloadTabs(tabIds) {
       for (const tabId of tabIds) {
         await host.reloadTab(tabId);
+      }
+    },
+
+    async duplicateTabs(tabIds) {
+      for (const tabId of tabIds) {
+        await host.duplicateTab(tabId, tabIds.length === 1);
       }
     },
 

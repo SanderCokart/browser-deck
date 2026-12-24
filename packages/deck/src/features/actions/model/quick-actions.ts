@@ -38,6 +38,7 @@ export const QUICK_ACTION_COMMAND_TYPES = [
   "setTimer",
   "openTimer",
   "closeTab",
+  "duplicateTab",
   "setStatus",
   "toggleTag",
 ] as const;
@@ -48,6 +49,7 @@ export const QUICK_ACTION_COMMAND_LABEL: Record<QuickActionCommandType, string> 
   setTimer: "Set timer",
   openTimer: "Open timer",
   closeTab: "Close tab",
+  duplicateTab: "Duplicate tab",
   setStatus: "Set status",
   toggleTag: "Toggle tag",
 };
@@ -71,6 +73,7 @@ const quickActionCommandSchema = v.variant("type", [
   setTimerCommandSchema,
   v.object({ type: v.literal("openTimer") }),
   v.object({ type: v.literal("closeTab") }),
+  v.object({ type: v.literal("duplicateTab") }),
   setStatusCommandSchema,
   toggleTagCommandSchema,
 ]);
@@ -199,6 +202,7 @@ export function commandCapability(
     case "toggleTag":
       return "tags";
     case "closeTab":
+    case "duplicateTab":
       return undefined;
   }
 }
@@ -230,6 +234,7 @@ export type QuickActionEffect =
   | { type: "invalidTimer" }
   | { type: "openTimer" }
   | { type: "closeTab" }
+  | { type: "duplicateTab" }
   | { type: "setStatus"; light: TrafficLight | "none" }
   | { type: "toggleTag"; tagId: string };
 
@@ -252,6 +257,7 @@ export function resolveQuickAction(
       return { type: "toggleTag", tagId: command.tagId };
     case "openTimer":
     case "closeTab":
+    case "duplicateTab":
       return { type: command.type };
   }
 }

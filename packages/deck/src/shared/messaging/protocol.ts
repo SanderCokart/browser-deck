@@ -519,6 +519,18 @@ export const extensionRequestSchema = v.variant("type", [
       "No tabs to reload.",
     ),
   ),
+  // Same ids as `reloadTabs`. One tab opens its copy; several copy in the background.
+  v.pipe(
+    v.object({
+      type: v.literal("duplicateTabs"),
+      tabIds: v.optional(v.array(tabIdSchema), []),
+      deckTabIds: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
+    }),
+    v.check(
+      (message) => message.tabIds.length > 0 || (message.deckTabIds?.length ?? 0) > 0,
+      "No tabs to duplicate.",
+    ),
+  ),
   v.object({
     type: v.literal("openTabs"),
     tabIds: v.pipe(v.array(tabIdSchema), v.minLength(1)),
@@ -836,6 +848,7 @@ export const EXTENSION_REQUEST_TYPES = [
   "installUpdate",
   "closeTab",
   "reloadTabs",
+  "duplicateTabs",
   "openTabs",
   "sleepTabs",
   "groupTabs",
@@ -965,6 +978,7 @@ export type ExtensionSuccessMap = {
   installUpdate: void;
   closeTab: void;
   reloadTabs: void;
+  duplicateTabs: void;
   openTabs: void;
   sleepTabs: void;
   groupTabs: void;
@@ -1150,6 +1164,7 @@ export function parseExtensionSuccess<T extends ExtensionRequestType>(
     case "closeTab":
     case "leaveChromeDeckSpace":
     case "reloadTabs":
+    case "duplicateTabs":
     case "openTabs":
     case "sleepTabs":
     case "groupTabs":

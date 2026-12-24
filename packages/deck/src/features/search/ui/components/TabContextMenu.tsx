@@ -102,6 +102,8 @@ export interface TabContextMenuProps {
   onReloadTab?: (tabId: number | undefined, tab: TabInfo) => void;
   /** Reload a picked set at once (bulk only; the single tab has Reload above). */
   onReloadTabs?: (tabs: readonly TabInfo[]) => void;
+  /** Duplicate one tab, or a picked set in bulk. */
+  onDuplicateTabs?: (tabs: readonly TabInfo[]) => void;
   /** Bookmark one tab, or a picked set in bulk. */
   onBookmarkTabs?: (tabs: readonly TabInfo[]) => void;
   /** Move a picked set into a folder at once. */
@@ -130,6 +132,15 @@ function CopyLinkIcon() {
     <MenuIcon>
       <path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
       <path d="M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </MenuIcon>
+  );
+}
+
+function DuplicateIcon() {
+  return (
+    <MenuIcon>
+      <path d="M9 9h11v11H9z" />
+      <path d="M5 15H4V4h11v1" />
     </MenuIcon>
   );
 }
@@ -168,6 +179,7 @@ export function TabContextMenu({
   onPinTabs,
   onReloadTab,
   onReloadTabs,
+  onDuplicateTabs,
   onBookmarkTabs,
   onMoveTabsToFolder,
   onCreateFolderForTabs,
@@ -211,7 +223,7 @@ export function TabContextMenu({
     (!isEssentialTab(tab) && tabId !== undefined);
   const pinned = isPinnedTab(tab);
   /** Bulk sets for the pick-wide items: only tabs those actions can touch. */
-  const toReload =
+  const reachable =
     bulk?.filter((item) => tabBrowserId(item) !== undefined || Boolean(item.domId)) ?? [];
   const withLink = bulk?.filter((item) => Boolean(item.url)) ?? [];
   const bulkCanMove =
@@ -351,18 +363,30 @@ export function TabContextMenu({
           Unpin {pluralize(toUnpin.length, "tab")}
         </button>
       )}
-      {bulk && onReloadTabs && toReload.length > 0 && (
+      {bulk && onReloadTabs && reachable.length > 0 && (
         <button
           type="button"
           class={itemClass}
           role="menuitem"
           data-testid="zen-reload-tabs-menu"
-          onClick={() => onReloadTabs(toReload)}
+          onClick={() => onReloadTabs(reachable)}
         >
           <MenuIcon>
             <ReloadPaths />
           </MenuIcon>
-          Reload {pluralize(toReload.length, "tab")}
+          Reload {pluralize(reachable.length, "tab")}
+        </button>
+      )}
+      {bulk && onDuplicateTabs && reachable.length > 0 && (
+        <button
+          type="button"
+          class={itemClass}
+          role="menuitem"
+          data-testid="zen-duplicate-tabs-menu"
+          onClick={() => onDuplicateTabs(reachable)}
+        >
+          <DuplicateIcon />
+          Duplicate {pluralize(reachable.length, "tab")}
         </button>
       )}
       {bulk && onCopyLinks && showCopy && withLink.length > 0 && (
@@ -422,6 +446,18 @@ export function TabContextMenu({
             Unload
           </button>
         )}
+      {!bulk && onDuplicateTabs && (tabId !== undefined || Boolean(tab.domId)) && (
+        <button
+          type="button"
+          class={itemClass}
+          role="menuitem"
+          data-testid="zen-duplicate-menu"
+          onClick={() => onDuplicateTabs([tab])}
+        >
+          <DuplicateIcon />
+          Duplicate
+        </button>
+      )}
       {!bulk && <div class="zs-hardware-menu-separator" role="separator" />}
       {!bulk && actions.rename !== false && canRenameTab(tab) && (
         <button type="button" class={itemClass} role="menuitem" onClick={onRename}>

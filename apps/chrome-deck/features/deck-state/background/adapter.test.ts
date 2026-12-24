@@ -119,6 +119,31 @@ describe("deck adapter", () => {
     expect([tab!.url, tab!.title]).toEqual(["https://x.test/a", "a"]);
   });
 
+  it("gives a duplicate the original's host overrides before its page loads", async () => {
+    const chrome = fakeChrome();
+    const start = model({ tabs: [normal("a", "s1")] });
+    const routed = new Set(["a"]);
+    const deck = createDeckAdapter({
+      areas: {
+        local: memoryArea({ [DECK_STATE_KEY]: start.state }),
+        session: memoryArea({ [DECK_SESSION_KEY]: start.session }),
+      },
+      chrome: chrome.port,
+      newId: () => "copy",
+      copyTabRoutes: async (from, to) => {
+        if (routed.has(from)) routed.add(to);
+      },
+      beforeLoad: async (id) =>
+        routed.has(id) ? async () => void chrome.calls.push(`ready ${id}`) : undefined,
+    });
+    await deck.dispatch({ type: "duplicate", deckTabIds: ["a"], windowId: 1, open: true });
+    expect(chrome.calls).toEqual([
+      "create about:blank in 1",
+      "ready copy",
+      'update 500 {"url":"https://x.test/a"}',
+    ]);
+  });
+
   it("captures, then opens the placeholder at the live tab's index, then moves the tab", async () => {
     const start = model({
       tabs: [normal("a", "s1")],

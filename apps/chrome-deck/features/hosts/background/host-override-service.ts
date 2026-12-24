@@ -267,6 +267,12 @@ export function createHostOverrideService({
 
   const getTabOverrides = async (tab: TabRef) => (await tabValues.find(tab)) ?? [];
 
+  /** For a duplicated tab. Only saved: the routes are applied when the copy loads. */
+  async function copyTabOverrides(fromDeckId: string, toDeckId: string): Promise<void> {
+    const groups = await getTabOverrides(fromDeckId);
+    if (groups.length > 0) await tabValues.set(toDeckId, groups);
+  }
+
   async function getAllTabOverrides(): Promise<TabHostOverrides[]> {
     return (await tabValues.entries()).map(({ deckId, tabId, value }) => ({
       ...(tabId === undefined ? { tabId: 0, domId: deckId } : { tabId }),
@@ -426,6 +432,7 @@ export function createHostOverrideService({
     getOverrides,
     setOverrides,
     getTabOverrides,
+    copyTabOverrides,
     setTabOverrides,
     getAllTabOverrides,
     getStatus,

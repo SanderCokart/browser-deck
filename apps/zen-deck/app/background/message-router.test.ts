@@ -64,6 +64,7 @@ function handlers(overrides: Partial<MessageRouterHandlers> = {}): MessageRouter
     closeTab: vi.fn(async () => undefined),
     reopenClosedTab: vi.fn(async () => undefined),
     reloadTabs: vi.fn(async () => undefined),
+    duplicateTabs: vi.fn(async () => undefined),
     openTabs: vi.fn(async () => undefined),
     sleepTabs: vi.fn(async () => undefined),
     groupTabs: vi.fn(async () => undefined),
@@ -344,6 +345,14 @@ describe("dispatchExtensionMessage", () => {
     expect(api.moveTabToFolder).toHaveBeenCalledWith(4, "docs");
     expect(api.organizeForgeIssueTabs).toHaveBeenCalledWith("tree", undefined, undefined);
     expect(api.replacePinnedUrlWithCurrent).toHaveBeenCalledWith(4);
+  });
+
+  it("dispatches duplicate", async () => {
+    const api = handlers();
+    const result = dispatchExtensionMessage(api, { type: "duplicateTabs", tabIds: [4, 5] });
+    if (!result.handled || !result.async) throw new Error("expected async dispatch");
+    await result.promise;
+    expect(api.duplicateTabs).toHaveBeenCalledWith([4, 5]);
   });
 
   it("dispatches reload, sleep, group and named-space moves", async () => {

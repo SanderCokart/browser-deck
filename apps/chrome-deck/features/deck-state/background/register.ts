@@ -34,6 +34,8 @@ export interface DeckTabHooks {
   beforeLoad: NonNullable<DeckAdapterDeps["beforeLoad"]>;
   /** The tab was closed for good, and its values are about to go. */
   beforeForget(deckTabId: string): Promise<void>;
+  /** The tab was duplicated; its copy has not loaded yet. */
+  duplicated(fromDeckTabId: string, toDeckTabId: string): Promise<void>;
 }
 
 let tabHooks: DeckTabHooks | undefined;
@@ -57,6 +59,7 @@ export function deckAdapter(): DeckAdapter {
       notifyDeckChanged();
     },
     beforeLoad: async (deckTabId) => tabHooks?.beforeLoad(deckTabId),
+    copyTabRoutes: async (from, to) => tabHooks?.duplicated(from, to),
   });
   return adapter;
 }

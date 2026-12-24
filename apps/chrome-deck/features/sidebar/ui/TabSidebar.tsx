@@ -64,6 +64,15 @@ function reloadRequest(picked: readonly TabInfo[]) {
   };
 }
 
+/** One tab opens its copy; several copy in the background. */
+function duplicateTabs(picked: readonly TabInfo[]) {
+  const keys = tabKeys(picked);
+  if (keys.length === 0) return;
+  void sendExtensionMessage({ type: "duplicateTabs", ...splitTabKeys(keys) }).catch(
+    warn("could not duplicate"),
+  );
+}
+
 type Menu =
   | { kind: "tab"; tab: TabInfo; x: number; y: number; pickedTabs: readonly TabInfo[] }
   | { kind: "folder"; folder: OverlayFolderInfo; x: number; y: number }
@@ -1097,6 +1106,10 @@ export function TabSidebar() {
             setMenu(null);
             void sendExtensionMessage(reloadRequest(picked)).catch(warn("could not reload"));
           }}
+          onDuplicateTabs={(picked) => {
+            setMenu(null);
+            duplicateTabs(picked);
+          }}
           onBookmarkTabs={(picked) => openBookmarkPrompt(picked)}
           onMoveTabsToFolder={(picked, folderId) => {
             setMenu(null);
@@ -1230,7 +1243,7 @@ export function TabSidebar() {
       {menu?.kind === "sidebar" && (
         <SidebarMenu
           menu={menu}
-          canReload={selectedTabs.some((tab) => tab.id != null || Boolean(tab.domId))}
+          hasTabs={selectedTabs.some((tab) => tab.id != null || Boolean(tab.domId))}
           hasLinks={tabLinks(selectedTabs) !== ""}
           onDone={() => setMenu(null)}
           onCloseSidebar={() => window.close()}
@@ -1239,6 +1252,7 @@ export function TabSidebar() {
           onReload={() => {
             void sendExtensionMessage(reloadRequest(selectedTabs)).catch(warn("could not reload"));
           }}
+          onDuplicate={() => duplicateTabs(selectedTabs)}
           onCopyLinks={() => copyLinks(selectedTabs)}
           onBookmark={() => openBookmarkPrompt(selectedTabs)}
           onSelectAll={selectAllTabs}
@@ -1396,20 +1410,22 @@ function sameTarget(a: DropTarget | null, b: DropTarget): boolean {
  */
 function SidebarMenu({
   menu,
-  canReload,
+  hasTabs,
   hasLinks,
   onDone,
   onCloseSidebar,
   onNewTab,
   onNewFolder,
   onReload,
+  onDuplicate,
   onCopyLinks,
   onBookmark,
   onSelectAll,
   onReopen,
 }: {
   menu: Extract<Menu, { kind: "sidebar" }>;
-  canReload: boolean;
+  /** Whether the selection has a tab to reload or duplicate. */
+  hasTabs: boolean;
   /** Whether a selected tab has an address to copy or bookmark. */
   hasLinks: boolean;
   onDone: () => void;
@@ -1417,6 +1433,7 @@ function SidebarMenu({
   onNewTab: () => void;
   onNewFolder: () => void;
   onReload: () => void;
+  onDuplicate: () => void;
   onCopyLinks: () => void;
   onBookmark: () => void;
   onSelectAll: () => void;
@@ -1456,10 +1473,17 @@ function SidebarMenu({
       {separator}
       <MenuButton
         icon={<path d="M20 12a8 8 0 1 1-2.34-5.66M20 3v5h-5" />}
-        disabled={!canReload}
+        disabled={!hasTabs}
         onClick={act(onReload)}
       >
         Reload selected tabs
+      </MenuButton>
+      <MenuButton
+        icon={<path d="M9 9h11v11H9zM5 15H4V4h11v1" />}
+        disabled={!hasTabs}
+        onClick={act(onDuplicate)}
+      >
+        Duplicate selected tabs
       </MenuButton>
       <MenuButton
         icon={

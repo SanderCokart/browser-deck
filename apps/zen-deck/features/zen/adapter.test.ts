@@ -408,6 +408,18 @@ describe("reload, sleep, group and named space", () => {
     expect(reloadTab).toHaveBeenCalledWith(4);
   });
 
+  it("switches to the copy of one tab, and copies several in the background", async () => {
+    const duplicateTab = vi.fn(async () => undefined);
+    const workspace = createZenWorkspaceAdapter({ browser: { duplicateTab } });
+    await workspace.duplicateTabs([3]);
+    await workspace.duplicateTabs([4, 5]);
+    expect(duplicateTab.mock.calls).toEqual([
+      [3, true],
+      [4, false],
+      [5, false],
+    ]);
+  });
+
   it("wakes discarded tabs together, then switches to the last one", async () => {
     const reloadTab = vi.fn(async () => undefined);
     const activateTab = vi.fn(async () => undefined);

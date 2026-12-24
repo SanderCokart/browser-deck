@@ -682,7 +682,8 @@ built-in To-do, Copy link, Timer, Status and Tags keys (Reload starts off).
 Hover or select a row and they appear at its right edge, stepping aside
 for the timer and status readouts. Add your own keys too — a fixed-length
 timer, a tag toggle or a status colour, each with an icon, a name and a
-tooltip you choose, or a key that opens the timer form or closes the tab.
+tooltip you choose, or a key that opens the timer form, duplicates the tab
+or closes it.
 Custom keys are stored with your settings.
 
 <p align="center">
@@ -711,7 +712,8 @@ never overwrite or clear a name you typed.
 Right-click any row — in the search, the issue navigator or the side
 panel — and one menu gathers everything about the tab:
 
-- **Close tab**, **Unload**, **Pin/Unpin**, **Reload** and **Copy link**
+- **Close tab**, **Unload**, **Pin/Unpin**, **Reload**, **Duplicate** and
+  **Copy link**
 - **Rename**, **Mark as todo**, **Timer** (or Remove timer), the status
   traffic light, and tags on issue/todo rows
 - **Bookmark** the tab (or the whole pick), **Move to folder** / **Remove
@@ -720,8 +722,13 @@ panel — and one menu gathers everything about the tab:
   URL** and **Replace pinned URL with current**
 
 Right-clicking a picked row keeps the pick: the menu then acts on every
-picked tab at once (bulk Pin/Unpin, Close, Reload, Copy links, Bookmark,
-Move). **Copy links** puts one address per line on the clipboard.
+picked tab at once (bulk Pin/Unpin, Close, Reload, Duplicate, Copy links,
+Bookmark, Move). **Copy links** puts one address per line on the clipboard.
+
+**Duplicate** puts the copy next to its original, in the same folder; an
+essential's copy is a normal tab. One tab opens its copy, several copy in
+the background. The copy keeps the tab's name and its own host overrides,
+not its Back history, timer, todo, tags or status.
 
 <p align="center">
   <picture>

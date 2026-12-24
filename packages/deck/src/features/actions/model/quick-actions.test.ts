@@ -180,6 +180,15 @@ describe("resolveQuickAction", () => {
       type: "setStatus",
       light: "red",
     });
+    expect(resolveQuickAction({ type: "duplicateTab" })).toEqual({ type: "duplicateTab" });
+  });
+
+  it("keeps a saved duplicate key", () => {
+    const action = {
+      ...{ id: "copy", title: "Copy tab", tooltip: "", iconId: "copy" },
+      command: { type: "duplicateTab" as const },
+    };
+    expect(parseQuickActions({ custom: [action] }).custom).toEqual([action]);
   });
 });
 

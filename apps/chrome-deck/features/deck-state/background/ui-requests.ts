@@ -196,6 +196,26 @@ export async function handleDeckRequest(
       );
       return undefined;
     }
+    case "duplicateTabs": {
+      const model = await deps.read();
+      const { deck, chrome } = byChromeIds(model, message.tabIds);
+      const deckIds = new Set([
+        ...deck.map((tab) => tab.id),
+        ...(message.deckTabIds ?? []).filter((id) => findTab(model.state, id)),
+      ]);
+      if (deckIds.size > 0) {
+        await deps.dispatch({
+          type: "duplicate",
+          // In list order, whichever kind of id named them.
+          deckTabIds: model.state.tabs.flatMap((tab) => (deckIds.has(tab.id) ? [tab.id] : [])),
+          windowId,
+          open: deckIds.size + chrome.length === 1,
+        });
+      }
+      // Tabs that are not Deck's, such as one still on a blank page.
+      for (const chromeTabId of chrome) await browser.tabs.duplicate(chromeTabId);
+      return undefined;
+    }
     case "sleepTabs": {
       const model = await deps.read();
       const { deck, chrome } = byChromeIds(model, message.tabIds);

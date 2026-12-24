@@ -67,6 +67,7 @@ export interface MessageRouterHandlers {
   /** Restore the most recently closed tab (Chrome Deck keeps its own stack instead). */
   reopenClosedTab(): Promise<void>;
   reloadTabs(tabIds: number[]): Promise<void>;
+  duplicateTabs(tabIds: number[]): Promise<void>;
   openTabs(tabIds: number[], anchorTabId?: number): Promise<void>;
   sleepTabs(tabIds: number[]): Promise<void>;
   groupTabs(tabIds: number[], name: string, anchorTabId?: number): Promise<void>;
@@ -242,6 +243,8 @@ function handleParsedRequest(
       return handlers.reopenClosedTab();
     case "reloadTabs":
       return handlers.reloadTabs(message.tabIds);
+    case "duplicateTabs":
+      return handlers.duplicateTabs(message.tabIds);
     case "openTabs":
       return handlers.openTabs(message.tabIds, anchorTabId);
     case "sleepTabs":

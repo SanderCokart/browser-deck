@@ -640,6 +640,20 @@ export function SearchApp({
     setCloseRequest((current) => current + 1);
   }, [layout, onClose, staysOpen]);
 
+  /** One tab opens its copy, so the search closes; several copy in the background. */
+  const duplicateTabs = useCallback(
+    (picked: readonly TabInfo[]) => {
+      const keys = tabKeys(picked);
+      if (keys.length === 0) return;
+      void sendExtensionMessage({ type: "duplicateTabs", ...splitTabKeys(keys) })
+        .then(() => {
+          if (keys.length === 1) requestClose();
+        })
+        .catch((error) => debugError("Could not duplicate tabs:", error));
+    },
+    [requestClose],
+  );
+
   const activateTab = useCallback(
     (tabId: number | undefined, domId: string | undefined, label: string) => {
       void sendExtensionMessage({ type: "switchTab", tabId, domId: domId || undefined })
@@ -718,6 +732,9 @@ export function SearchApp({
         case "closeTab":
           closeDeckRows([tab]);
           return;
+        case "duplicateTab":
+          duplicateTabs([tab]);
+          return;
         case "setStatus":
           sound.play("tick");
           statusActions.setStatus(tabId, effect.light);
@@ -731,6 +748,7 @@ export function SearchApp({
     },
     [
       closeDeckRows,
+      duplicateTabs,
       onToggleTimerForm,
       openTimer,
       sound,
@@ -2161,6 +2179,10 @@ export function SearchApp({
                         }
                       : undefined
                   }
+                  onDuplicateTabs={(picked) => {
+                    setContextMenu(null);
+                    duplicateTabs(picked);
+                  }}
                   onBookmarkTabs={
                     searchInteraction.deckBulkTabActions
                       ? (picked) => {
@@ -2338,6 +2360,19 @@ export function SearchApp({
                   >
                     Reload selected tabs
                   </button>
+                  <button
+                    type="button"
+                    class="zs-hardware-menu-item w-full"
+                    role="menuitem"
+                    data-testid="zen-list-duplicate-menu"
+                    disabled={tabKeys(listPickedTabs).length === 0}
+                    onClick={() => {
+                      setListMenu(null);
+                      duplicateTabs(listPickedTabs);
+                    }}
+                  >
+                    Duplicate selected tabs
+                  </button>
                   {displaySettings.copyLink && (
                     <button
                       type="button"
@@ -2450,7 +2485,9 @@ export function SearchApp({
                         }
                         onClick={() => {
                           const keys = tabKeys(
-                            tabs.filter((tab) => tab.folderId === folderMenu.id && isLoadedTab(tab)),
+                            tabs.filter(
+                              (tab) => tab.folderId === folderMenu.id && isLoadedTab(tab),
+                            ),
                           );
                           setFolderMenu(null);
                           if (keys.length === 0) return;

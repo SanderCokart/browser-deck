@@ -158,6 +158,7 @@ export function installBrowserMock(
       case "getDebugInfo":
       case "closeTab":
       case "reloadTabs":
+      case "duplicateTabs":
       case "openTabs":
       case "sleepTabs":
       case "groupTabs":

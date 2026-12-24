@@ -324,6 +324,15 @@ describe("routes of one tab", () => {
     await expect(hosts.beforeTabLoads("d2")).resolves.toBeUndefined();
   });
 
+  it("copies a tab's routes to its duplicate, and nothing when it has none", async () => {
+    const hosts = service();
+    await hosts.setTabOverrides("d2", [staging]);
+    await hosts.copyTabOverrides("d2", "d3");
+    await expect(hosts.getTabOverrides("d3")).resolves.toEqual([staging]);
+    await hosts.copyTabOverrides("d4", "d5");
+    await expect(hosts.getTabOverrides("d5")).resolves.toEqual([]);
+  });
+
   it("offers to remove a certificate after the last route is gone", async () => {
     state = withCertificates(["app.acme.dev"], []);
     const hosts = service();

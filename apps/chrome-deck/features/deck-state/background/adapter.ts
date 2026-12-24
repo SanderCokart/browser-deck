@@ -82,6 +82,8 @@ export type DeckAdapterDeps = {
    * and only then does it go to its page.
    */
   beforeLoad?: (deckTabId: string) => Promise<(() => Promise<void>) | undefined>;
+  /** A tab was duplicated: its copy gets the same host overrides before it loads. */
+  copyTabRoutes?: (fromDeckTabId: string, toDeckTabId: string) => Promise<void>;
 };
 
 export type DeckAdapter = {
@@ -260,6 +262,8 @@ export function createDeckAdapter(deps: DeckAdapterDeps): DeckAdapter {
         return;
       case "focusWindow":
         return chrome.focusWindow(effect.windowId);
+      case "copyTabRoutes":
+        return deps.copyTabRoutes?.(effect.fromDeckTabId, effect.toDeckTabId);
       case "forgetTab":
         return deps.forgetTabValues?.(effect.deckTabId);
     }

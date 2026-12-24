@@ -405,6 +405,9 @@ export default defineBackground(() => {
     reloadTabs: async (tabIds) => {
       await workspace.reloadTabs(tabIds);
     },
+    duplicateTabs: async (tabIds) => {
+      await workspace.duplicateTabs(tabIds);
+    },
     openTabs: async (tabIds, anchorTabId) => {
       await workspace.openTabs(tabIds, anchorTabId);
       const last = tabIds.at(-1);
