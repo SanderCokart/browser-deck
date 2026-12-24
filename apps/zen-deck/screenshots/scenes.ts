@@ -19,6 +19,8 @@ export interface HarnessScene {
   initialView?: OmnibarView;
   /** Answer the update check with a newer release than the installed one. */
   updateAvailable?: boolean;
+  /** The settings window next to the search, which follows every change. */
+  settingsBeside?: boolean;
 }
 
 /**
@@ -141,6 +143,12 @@ const SCENES: Record<string, HarnessScene> = {
     surface: "search",
     layout: "overlay",
     initialView: { kind: "hosts", tabId: 9 },
+  },
+  "search-beside-settings": {
+    id: "search-beside-settings",
+    surface: "search",
+    layout: "overlay",
+    settingsBeside: true,
   },
   "display-settings": { id: "display-settings", surface: "settings" },
   "timer-popup": { id: "timer-popup", surface: "timer" },

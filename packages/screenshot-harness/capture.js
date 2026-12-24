@@ -55,7 +55,10 @@ export function captureScenes({
             animations: "disabled",
           };
           if (capture.around) {
-            await page.screenshot({ ...options, clip: await clipAround(page, capture.around) });
+            await page.screenshot({
+              ...options,
+              clip: await clipAround(page, capture.around, capture.margin),
+            });
           } else if (capture.locator) {
             await page.locator(capture.locator).screenshot(options);
           } else if (capture.clip) {

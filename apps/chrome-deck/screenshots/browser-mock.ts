@@ -1,18 +1,25 @@
 import packageJson from "@/package.json";
 import type { DisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
-import type {
-  ExtensionRequest,
-  SearchSnapshot,
+import { QUICK_ACTIONS_STORAGE_KEY } from "@browser-deck/deck/features/actions/model/quick-actions";
+import {
+  SNAPSHOT_CHANGED_TYPE,
+  type ExtensionRequest,
 } from "@browser-deck/deck/shared/messaging/protocol";
 import type { TabInfo } from "@browser-deck/deck/shared/types";
 import { CHROME_REQUIRED_SHORTCUTS } from "@/features/search/required-shortcuts";
 import {
-  DEMO_FOLDERS,
-  DEMO_TABS,
+  DEMO_HOST_TAB,
+  DEMO_HOSTS,
+  DEMO_QUICK_ACTIONS,
+  demoDeck,
   demoSnapshot,
   demoStorage,
   demoTodos,
+  shownFolders,
+  shownTabs,
+  type DemoHosts,
 } from "@/screenshots/demo-data";
+import type { HarnessScene } from "@/screenshots/scenes";
 
 type StorageChangeListener = (
   changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
@@ -44,24 +51,78 @@ function pickStorage(
 /**
  * Stands in for the background service worker so the real Chrome surfaces
  * (Alt+F overlay, side panel, New Tab, settings, timer window) can render
- * without Chrome. Replies come from the demo fixtures; every Deck-owned
- * request (pin, folder, space, essential, reorder) is accepted quietly.
+ * without Chrome. Replies come from the demo fixtures. The requests that a
+ * recording shows the result of change them (switching and styling spaces,
+ * dragging tabs); every other Deck-owned request is accepted quietly.
  */
 export function installBrowserMock(
   displaySettings: DisplaySettings,
-  { missingShortcuts = false }: { missingShortcuts?: boolean } = {},
+  {
+    missingShortcuts = false,
+    space,
+    hosts: hostScene,
+    quickActions = false,
+  }: Partial<HarnessScene> = {},
 ): void {
-  const snapshot: SearchSnapshot = demoSnapshot(Date.now());
-  const store: Record<string, unknown> = demoStorage(displaySettings);
+  const startedAt = Date.now();
+  const deck = demoDeck(space);
+  const hosts: DemoHosts = hostScene
+    ? { ...DEMO_HOSTS[hostScene] }
+    : { tab: [], global: [], report: { logPath: "", proxies: [] }, seen: [] };
+  const store: Record<string, unknown> = {
+    ...demoStorage(displaySettings),
+    ...(quickActions ? { [QUICK_ACTIONS_STORAGE_KEY]: DEMO_QUICK_ACTIONS } : {}),
+  };
   const messageListeners = new Set<MessageListener>();
 
-  const tabByDeckId = (deckTabId: string | undefined): TabInfo | undefined =>
-    deckTabId ? DEMO_TABS.find((tab) => tab.domId === deckTabId) : undefined;
+  const findTab = (message: { tabId?: number | undefined; deckTabId?: string | undefined }) =>
+    (message.tabId !== undefined ? deck.tabs.find((tab) => tab.id === message.tabId) : undefined) ??
+    (message.deckTabId ? deck.tabs.find((tab) => tab.domId === message.deckTabId) : undefined);
+
+  /** After the reply, as the background's broadcast comes. */
+  const changed = () =>
+    void setTimeout(() => {
+      for (const listener of messageListeners) listener({ type: SNAPSHOT_CHANGED_TYPE });
+    });
+
+  const changeSpace = (id: string, change: Partial<(typeof deck.spaces)[number]>) => {
+    deck.spaces = deck.spaces.map((item) => (item.id === id ? { ...item, ...change } : item));
+    changed();
+  };
+  const showSpace = (id: string) => {
+    deck.spaces = deck.spaces.map((item) => ({ ...item, isActive: item.id === id }));
+    changed();
+  };
+  /** Puts tabs last in a section, in this order; a folder decides whether they are pins. */
+  const placeTabs = (ids: readonly string[], pinned: boolean, folderId?: string) => {
+    const folder = deck.folders.find((item) => item.id === folderId);
+    const placed = ids.flatMap((id): TabInfo[] => {
+      const tab = deck.tabs.find((item) => item.domId === id);
+      if (!tab) return [];
+      const { folderId: _id, folderName: _name, folderPath: _path, ...rest } = tab;
+      return [
+        {
+          ...rest,
+          essential: false,
+          pinned: folder ? folder.pinned !== false : pinned,
+          ...(folder
+            ? {
+                folderId: folder.id,
+                folderName: folder.name,
+                folderPath: [{ id: folder.id, name: folder.name }],
+              }
+            : {}),
+        },
+      ];
+    });
+    deck.tabs = [...deck.tabs.filter((tab) => !tab.domId || !ids.includes(tab.domId)), ...placed];
+    changed();
+  };
 
   const reply = (message: ExtensionRequest): unknown => {
     switch (message.type) {
       case "getSnapshot":
-        return snapshot;
+        return demoSnapshot(startedAt, deck);
       case "getTodos":
         return demoTodos().filter(
           (todo) =>
@@ -69,19 +130,13 @@ export function installBrowserMock(
             (todo.domId !== undefined && (message.deckTabIds?.includes(todo.domId) ?? false)),
         );
       case "getTabs":
-        return snapshot.tabs;
+        return shownTabs(deck);
       case "getSpaces":
-        return snapshot.spaces;
+        return deck.spaces;
       case "getTimers":
-        return snapshot.timers;
+        return demoSnapshot(startedAt, deck).timers;
       case "getTab":
-        return (
-          (message.tabId !== undefined
-            ? snapshot.tabs.find((tab) => tab.id === message.tabId)
-            : undefined) ??
-          tabByDeckId(message.deckTabId) ??
-          DEMO_TABS[0]!
-        );
+        return findTab(message) ?? deck.tabs[0]!;
       case "setTimer":
         return {
           timerId: "demo-new",
@@ -111,21 +166,49 @@ export function installBrowserMock(
       case "clearTimer":
         return { success: true as const, cleared: true };
       case "clearAllTimers":
-        return { success: true as const, cleared: snapshot.timers.length };
+        return { success: true as const, cleared: demoSnapshot(startedAt, deck).timers.length };
       case "getHostOverrides":
+        return hosts.tab;
       case "setHostOverrides":
+        hosts.tab = message.groups;
+        return hosts.tab;
       case "getGlobalHostOverrides":
-      case "getAllTabHostOverrides":
-      case "getSeenHosts":
-        return [];
+        return hosts.global;
       case "setGlobalHostOverrides":
-        return message.groups;
+        hosts.global = message.groups;
+        return hosts.global;
+      case "getAllTabHostOverrides":
+        return hosts.tab.length > 0 ? [{ tabId: DEMO_HOST_TAB, groups: hosts.tab }] : [];
+      case "getSeenHosts":
+        return hosts.seen;
       case "getHostProxyStatus":
       case "trustHostCertificates":
       case "removeHostCertificates":
-        return { logPath: "", proxies: [] };
+        return hosts.report;
       case "getFolders":
-        return DEMO_FOLDERS;
+        return shownFolders(deck);
+      case "switchSpace":
+        showSpace(message.spaceId);
+        return undefined;
+      case "createDeckSpace": {
+        const id = `demo-space-${deck.spaces.length}`;
+        deck.spaces = [...deck.spaces, { id, name: message.name, isActive: false }];
+        showSpace(id);
+        return undefined;
+      }
+      case "setDeckSpaceIcon":
+        changeSpace(message.id, { icon: message.icon });
+        return undefined;
+      case "setDeckSpaceLook":
+        changeSpace(message.id, { look: message.look });
+        return undefined;
+      case "arrangeDeckTabs":
+        placeTabs(message.pinned, true);
+        placeTabs(message.normal, false);
+        return undefined;
+      case "moveDeckTabsToFolder":
+        placeTabs(message.ids, true, message.folderId);
+        return undefined;
       case "createDeckFolder":
         return { id: "demo-folder" };
       case "organizeForgeIssueTabs":
@@ -137,14 +220,10 @@ export function installBrowserMock(
       case "switchChromeDeckSpace":
         return { tabsOpened: 0, foldersCreated: 0, tabsMoved: 0 };
       case "getPinnedUrl": {
-        const tab =
-          (message.tabId !== undefined
-            ? snapshot.tabs.find((candidate) => candidate.id === message.tabId)
-            : undefined) ?? tabByDeckId(message.deckTabId);
+        const tab = findTab(message);
         return tab?.pinnedUrl ?? tab?.url ?? "https://example.com/";
       }
       case "switchTab":
-      case "switchSpace":
       case "openTimerPopup":
       case "openSettings":
       case "openHostOverridesPopup":
@@ -167,11 +246,9 @@ export function installBrowserMock(
       case "moveTabsToNamedSpace":
       case "moveTabToFolder":
       case "reorderDeckTabs":
-      case "arrangeDeckTabs":
       case "toggleDeckFolder":
       case "placeDeckFolder":
       case "renameDeckTab":
-      case "moveDeckTabsToFolder":
       case "setDeckTabsPinned":
       case "closeDeckTabs":
       case "reopenClosedDeckTab":
@@ -179,11 +256,8 @@ export function installBrowserMock(
       case "moveDeckFolderToSpace":
       case "moveDeckTabsToSpace":
       case "setDeckTabsEssential":
-      case "createDeckSpace":
       case "renameDeckSpace":
       case "deleteDeckSpace":
-      case "setDeckSpaceIcon":
-      case "setDeckSpaceLook":
       case "placeDeckEssential":
       case "renameDeckFolder":
       case "deleteDeckFolder":

@@ -8,8 +8,9 @@ import {
 import { applyPreset } from "@browser-deck/deck/features/settings/model/complexity";
 import type { OmnibarView } from "@browser-deck/deck/shared/messaging/protocol";
 import type { SearchLayout } from "@browser-deck/deck/features/search/ui/types";
+import { DEMO_HOST_TAB, type DEMO_HOSTS, type DemoSpace } from "@/screenshots/demo-data";
 
-export type HarnessSurface = "search" | "settings" | "timer" | "sidebar";
+export type HarnessSurface = "search" | "settings" | "timer" | "sidebar" | "hosts";
 
 export interface HarnessScene {
   id: string;
@@ -19,12 +20,20 @@ export interface HarnessScene {
   initialView?: OmnibarView;
   /** Leave the required shortcuts unbound, so the notice bar shows. */
   missingShortcuts?: boolean;
+  /** The space on screen; Work, with the default theme, unless set. */
+  space?: DemoSpace;
+  /** Which host override situation the mock answers with. */
+  hosts?: keyof typeof DEMO_HOSTS;
+  /** Rows have the user's own keys too. */
+  quickActions?: boolean;
+  /** A page to paste into, instead of the article. */
+  notes?: boolean;
 }
 
 /**
  * Host overrides (for HTTPS) and MCP need a local program, so the harness
  * keeps those flags off even on the Dev preset: the shots show Chrome Deck
- * as it works on its own.
+ * as it works on its own. Only the host override scenes turn `hosts` on.
  */
 const CHROME_BASE = {
   ...applyPreset("dev"),
@@ -43,6 +52,42 @@ const SCENES: Record<string, HarnessScene> = {
   "search-popup": { id: "search-popup", surface: "search", layout: "popup" },
   newtab: { id: "newtab", surface: "search", layout: "newtab" },
   sidebar: { id: "sidebar", surface: "sidebar" },
+  "sidebar-notes": { id: "sidebar-notes", surface: "sidebar", notes: true },
+  "sidebar-personal": { id: "sidebar-personal", surface: "sidebar", space: "personal" },
+  "sidebar-research": { id: "sidebar-research", surface: "sidebar", space: "research" },
+  "search-personal": {
+    id: "search-personal",
+    surface: "search",
+    layout: "overlay",
+    space: "personal",
+  },
+  "newtab-research": {
+    id: "newtab-research",
+    surface: "search",
+    layout: "newtab",
+    space: "research",
+  },
+  "quick-action-icons": { id: "quick-action-icons", surface: "settings", quickActions: true },
+  "host-overrides": {
+    id: "host-overrides",
+    surface: "search",
+    layout: "overlay",
+    displaySettings: { hosts: true },
+    initialView: { kind: "hosts", tabId: DEMO_HOST_TAB },
+    hosts: "allTabs",
+  },
+  "host-helper-setup": {
+    id: "host-helper-setup",
+    surface: "hosts",
+    displaySettings: { hosts: true },
+    hosts: "helperSetup",
+  },
+  "host-single-tab": {
+    id: "host-single-tab",
+    surface: "hosts",
+    displaySettings: { hosts: true },
+    hosts: "singleTab",
+  },
   "shortcut-notice": {
     id: "shortcut-notice",
     surface: "search",

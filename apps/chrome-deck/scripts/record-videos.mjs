@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { glide, pointAndClick, showPointer } from "@browser-deck/screenshot-harness/pointer";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = path.join(root, "docs", "recordings");
@@ -21,6 +22,8 @@ const gifDir = path.join(root, "docs", "gifs");
 const PORT = 4180;
 const base = `http://127.0.0.1:${PORT}/screenshots/index.html`;
 const SIZE = { width: 1600, height: 1150 };
+/** Side panel flows: small enough that the panel's text stays sharp in a 960px GIF. */
+const PANEL_SIZE = { width: 1000, height: 720 };
 
 const pause = (page, ms) => page.waitForTimeout(ms);
 
@@ -33,18 +36,126 @@ async function openScene(page, scene, extra = "") {
   page.readyAt = Date.now();
 }
 
-async function openSidebar(page) {
-  await page.goto(`${base}?scene=sidebar`);
+async function openSidebar(page, scene = "sidebar") {
+  await page.goto(`${base}?scene=${scene}`);
   await page.locator(".cd-sidebar").waitFor();
   await page.locator(".cd-row").first().waitFor();
   page.readyAt = Date.now();
+}
+
+async function dragTo(page, row, target, at) {
+  await glide(page, row, { x: 0.35 });
+  await page.mouse.down();
+  await pause(page, 200);
+  await glide(page, target, at);
+  await pause(page, 500);
+  await page.mouse.up();
+  await pause(page, 1100);
+}
+
+const panelRow = (page, name) => page.locator(".cd-row", { hasText: name });
+const spaceIcon = (page, name) => page.getByTestId("cd-space").and(page.getByLabel(name));
+
+async function openSpaceDialog(page, space, item) {
+  await pointAndClick(page, spaceIcon(page, space), { button: "right" });
+  await pause(page, 700);
+  await pointAndClick(page, page.getByRole("menuitem", { name: item }));
 }
 
 /** Longer than the 150 ms default so the open motion reads on video. */
 const DEMO_TRANSITION_MS = 500;
 
 /** @type {Record<string, (page: import("@playwright/test").Page) => Promise<void>>} */
+const PANEL_FLOWS = {
+  "sidebar-pick": async (page) => {
+    await openSidebar(page);
+    await pause(page, 800);
+    await pointAndClick(page, panelRow(page, "Staging dashboard"), { modifiers: ["Control"] });
+    await pause(page, 600);
+    await pointAndClick(page, panelRow(page, "Release checklist"), { modifiers: ["Control"] });
+    await pause(page, 1800);
+  },
+  "tab-menu": async (page) => {
+    await openSidebar(page);
+    await pause(page, 700);
+    await pointAndClick(page, panelRow(page, "Staging dashboard"), { button: "right" });
+    await page.locator("[data-testid='zen-tab-context-menu']").waitFor();
+    await pause(page, 600);
+    await glide(page, page.locator("[data-testid='zen-reload-menu']"));
+    await pause(page, 1600);
+  },
+  "sidebar-drag": async (page) => {
+    await openSidebar(page);
+    await pause(page, 700);
+    const tab = panelRow(page, "Product roadmap");
+    await dragTo(page, tab, panelRow(page, "Release checklist"), { x: 0.4, y: 0.25 });
+    await dragTo(page, tab, page.locator(".cd-folder-head", { hasText: "Infra" }), { x: 0.4 });
+    await pause(page, 900);
+  },
+  "space-switch": async (page) => {
+    await openSidebar(page);
+    await pause(page, 900);
+    for (const space of ["Personal", "Research", "Work"]) {
+      await pointAndClick(page, spaceIcon(page, space));
+      await pause(page, 1500);
+    }
+  },
+  "space-theme": async (page) => {
+    await openSidebar(page);
+    await pause(page, 700);
+    await openSpaceDialog(page, "Work", "Change theme…");
+    await pause(page, 700);
+    const wheel = page.getByTestId("zen-color-wheel");
+    await glide(page, wheel, { x: 0.3, y: 0.4 });
+    await page.mouse.down();
+    for (const at of [
+      { x: 0.3, y: 0.62 },
+      { x: 0.45, y: 0.75 },
+      { x: 0.62, y: 0.68 },
+    ]) {
+      await glide(page, wheel, at);
+    }
+    await page.mouse.up();
+    await pause(page, 600);
+    for (const texture of ["lines", "grain"]) {
+      await glide(page, page.getByTestId(`zen-texture-${texture}`));
+      await page.getByTestId(`zen-texture-${texture}`).check();
+      await pause(page, 900);
+    }
+    await pointAndClick(page, page.getByRole("button", { name: "Save" }));
+    await pause(page, 1800);
+  },
+  "icon-picker": async (page) => {
+    await openSidebar(page);
+    await pause(page, 700);
+    await openSpaceDialog(page, "Work", "Change icon…");
+    await page.locator("[data-testid^='zen-icon-lucide:']").first().waitFor();
+    await pause(page, 900);
+    await page.keyboard.type("rocket", { delay: 150 });
+    await pause(page, 900);
+    await pointAndClick(page, page.getByTestId("zen-icon-lucide:rocket"));
+    await pause(page, 1800);
+  },
+  "copy-links": async (page) => {
+    await openSidebar(page, "sidebar-notes");
+    await pause(page, 700);
+    for (const name of ["Release checklist", "Staging dashboard"]) {
+      await pointAndClick(page, panelRow(page, name), { modifiers: ["Control"] });
+      await pause(page, 400);
+    }
+    await panelRow(page, "Staging dashboard").click({ button: "right" });
+    await pause(page, 500);
+    await pointAndClick(page, page.getByTestId("zen-copy-links-menu"));
+    await pause(page, 500);
+    await pointAndClick(page, page.getByRole("textbox", { name: "Notes" }));
+    await page.keyboard.press("ControlOrMeta+v");
+    await pause(page, 2200);
+  },
+};
+
+/** @type {Record<string, (page: import("@playwright/test").Page) => Promise<void>>} */
 const FLOWS = {
+  ...PANEL_FLOWS,
   "overlay-open": async (page) => {
     // Keep the load: the entrance motion is the subject.
     page.readyAt = Date.now();
@@ -112,27 +223,6 @@ const FLOWS = {
     await pause(page, 1800);
     await page.locator("button[aria-label='Close active timers']").click();
     await pause(page, 1200);
-  },
-  "sidebar-pick": async (page) => {
-    await openSidebar(page);
-    await pause(page, 800);
-    await page
-      .locator(".cd-row", { hasText: "Architecture guide" })
-      .click({ modifiers: ["Control"] });
-    await pause(page, 800);
-    await page
-      .locator(".cd-row", { hasText: "Release checklist" })
-      .click({ modifiers: ["Control"] });
-    await pause(page, 1800);
-  },
-  "tab-menu": async (page) => {
-    await openSidebar(page);
-    await pause(page, 700);
-    await page.locator(".cd-row", { hasText: "Staging dashboard" }).click({ button: "right" });
-    await page.locator("[data-testid='zen-tab-context-menu']").waitFor();
-    await pause(page, 600);
-    await page.locator("[data-testid='zen-reload-menu']").hover();
-    await pause(page, 1600);
   },
   "settings-scroll": async (page) => {
     await page.goto(`${base}?scene=display-settings`);
@@ -268,7 +358,7 @@ function toMp4(video, mp4, trimSeconds) {
       "-i",
       video,
       "-vf",
-      "fps=30,scale=1600:-2:flags=lanczos",
+      "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2",
       "-c:v",
       "libx264",
       "-preset",
@@ -332,11 +422,15 @@ try {
   const browser = await chromium.launch();
   for (const name of names) {
     const dir = mkdtempSync(path.join(tmpdir(), "chrome-deck-record-"));
+    const inPanel = name in PANEL_FLOWS;
+    const size = inPanel ? PANEL_SIZE : SIZE;
     const context = await browser.newContext({
       colorScheme: "dark",
-      viewport: SIZE,
-      recordVideo: { dir, size: SIZE },
+      viewport: size,
+      recordVideo: { dir, size },
+      permissions: ["clipboard-read", "clipboard-write"],
     });
+    if (inPanel) await context.addInitScript(showPointer);
     const startedAt = Date.now();
     const page = await context.newPage();
     await FLOWS[name](page);

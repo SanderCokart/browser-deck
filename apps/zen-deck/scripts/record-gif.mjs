@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { glide, pointAndClick, showPointer } from "@browser-deck/screenshot-harness/pointer";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = path.join(root, "docs", "gifs");
@@ -41,8 +42,86 @@ async function playOpenClose(page, kind) {
   await pause(page, DEMO_TRANSITION_MS + 400);
 }
 
+/** Types over what is in the search field, letter by letter. */
+async function search(page, query) {
+  await page.locator("[data-testid='zen-search-input']").fill("");
+  await page.keyboard.type(query, { delay: 170 });
+}
+
+/** Picks a colour in the settings beside the search: a hue, then its shade. */
+async function pickColor(page, label, { hue, shade }) {
+  // Pickr replaces the button's own label, so it is found by the printed one.
+  const field = page.getByTestId("zen-theme-colors").locator("> div", { hasText: label });
+  await pointAndClick(page, field.locator("button").first());
+  const picker = page.locator(".pcr-app.visible");
+  await pause(page, 400);
+  for (const [part, at] of [
+    [picker.locator(".pcr-color-chooser"), { x: hue }],
+    [picker.locator(".pcr-color-palette"), shade],
+  ]) {
+    await glide(page, part, at);
+    await page.mouse.down();
+    await page.mouse.up();
+    await pause(page, 700);
+  }
+  await page.keyboard.press("Escape");
+  await pause(page, 500);
+}
+
+/** Flows about settings and controls, where the pointer is part of the story. */
+/** @type {Record<string, (page: import("@playwright/test").Page) => Promise<void>>} */
+const POINTER_FLOWS = {
+  "display-colors": async (page) => {
+    await openScene(page, "search-beside-settings");
+    await pause(page, 700);
+    await pickColor(page, "Accent", { hue: 0.5, shade: { x: 0.75, y: 0.2 } });
+    await pickColor(page, "Frame", { hue: 0.6, shade: { x: 0.45, y: 0.8 } });
+    await pickColor(page, "Panels", { hue: 0.6, shade: { x: 0.4, y: 0.68 } });
+    await pause(page, 1400);
+  },
+  "folder-groups": async (page) => {
+    await openScene(page, "search-beside-settings");
+    const folders = page.getByTestId("zen-groupFolders");
+    await folders.scrollIntoViewIfNeeded();
+    page.readyAt = Date.now();
+    await pause(page, 1200);
+    for (const toggle of [folders, folders, page.getByTestId("zen-groupSubfolders")]) {
+      await pointAndClick(page, toggle);
+      await pause(page, 1500);
+    }
+    await pause(page, 600);
+  },
+  "timers-from-search": async (page) => {
+    await openScene(page, "concept-dev");
+    await pause(page, 700);
+    await pointAndClick(page, page.getByTestId("zen-current-tab").getByTestId("zen-timer-button"));
+    await page.getByPlaceholder("tomorrow at 9am, 1d 30m, or every 25 minutes").waitFor();
+    await pause(page, 500);
+    await page.keyboard.type("friday at 5pm", { delay: 120 });
+    await pause(page, 700);
+    await page.keyboard.press("Enter");
+    await pause(page, 1000);
+    await pointAndClick(page, page.locator("button[aria-label='Show active timers']"));
+    await page.getByText("Active timers").waitFor();
+    await pause(page, 2000);
+  },
+};
+
 /** @type {Record<string, (page: import("@playwright/test").Page) => Promise<void>>} */
 const FLOWS = {
+  ...POINTER_FLOWS,
+  "search-omnibar": async (page) => {
+    await page.goto(`${base}?scene=concept-dev&transition=zoom&ms=${DEMO_TRANSITION_MS}`);
+    await page.locator("[data-omnibar-stage='open']").waitFor();
+    page.readyAt = Date.now();
+    await pause(page, 900);
+    for (const query of ["release", "docs.example.com", "@call"]) {
+      await search(page, query);
+      await pause(page, 1300);
+    }
+    await page.locator("[data-testid='zen-search-input']").fill("");
+    await pause(page, 1300);
+  },
   "organize-tabs": async (page) => {
     await openScene(page, "concept-dev");
     await pause(page, 900);
@@ -236,6 +315,7 @@ try {
       viewport: SIZE,
       recordVideo: { dir, size: SIZE },
     });
+    if (name in POINTER_FLOWS) await context.addInitScript(showPointer);
     const startedAt = Date.now();
     const page = await context.newPage();
     await FLOWS[name](page);

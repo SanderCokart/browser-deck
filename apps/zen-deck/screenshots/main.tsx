@@ -122,6 +122,22 @@ function HarnessApp() {
     return <PopupFrame>{search}</PopupFrame>;
   }
 
+  if (scene.settingsBeside) {
+    return (
+      <div class="flex h-full">
+        <div class="min-w-0 flex-1">
+          <FakeZenChrome>{search}</FakeZenChrome>
+        </div>
+        <div
+          class="w-[560px] shrink-0 overflow-y-auto border-l border-white/15"
+          data-harness-settings
+        >
+          <DisplaySettingsApp />
+        </div>
+      </div>
+    );
+  }
+
   return <FakeZenChrome>{search}</FakeZenChrome>;
 }
 
