@@ -130,6 +130,6 @@ Keep `LEGACY_RELEASES_REPO` and the legacy download prefix in the updater
 and `zenUpdate`: 5.6.1+ installs and older notes rely on them. Installs on
 5.6.0 or older only accept the old name and update by hand.
 
-Chrome Deck **beta** (unpacked, `feature/monorepo` only): `pnpm build:chrome-beta`
-writes `chrome-deck/` (Load unpacked) and `chrome-deck.zip` at the repo root.
-Do not land those artifacts on `main`.
+To try an unreleased build, run `pnpm build` in the app and load its
+`.output/` folder (Chrome Deck: `apps/chrome-deck/.output/chrome-mv3`, Load
+unpacked). Build output is never committed; only a release gets a zip.

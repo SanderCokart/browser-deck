@@ -78,8 +78,15 @@ bridge protocol is unchanged (1).
 - README screenshots do not show the ⇄ button yet (`CHROME_BASE` in
   `screenshots/scenes.ts` keeps `hosts` off).
 - Next: the user confirms the certificate on Windows, then macOS, then the
-  notes. The tracked `chrome-deck/` beta build was not refreshed: run
-  `pnpm build:chrome-beta`.
+  notes.
+
+## Builds (2026-12-24)
+
+- The tracked root `chrome-deck/` build, its zip and `build:chrome-beta` are
+  gone. Load `apps/chrome-deck/.output/chrome-mv3` instead. Chrome sees the
+  new path as another extension, with its own empty storage.
+- The old `.prettierignore` also hid `apps/chrome-deck`: 71 files there are
+  not formatted yet, so the hook reformats the ones it covers when touched.
 
 ## Menu density in Chrome Deck (2026-12-24)
 
@@ -89,8 +96,8 @@ bridge protocol is unchanged (1).
 - Search menus follow the display font size, the side panel does not, so
   they only match at the default 14px.
 - Checked in the screenshot harness, not in real Chrome; the status, space
-  and tag menus were not looked at. README screenshots and the tracked
-  `chrome-deck/` build still show the old menus.
+  and tag menus were not looked at. README screenshots still
+  show the old menus.
 - `pnpm check` fails here on `ForgeIssueNavigator.test.tsx`: `framer-motion`
   cannot find `react`. Not looked into; no dependency was changed.
 
