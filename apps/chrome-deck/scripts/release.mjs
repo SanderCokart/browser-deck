@@ -404,7 +404,11 @@ function main() {
   assertGitHubCli();
 
   releaseStep = "version bump";
-  run("Bumping package version", "pnpm", ["version", newVersion, "--no-git-tag-version"]);
+  // The version can be raised beforehand, so screenshots already show it.
+  const bumps = newVersion !== oldVersion;
+  if (bumps) {
+    run("Bumping package version", "pnpm", ["version", newVersion, "--no-git-tag-version"]);
+  }
   releaseStep = "build";
   run("Building extension", "pnpm", ["run", "build"]);
   releaseStep = "zip";
@@ -431,9 +435,11 @@ function main() {
   }
 
   releaseStep = "release commit";
-  run("Staging version files", "git", ["add", packagePath], { shell: false });
-  run("Committing version bump", "git", ["commit", "-m", `Release ${tagName}`], { shell: false });
-  versionCommitted = true;
+  if (bumps) {
+    run("Staging version files", "git", ["add", packagePath], { shell: false });
+    run("Committing version bump", "git", ["commit", "-m", `Release ${tagName}`], { shell: false });
+    versionCommitted = true;
+  }
 
   releaseStep = "tag";
   run("Tagging release commit", "git", ["tag", "-a", tagName, "-m", `Release ${tagName}`], {
