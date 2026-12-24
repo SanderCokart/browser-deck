@@ -196,6 +196,21 @@ export const hostHelperSetupSchema = v.object({
   command: v.string(),
 });
 
+/**
+ * The certificates that let the Chrome helper tell tabs apart on HTTPS, by the
+ * hostnames that tabs route on their own.
+ */
+export const hostCertificatesSchema = v.object({
+  /** False where the helper cannot make the system trust one yet: anywhere but Windows. */
+  supported: v.boolean(),
+  /** Trusted, so HTTPS works in the tab. */
+  installed: v.array(v.string()),
+  /** Not trusted yet: HTTPS to these is blocked in the tabs that route them. */
+  missing: v.array(v.string()),
+  /** Still trusted, though no tab routes them anymore. */
+  unused: v.array(v.string()),
+});
+
 /** Every host override proxy's status, plus the file the proxies log failures to. */
 export const hostProxyReportSchema = v.object({
   logPath: v.fallback(v.string(), ""),
@@ -204,11 +219,16 @@ export const hostProxyReportSchema = v.object({
   problem: v.optional(v.string()),
   /** Present while Chrome can only route plain HTTP, because the helper is not set up. */
   helperSetup: v.optional(hostHelperSetupSchema),
+  /** Chrome only: HTTPS routes of a single tab are decrypted on this computer. */
+  decryptsTabRoutes: v.optional(v.boolean()),
+  /** Absent while the helper does not run. */
+  certificates: v.optional(hostCertificatesSchema),
 });
 
 /** One tab's own host override groups, for the view of every tab's routes. */
 export const tabHostOverridesSchema = v.object({
   tabId: tabIdSchema,
+  domId: optionalDomIdSchema,
   groups: hostOverrideListSchema,
 });
 
@@ -415,11 +435,15 @@ export const extensionRequestSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("getHostOverrides"),
-    tabId: tabIdSchema,
+    /** Chrome Deck sends `deckTabId` instead for a Deck tab with no live tab. */
+    tabId: optionalTabIdSchema,
+    deckTabId: optionalDomIdSchema,
   }),
   v.object({
     type: v.literal("setHostOverrides"),
-    tabId: tabIdSchema,
+    /** Chrome Deck sends `deckTabId` instead for a Deck tab with no live tab. */
+    tabId: optionalTabIdSchema,
+    deckTabId: optionalDomIdSchema,
     groups: hostOverrideListSchema,
   }),
   v.object({
@@ -437,13 +461,18 @@ export const extensionRequestSchema = v.variant("type", [
   }),
   v.object({
     type: v.literal("getSeenHosts"),
-    tabId: tabIdSchema,
+    /** Chrome Deck sends `deckTabId` instead for a Deck tab with no live tab. */
+    tabId: optionalTabIdSchema,
+    deckTabId: optionalDomIdSchema,
   }),
   v.object({
     type: v.literal("openHostOverridesPopup"),
     /** Left out to see every tab's routes when no tab is focused. */
     tabId: v.optional(tabIdSchema),
+    deckTabId: optionalDomIdSchema,
   }),
+  v.object({ type: v.literal("trustHostCertificates") }),
+  v.object({ type: v.literal("removeHostCertificates") }),
   v.object({
     type: v.literal("getTabZoom"),
   }),
@@ -733,7 +762,10 @@ export const omnibarViewSchema = v.variant("kind", [
     tabId: v.union([tabIdSchema, v.pipe(v.string(), v.minLength(1))]),
   }),
   /** Without a tab it lists the global routes and every tab's own routes. */
-  v.object({ kind: v.literal("hosts"), tabId: v.optional(tabIdSchema) }),
+  v.object({
+    kind: v.literal("hosts"),
+    tabId: v.optional(v.union([tabIdSchema, v.pipe(v.string(), v.minLength(1))])),
+  }),
   /** The search itself, opened with a query already typed. */
   v.object({ kind: v.literal("search"), query: v.string() }),
 ]);
@@ -789,6 +821,8 @@ export const EXTENSION_REQUEST_TYPES = [
   "getAllTabHostOverrides",
   "getSeenHosts",
   "openHostOverridesPopup",
+  "trustHostCertificates",
+  "removeHostCertificates",
   "hideOmnibar",
   "getTabZoom",
   "getUpdateStatus",
@@ -859,6 +893,7 @@ export type TrafficLight = (typeof TRAFFIC_LIGHTS)[number];
 export type HostOverrideGroup = v.InferOutput<typeof hostOverrideGroupSchema>;
 export type HostProxyStatus = v.InferOutput<typeof hostProxyStatusSchema>;
 export type HostHelperSetup = v.InferOutput<typeof hostHelperSetupSchema>;
+export type HostCertificates = v.InferOutput<typeof hostCertificatesSchema>;
 export type HostProxyReport = v.InferOutput<typeof hostProxyReportSchema>;
 export type TabHostOverrides = v.InferOutput<typeof tabHostOverridesSchema>;
 export type SeenHost = v.InferOutput<typeof seenHostSchema>;
@@ -914,6 +949,8 @@ export type ExtensionSuccessMap = {
   getAllTabHostOverrides: TabHostOverrides[];
   getSeenHosts: SeenHost[];
   openHostOverridesPopup: void;
+  trustHostCertificates: HostProxyReport;
+  removeHostCertificates: HostProxyReport;
   hideOmnibar: void;
   /** The zoom factor of the sender tab (1 is 100%); 1 for a sender that is not a tab. */
   getTabZoom: number;
@@ -1086,6 +1123,8 @@ export function parseExtensionSuccess<T extends ExtensionRequestType>(
     case "setGlobalHostOverrides":
       return v.parse(hostOverrideListSchema, value) as ExtensionSuccessMap[T];
     case "getHostProxyStatus":
+    case "trustHostCertificates":
+    case "removeHostCertificates":
       return v.parse(hostProxyReportSchema, value) as ExtensionSuccessMap[T];
     case "getAllTabHostOverrides":
       return v.parse(v.array(tabHostOverridesSchema), value) as ExtensionSuccessMap[T];

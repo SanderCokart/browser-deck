@@ -1,6 +1,9 @@
 import packageJson from "@/package.json";
 import type { DisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
-import type { ExtensionRequest, SearchSnapshot } from "@browser-deck/deck/shared/messaging/protocol";
+import type {
+  ExtensionRequest,
+  SearchSnapshot,
+} from "@browser-deck/deck/shared/messaging/protocol";
 import type { HostOverrideGroup, TabInfo } from "@browser-deck/deck/shared/types";
 import {
   DEMO_FOLDERS,
@@ -78,7 +81,9 @@ export function installBrowserMock(
         if (message.tabId === undefined) return fallbackTab(0);
         return snapshot.tabs.find((tab) => tab.id === message.tabId) ?? fallbackTab(message.tabId);
       case "getHostOverrides":
-        return otherTabOverrides.find((entry) => entry.tabId === message.tabId)?.groups ?? tabGroups;
+        return (
+          otherTabOverrides.find((entry) => entry.tabId === message.tabId)?.groups ?? tabGroups
+        );
       case "getGlobalHostOverrides":
         return globalGroups;
       case "setHostOverrides": {
@@ -94,6 +99,8 @@ export function installBrowserMock(
         globalGroups = message.groups as HostOverrideGroup[];
         return globalGroups;
       case "getHostProxyStatus":
+      case "trustHostCertificates":
+      case "removeHostCertificates":
         return DEMO_PROXY_REPORT;
       case "getAllTabHostOverrides":
         return otherTabOverrides.map(({ tabId, groups }) => ({

@@ -972,7 +972,7 @@ export function TabSidebar() {
             todos: true,
             timers: true,
             statusColors: true,
-            hosts: false,
+            hosts: true,
             rename: true,
             reload: true,
             deckFolders: true,
@@ -1003,7 +1003,12 @@ export function TabSidebar() {
                 },
               }
             : {})}
-          onOpenHostOverrides={() => undefined}
+          onOpenHostOverrides={(key) => {
+            setMenu(null);
+            void sendExtensionMessage({ type: "openHostOverridesPopup", ...tabRef(key) }).catch(
+              warn("could not open the host overrides"),
+            );
+          }}
           // Todo and status leave the menu open, so both can be set at once.
           onSetTodo={(status) => {
             if (menuKey === undefined) return;

@@ -115,6 +115,8 @@ export function installBrowserMock(
       case "setGlobalHostOverrides":
         return message.groups;
       case "getHostProxyStatus":
+      case "trustHostCertificates":
+      case "removeHostCertificates":
         return { logPath: "", proxies: [] };
       case "getFolders":
         return DEMO_FOLDERS;

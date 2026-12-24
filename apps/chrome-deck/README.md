@@ -935,16 +935,38 @@ opens the connection. The editor walks you through it while a route is on:
 3. **Connect**: TabDeck restarts once and the editor says **Proxy running**.
 
 From then on Chrome starts the helper by itself while a route is on and stops
-it when the last one is off or Chrome quits. It never decrypts your traffic
-and has nothing to do with AI agents. To remove it, run the downloaded file
-with `uninstall` instead of `install <id>`.
+it when the last one is off or Chrome quits. It has nothing to do with AI
+agents. To remove it, run the downloaded file with `uninstall` instead of
+`install <id>`.
+
+**One tab or all tabs.** A route is for **Only this tab** or for all tabs, so
+one tab can show staging while another shows production. A tab keeps its own
+routes while it is unloaded, after Chrome restarts, and when you reopen it.
+Routes of a single tab always need the helper.
+
+**What a single-tab route means for `https://`.** Chrome does not tell a proxy
+which tab a request is from, and shares connections between tabs. So for the
+hostnames you route in a single tab, the helper decrypts the traffic on your
+computer, picks the tab's server and encrypts it again:
+
+- It can technically read everything sent to those hostnames, **including
+  passwords and login cookies**, in every tab that opens them. It does nothing
+  with it: nothing is saved, logged or sent anywhere but that site's server.
+- Chrome accepts this only after you click **Trust certificate…** and confirm it
+  in Windows. The certificate is made on your computer, is valid for those
+  hostnames only and lasts 90 days. **Remove certificate…** takes it away.
+- Its key stays in your Windows account's own folder. A program that can read
+  that folder could pretend to be those sites on this computer.
+- The helper checks the real server's certificate itself, and refuses a server
+  whose certificate is not valid.
+- Other websites are never decrypted, and neither are hostnames that you only
+  route for all tabs.
+- This is Windows only for now. Elsewhere, single-tab routes do `http://`.
 
 Good to know:
 
-- **Routes apply to every tab.** Zen Deck can route a single tab; Chrome does
-  not tell an extension which tab a request comes from.
-- **A route that cannot work does not load** (`ERR_PROXY_CONNECTION_FAILED`),
-  instead of quietly reaching the real server. Turn the route off to go back
+- **A route that cannot work does not load** (`ERR_PROXY_CONNECTION_FAILED`, or
+  `ERR_BLOCKED_BY_CLIENT` for a single tab), instead of quietly reaching the real server. Turn the route off to go back
   to normal.
 - **Some dev servers need the helper for `http://` too.** Without it, a server
   is asked for the whole address, which nginx handles but Vite does
@@ -952,6 +974,11 @@ Good to know:
 - **While a route is on, Deck decides Chrome's proxy.** Hosts you did not
   route connect directly, so a company or system proxy is skipped until every
   route is off. If another extension controls the proxy, the editor says so.
+- **A link that opens a new tab does not take a single tab's routes along.** A
+  site's service worker and shared workers do not follow them either, and sites
+  that ask for a client certificate do not work in it.
+- A single-tab route for `*.example.com` covers one level over `https://`:
+  `a.example.com`, not `a.b.example.com`.
 - `localhost` and `*.localhost` cannot be routed: Chrome never sends them to
   a proxy.
 - Incognito windows use the routes only with **Allow in Incognito** on.
@@ -1047,8 +1074,9 @@ limit:
   its override) the stock New Tab page; the popup stands in there.
 - Deck names do not appear in Chrome's tab strip — Chrome has no API for
   that. Titles there are the pages' own.
-- [Host overrides](#host-overrides) apply to every tab, never to one, and
-  need a one-time helper install for `https://`.
+- [Host overrides](#host-overrides) need a one-time helper install for
+  `https://` and for routes of a single tab, whose `https://` traffic the
+  helper decrypts on your computer (Windows only for now).
 - AI-agent (MCP) control runs through the separate `chrome-mcp` server,
   opt-in in Settings (Dev preset) with a token; nothing connects until
   you pair it.
@@ -1068,6 +1096,7 @@ pnpm build              # .output/chrome-mv3 → chrome://extensions → Load un
 pnpm dev                # live-reloading dev build
 pnpm check              # tsc + eslint + vitest
 pnpm verify:commands    # the `>` commands, end-to-end in real Chromium (Playwright)
+pnpm verify:host-tabs   # host overrides of a single tab, in two tabs at once; changes nothing on the computer
 pnpm verify:hosts       # host overrides end-to-end: Chrome alone, then with the installed helper
 pnpm verify:mcp         # chrome-mcp end-to-end: real extension + spawned server over stdio
 ```

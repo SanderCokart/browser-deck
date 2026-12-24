@@ -4,8 +4,8 @@ import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
 const REFUSED = "PROXY 127.0.0.1:1";
 
 /**
- * The PAC script that routes the enabled groups' hostnames and sends everything
- * else straight out. Undefined when no group is on.
+ * The PAC script that routes hostnames and sends everything else straight out.
+ * Undefined when there is nothing to route.
  *
  * With the helper running, all routed traffic goes to its loopback port. Without
  * it, Chrome itself can only do plain HTTP: naming the group's IP as the "proxy"
@@ -16,10 +16,15 @@ const REFUSED = "PROXY 127.0.0.1:1";
  * There is no `DIRECT` fallback for a routed name: when a route cannot work the
  * page fails to load instead of silently reaching the server the user meant to
  * avoid.
+ *
+ * @param tabHostnames Names that only some tabs route. The script cannot see the
+ *   tab, so all of their traffic goes to the helper, which can. Without a helper
+ *   they are left alone here: rules block them in the tabs that route them.
  */
 export function buildHostOverridePac(
   groups: readonly HostOverrideGroup[],
   helperPort?: number,
+  tabHostnames: readonly string[] = [],
 ): string | undefined {
   const routes = groups
     .filter((group) => group.enabled)
@@ -27,6 +32,9 @@ export function buildHostOverridePac(
       const address = ip.includes(":") ? `[${ip}]` : ip;
       return hostnames.map((name): [string, string] => [name, address]);
     });
+  if (helperPort) {
+    routes.push(...tabHostnames.map((name): [string, string] => [name, "helper"]));
+  }
   if (routes.length === 0) {
     return undefined;
   }

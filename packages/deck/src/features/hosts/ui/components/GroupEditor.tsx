@@ -3,7 +3,7 @@ import {
   parseHostOverrideDraft,
   type HostOverrideScope,
 } from "../../model/host-override";
-import { primaryButtonClass, secondaryButtonClass } from "../lib/styles";
+import { editorClass, primaryButtonClass, secondaryButtonClass } from "../lib/styles";
 import type { HostOverrideGroup } from "../../../../shared/types";
 import { cn } from "@browser-deck/ui/cn";
 import { Segmented } from "@browser-deck/ui/primitives/Segmented";
@@ -64,7 +64,7 @@ export function GroupEditor({
   return (
     <form
       data-host-editor
-      class="zs-well flex flex-col gap-[var(--zen-space-2)] rounded-[var(--zs-r-lcd)] p-[var(--zen-space-2)]"
+      class={editorClass}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -77,7 +77,7 @@ export function GroupEditor({
         }
       }}
     >
-      <div class="flex flex-wrap items-end gap-[var(--zen-space-2)]">
+      <div class="flex flex-wrap items-end gap-[var(--zen-space-4)]">
         <TextField
           class="min-w-0 flex-[1.4_1_9em]"
           label="Label"

@@ -1,8 +1,13 @@
 import { motion, type Transition } from "motion/react";
 import { hostnameOf } from "../../model/host-override";
 import { HostOverview } from "./HostOverview";
-import type { HostOverrideGroup, TabHostOverrides, TabInfo } from "../../../../shared/types";
-import { formatTabDisplayTitle } from "../../../../shared/types";
+import type {
+  HostOverrideGroup,
+  TabHostOverrides,
+  TabInfo,
+  TabKey,
+} from "../../../../shared/types";
+import { formatTabDisplayTitle, itemKey } from "../../../../shared/types";
 import { ChevronDownIcon } from "@browser-deck/ui/primitives/ChevronDownIcon";
 
 /** The spring tab cards move on when the viewed tab changes, close to the todo reorder feel. */
@@ -12,18 +17,18 @@ export const HOST_SWAP_TRANSITION: Transition = { type: "spring", stiffness: 380
  * Shared between a tab's card in "Other tabs" and the header card, so the
  * card visibly travels between the two when the viewed tab changes.
  */
-export function hostTabLayoutId(tabId: number): string {
-  return `host-tab-${tabId}`;
+export function hostTabLayoutId(tab: TabKey): string {
+  return `host-tab-${tab}`;
 }
 
 export interface OtherTabsSectionProps {
   /** Tabs other than the one being viewed, each with its own routes. */
   entries: readonly TabHostOverrides[];
-  /** What the background knows about each tab, by ID; a tab still loading has no entry. */
-  tabs: ReadonlyMap<number, TabInfo>;
+  /** What the background knows about each tab, by its key; a tab still loading has no entry. */
+  tabs: ReadonlyMap<TabKey, TabInfo>;
   /** Switches the view to that tab's routes. */
-  onSelectTab: (tabId: number) => void;
-  onToggle: (tabId: number, group: HostOverrideGroup, enabled: boolean) => void;
+  onSelectTab: (tab: TabKey) => void;
+  onToggle: (tab: TabKey, group: HostOverrideGroup, enabled: boolean) => void;
   /** "Other tabs" beside a viewed tab; "Tabs" when the popup has none. */
   title?: string;
 }
@@ -46,24 +51,26 @@ export function OtherTabsSection({
   return (
     <section class="flex flex-col gap-[var(--zen-space-2)]" data-testid="zen-hosts-other-tabs">
       <span class="text-zen-subtle text-[length:var(--zen-text-sm)]">{title}</span>
-      {entries.map(({ tabId, groups }) => {
-        const tab = tabs.get(tabId);
+      {entries.map((entry) => {
+        const { groups } = entry;
+        const key = itemKey(entry);
+        const tab = tabs.get(key);
         const title = tab ? formatTabDisplayTitle(tab) : "Loading tab…";
         const details = tab
           ? [tab.workspaceName, hostnameOf(tab.url) || tab.url].filter(Boolean).join(" · ")
           : "";
         return (
           <motion.div
-            key={tabId}
+            key={key}
             layout="position"
-            layoutId={hostTabLayoutId(tabId)}
-            className="zs-well flex flex-col gap-[var(--zen-space-1)] rounded-[var(--zs-r-lcd)] p-[var(--zen-space-2)]"
+            layoutId={hostTabLayoutId(key)}
+            className="zs-well flex flex-col gap-[var(--zen-space-2)] rounded-[var(--zs-r-lcd)] p-[var(--zen-space-3)]"
           >
             <button
               type="button"
               class="flex w-full cursor-pointer items-center gap-[var(--zen-space-2)] border-0 bg-transparent p-0 text-left font-[inherit] text-[length:var(--zen-text-sm)] text-inherit"
               aria-label={`Show routes for ${title}`}
-              onClick={() => onSelectTab(tabId)}
+              onClick={() => onSelectTab(key)}
             >
               {tab?.favIconUrl ? (
                 <img
@@ -86,7 +93,7 @@ export function OtherTabsSection({
                 readOnly
                 tabGroups={groups}
                 globalGroups={[]}
-                onToggle={(_scope, group, enabled) => onToggle(tabId, group, enabled)}
+                onToggle={(_scope, group, enabled) => onToggle(key, group, enabled)}
               />
             </div>
           </motion.div>

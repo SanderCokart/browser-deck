@@ -48,20 +48,20 @@ export function HelperSetupCard({ setup, onOpenWindow }: HelperSetupCardProps) {
 
   return (
     <section
-      class="zs-well flex flex-col gap-[var(--zen-space-2)] rounded-[var(--zs-r-lcd)] p-[var(--zen-space-3)] text-[length:var(--zen-text-sm)]"
+      class="zs-well flex flex-col gap-[var(--zen-space-3)] rounded-[var(--zs-r-lcd)] p-[var(--zen-space-4)] text-[length:var(--zen-text-sm)]"
       aria-label="Set up HTTPS"
     >
       <p class="m-0">
         {setup.outdated ? (
           <>
             <strong>Update the helper.</strong> The installed one is from another TabDeck version,
-            so only <code>http://</code> addresses are routed.
+            so only <code>http://</code> routes for all tabs work.
           </>
         ) : (
           <>
-            <strong>http:// routes work now.</strong> Chrome needs a small helper for{" "}
-            <code>https://</code>, WebSockets and some dev servers, such as Vite. Until you install
-            it, routed https pages do not load.
+            <strong>http:// routes for all tabs work now.</strong> Chrome needs a small helper for{" "}
+            <code>https://</code>, WebSockets, some dev servers, such as Vite, and routes of a
+            single tab. Until you install it, those pages do not load.
           </>
         )}
       </p>
@@ -70,14 +70,15 @@ export function HelperSetupCard({ setup, onOpenWindow }: HelperSetupCardProps) {
           Set up HTTPS…
         </button>
       ) : (
-        <ol class="m-0 flex list-decimal flex-col gap-[var(--zen-space-2)] pl-[var(--zen-space-4)]">
+        <ol class="m-0 flex list-decimal flex-col gap-[var(--zen-space-3)] pl-[calc(var(--zen-space-6)*1.25)]">
           <li>
             <button type="button" class={primaryButtonClass} onClick={allowAndDownload}>
               Allow and download
             </button>
             {refused && (
               <p class="text-zen-danger m-0" role="alert">
-                Chrome did not allow it. Without that permission only http:// is routed.
+                Chrome did not allow it. Without that permission only http:// is routed, for all
+                tabs.
               </p>
             )}
           </li>

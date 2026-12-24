@@ -5,7 +5,12 @@
  */
 import { tabValueHub } from "@/features/deck/background/tab-values";
 import { browserDeckStoreAreas } from "./store";
-import { browserDeckChromePort, createDeckAdapter, type DeckAdapter } from "./adapter";
+import {
+  browserDeckChromePort,
+  createDeckAdapter,
+  type DeckAdapter,
+  type DeckAdapterDeps,
+} from "./adapter";
 import { findTabByChromeId, isPlaceholderUrl, type DeckEvent } from "../model/reducer";
 import { isDeckNewTabTab } from "@/features/search/deck-new-tab";
 import type { DeckModel } from "../model/schema";
@@ -21,14 +26,35 @@ export function onDeckChanged(listener: () => void): void {
   changeListeners.add(listener);
 }
 
+/** What host overrides do around a Deck tab's life. */
+export interface DeckTabHooks {
+  /** Holds a tab blank until it is ready for its page (see `DeckAdapterDeps`). */
+  beforeLoad: NonNullable<DeckAdapterDeps["beforeLoad"]>;
+  /** The tab was closed for good, and its values are about to go. */
+  beforeForget(deckTabId: string): Promise<void>;
+}
+
+let tabHooks: DeckTabHooks | undefined;
+
+export function setDeckTabHooks(hooks: DeckTabHooks): void {
+  tabHooks = hooks;
+}
+
+function notifyDeckChanged(): void {
+  for (const listener of changeListeners) listener();
+}
+
 export function deckAdapter(): DeckAdapter {
   adapter ??= createDeckAdapter({
     areas: browserDeckStoreAreas(),
     chrome: browserDeckChromePort(),
-    onChange: () => {
-      for (const listener of changeListeners) listener();
+    onChange: notifyDeckChanged,
+    forgetTabValues: async (deckTabId) => {
+      await tabHooks?.beforeForget(deckTabId);
+      await tabValueHub.forget(deckTabId);
+      notifyDeckChanged();
     },
-    forgetTabValues: (deckTabId) => tabValueHub.forget(deckTabId),
+    beforeLoad: async (deckTabId) => tabHooks?.beforeLoad(deckTabId),
   });
   return adapter;
 }

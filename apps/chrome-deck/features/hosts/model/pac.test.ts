@@ -66,3 +66,23 @@ describe("buildHostOverridePac", () => {
     expect(buildHostOverridePac([group(["app.acme.dev"], "10.0.0.1", false)])).toBeUndefined();
   });
 });
+
+describe("buildHostOverridePac for names that only some tabs route", () => {
+  const run = (script: string | undefined, host: string) =>
+    (new Function(`${script}; return FindProxyForURL;`)() as (url: string, host: string) => string)(
+      `https://${host}/`,
+      host,
+    );
+
+  it("sends every tab's traffic for them to the helper", () => {
+    const script = buildHostOverridePac([], 4000, ["app.acme.dev", "*.shop.test"]);
+    expect(run(script, "app.acme.dev")).toBe("PROXY 127.0.0.1:4000");
+    expect(run(script, "a.shop.test")).toBe("PROXY 127.0.0.1:4000");
+    expect(run(script, "acme.dev")).toBe("DIRECT");
+  });
+
+  it("leaves them alone without the helper", () => {
+    expect(buildHostOverridePac([], undefined, ["app.acme.dev"])).toBeUndefined();
+    expect(run(buildHostOverridePac(groups, undefined, ["x.dev"]), "x.dev")).toBe("DIRECT");
+  });
+});

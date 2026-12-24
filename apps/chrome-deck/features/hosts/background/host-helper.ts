@@ -3,12 +3,14 @@ import {
   HOST_HELPER_NAME,
   HOST_HELPER_PROTOCOL_VERSION,
   hostHelperReportSchema,
+  type HostHelperMessage,
   type HostHelperReport,
   type HostHelperRoutes,
 } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
-import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
 
 const REPORT_TIMEOUT_MS = 5_000;
+/** Windows waits for the user to confirm a certificate. */
+const CONFIRM_TIMEOUT_MS = 5 * 60_000;
 const RETRY_MIN_MS = 1_000;
 const RETRY_MAX_MS = 60_000;
 /** A helper that ran this long did not crash on start, so its next loss is retried at once. */
@@ -24,11 +26,17 @@ export type HostHelperState =
   | { kind: "outdated" }
   | { kind: "failed"; error: string };
 
+/** What the helper has to know: the enabled routes, and the names that need a certificate. */
+export type HelperRoutes = Omit<HostHelperRoutes, "type" | "id">;
+
 export interface HostHelper {
-  /** Gives the enabled groups to the helper, starting it when needed, or stops it without any. */
-  sync(groups: HostOverrideGroup[]): Promise<HostHelperState>;
+  /** Gives the routes to the helper, starting it when needed, or stops it without any. */
+  sync(routes: HelperRoutes | undefined): Promise<HostHelperState>;
+  /** Has the running helper add or remove certificates, which Windows asks the user about. */
+  certificates(type: "trustCertificates" | "removeCertificates"): Promise<HostHelperState>;
 }
 
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type NativePort = ReturnType<typeof browser.runtime.connectNative>;
 
 /** Opens the connection, or says what the user has to do before that is possible. */
@@ -63,7 +71,20 @@ export function createHostHelper({
   let port: NativePort | undefined;
   let nextId = 0;
   let retryMs = RETRY_MIN_MS;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   const waiting = new Map<number, (state: HostHelperState) => void>();
+
+  /** Asks for a new start later, waiting longer each time. */
+  function retryLater(): void {
+    if (retry !== undefined) {
+      return;
+    }
+    retry = setTimeout(() => {
+      retry = undefined;
+      onLost();
+    }, retryMs);
+    retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+  }
 
   function settleAll(state: HostHelperState): void {
     for (const settle of [...waiting.values()]) {
@@ -93,8 +114,7 @@ export function createHostHelper({
       settleAll(isNotInstalled(error) ? { kind: "missing" } : { kind: "failed", error });
       if (reported) {
         retryMs = Date.now() - openedAt > STABLE_MS ? RETRY_MIN_MS : retryMs;
-        setTimeout(onLost, retryMs);
-        retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+        retryLater();
       }
     });
   }
@@ -105,9 +125,32 @@ export function createHostHelper({
     closing?.disconnect();
   }
 
+  function send(
+    message: DistributiveOmit<HostHelperMessage, "id">,
+    timeoutMs: number,
+  ): Promise<HostHelperState> {
+    const id = ++nextId;
+    return new Promise((resolve) => {
+      const settle = (next: HostHelperState) => {
+        clearTimeout(timer);
+        waiting.delete(id);
+        resolve(next);
+      };
+      const timer = setTimeout(
+        () => settle({ kind: "failed", error: "It did not answer." }),
+        timeoutMs,
+      );
+      waiting.set(id, settle);
+      port?.postMessage({ ...message, id });
+    });
+  }
+
   return {
-    async sync(groups) {
-      if (groups.length === 0) {
+    async certificates(type) {
+      return port ? send({ type }, CONFIRM_TIMEOUT_MS) : { kind: "missing" };
+    },
+    async sync(routes) {
+      if (!routes) {
         close();
         return { kind: "missing" };
       }
@@ -118,21 +161,7 @@ export function createHostHelper({
         }
         open(opened);
       }
-      const id = ++nextId;
-      const state = await new Promise<HostHelperState>((resolve) => {
-        const settle = (next: HostHelperState) => {
-          clearTimeout(timer);
-          waiting.delete(id);
-          resolve(next);
-        };
-        const timer = setTimeout(
-          () => settle({ kind: "failed", error: "It did not answer." }),
-          REPORT_TIMEOUT_MS,
-        );
-        waiting.set(id, settle);
-        const message: HostHelperRoutes = { type: "routes", id, groups };
-        port?.postMessage(message);
-      });
+      const state = await send({ type: "routes", ...routes }, REPORT_TIMEOUT_MS);
       if (
         state.kind === "running" &&
         state.report.protocolVersion !== HOST_HELPER_PROTOCOL_VERSION
@@ -143,6 +172,10 @@ export function createHostHelper({
       if (state.kind !== "running") {
         // The next sync starts a fresh one, which may be newly installed.
         close();
+      }
+      if (state.kind === "failed") {
+        // Such as a slow first start right after logging in.
+        retryLater();
       }
       return state;
     },

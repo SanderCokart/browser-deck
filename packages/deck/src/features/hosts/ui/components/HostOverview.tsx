@@ -50,7 +50,7 @@ export function HostOverview({
   ];
 
   return (
-    <ul class={cn(overviewGridClass, "m-0 list-none gap-y-[var(--zen-space-1)] p-0")}>
+    <ul class={cn(overviewGridClass, "m-0 list-none gap-y-[var(--zen-space-2)] p-0")}>
       {entries.length === 0 && !readOnly && (
         <li class="text-zen-faint col-span-4 text-[length:var(--zen-text-sm)]">No routes yet.</li>
       )}

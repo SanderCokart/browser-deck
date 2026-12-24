@@ -931,6 +931,8 @@ class Draft {
     if (this.placeholder(event.chromeTabId)) return;
     const tab = findTabByChromeId(this.model, event.chromeTabId);
     if (tab) {
+      // Opened blank until its host overrides are in place: the page is still to come.
+      if (event.url === "about:blank") return;
       if (event.url && !isPlaceholderUrl(event.url)) tab.url = event.url;
       if (event.title) tab.title = event.title;
       if (event.favicon) tab.favicon = event.favicon;

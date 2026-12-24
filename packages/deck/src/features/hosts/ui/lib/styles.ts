@@ -15,6 +15,10 @@ export const primaryButtonClass = cn(basePrimaryButtonClass, controlSize);
 
 export const secondaryButtonClass = cn(clearButtonClass, controlSize);
 
+/** An editor's inset card. Capped, so its fields do not stretch across a wide overlay. */
+export const editorClass =
+  "zs-well flex w-full max-w-[calc(var(--zen-font-size)*48)] flex-col gap-[var(--zen-space-4)] rounded-[var(--zs-r-lcd)] p-[var(--zen-space-4)]";
+
 /** A quiet text link, such as "Route" or "Paste hosts file". */
 export const linkButtonClass =
   "text-zen-subtle hover:text-zen-text focus-visible:text-zen-text cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[length:var(--zen-text-sm)] hover:underline focus-visible:underline";

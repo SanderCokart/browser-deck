@@ -201,19 +201,23 @@ function handleParsedRequest(
     case "clearTodos":
       return handlers.clearTodos(message.tabIds, message.close === true);
     case "getHostOverrides":
-      return handlers.getHostOverrides(message.tabId);
+      return handlers.getHostOverrides(zenTabId(message.tabId));
     case "setHostOverrides":
-      return handlers.setHostOverrides(message.tabId, message.groups);
+      return handlers.setHostOverrides(zenTabId(message.tabId), message.groups);
     case "getGlobalHostOverrides":
       return handlers.getGlobalHostOverrides();
     case "setGlobalHostOverrides":
       return handlers.setGlobalHostOverrides(message.groups);
     case "getHostProxyStatus":
       return handlers.getHostProxyStatus();
+    // Zen's proxy sees the tab of each request, so nothing is ever decrypted.
+    case "trustHostCertificates":
+    case "removeHostCertificates":
+      throw new Error("Zen Deck needs no certificates.");
     case "getAllTabHostOverrides":
       return handlers.getAllTabHostOverrides();
     case "getSeenHosts":
-      return handlers.getSeenHosts(message.tabId);
+      return handlers.getSeenHosts(zenTabId(message.tabId));
     case "openHostOverridesPopup":
       return handlers.openHostOverridesPopup(message.tabId);
     case "hideOmnibar":

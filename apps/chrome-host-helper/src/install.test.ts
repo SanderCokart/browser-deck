@@ -34,7 +34,8 @@ const readManifest = (file: string) =>
   JSON.parse(readFileSync(file, "utf8")) as { path: string; allowed_origins: string[] };
 
 describe("install", () => {
-  it.each([
+  // Windows has no file modes or `sh`.
+  it.skipIf(process.platform === "win32").each([
     ["linux", ".config/chromium"],
     ["darwin", "Library/Application Support/Google/Chrome"],
   ] as const)("registers a launcher that runs, on %s", (platform, browserDir) => {

@@ -32,9 +32,9 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
 - **Backups:** `backup/feature-monorepo-2026-12-16`,
   `backup/main-pre-5.6.1-2026-12-16`. Don't delete blindly.
 
-## Host overrides in Chrome Deck (`feature/chrome-host-overrides`)
+## Host overrides in Chrome Deck
 
-Branched from `feature/monorepo`, not merged or released. Not tied to MCP:
+Merged into `feature/monorepo` on 2026-12-24, not in `main` or released. Not tied to MCP:
 the first version ran the proxy inside `chrome-mcp`; that is gone and the
 bridge protocol is unchanged (1).
 
@@ -48,12 +48,28 @@ bridge protocol is unchanged (1).
 - **Tested only on Linux.** The Windows (registry, `.bat`) and macOS install
   paths have unit tests but were never run on a real machine.
 - Fails closed by design: no `DIRECT` fallback in the PAC script.
+- **Routes of one tab (2026-12-24).** Kept by Deck
+  tab id. Session rules put a random token on the tab's requests; the helper
+  (protocol 2) picks the route by it. HTTPS to those hostnames is decrypted in
+  the helper with a certificate in the user's own Trusted Root store; Windows
+  asks the user. Hostnames only routed for all tabs are still tunnelled.
+  Decided by the user: on by default, no flag, and full openness about what
+  the helper can read (menu, README, privacy page, store text).
+- **Unverified:** that real Chrome accepts that certificate, and that Windows
+  shows its question when Chrome started the helper. Only read in Chromium's
+  source. `verify:host-tabs` covers the rest with checks off and passes.
+- Certificates are Windows only: macOS and Linux need their own
+  `SystemTrust` in `apps/chrome-host-helper/src/system-trust.ts`.
+- Other open bugs found: `.agents/chrome-host-overrides-findings.md` (B3-B8,
+  C2, C3, C5-C10). The user wants them fixed in one sweep.
 - Bump `HOST_HELPER_PROTOCOL_VERSION` when a message changes: the editor then
   asks users to install the new helper.
 - Not in release notes yet: it is a feature, so decide 1.0.1 or 1.1.0.
 - README screenshots do not show the ⇄ button yet (`CHROME_BASE` in
   `screenshots/scenes.ts` keeps `hosts` off).
-- Next: try it on Windows and macOS, review and merge, then the notes.
+- Next: the user tries one-tab routes on Windows, then the bug sweep, macOS,
+  then the notes. The tracked `chrome-deck/` beta build was not refreshed: run
+  `pnpm build:chrome-beta`.
 
 ## Naming (must know)
 

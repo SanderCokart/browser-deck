@@ -11,11 +11,7 @@ import {
   type RouteSource,
 } from "../../model/route-edit";
 import { HostIcon } from "./HostIcon";
-import {
-  fieldClass,
-  primaryButtonClass,
-  secondaryButtonClass,
-} from "../lib/styles";
+import { editorClass, primaryButtonClass, secondaryButtonClass } from "../lib/styles";
 import { hostOverrideGroupSchema, hostPatternSchema } from "../../../../shared/messaging/protocol";
 import type { HostOverrideGroup } from "../../../../shared/types";
 import { cn } from "@browser-deck/ui/cn";
@@ -154,7 +150,7 @@ export function RouteEditor({
   return (
     <form
       data-host-editor
-      class="zs-well flex flex-col gap-[var(--zen-space-2)] rounded-[var(--zs-r-lcd)] p-[var(--zen-space-2)]"
+      class={editorClass}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -167,73 +163,80 @@ export function RouteEditor({
         }
       }}
     >
-      <div class="flex flex-wrap items-center gap-[var(--zen-space-2)]">
-        <input
+      <div class="flex flex-col gap-[var(--zen-space-2)]">
+        <TextField
           ref={hostRef}
-          data-kit="input"
-          class={cn(fieldClass, "min-w-0 flex-[2_1_10em] font-[family-name:var(--font-mono)]")}
+          label="Hostname"
+          inputClass="font-[family-name:var(--font-mono)]"
           type="text"
           spellcheck={false}
-          aria-label="Hostname"
           placeholder="api.example.com"
           value={hostname}
           onInput={(event) => update(() => setHostname(event.currentTarget.value))}
         />
-        <span class="text-zen-faint" aria-hidden="true">
-          →
-        </span>
-        <div class="flex min-w-0 flex-[3_1_12em] items-center gap-[var(--zen-space-1)]">
-          {chosen?.scope === "global" && <HostIcon name="globe" class="text-zen-subtle" />}
-          <Select
-            class="min-w-0 flex-1 [&_select]:w-full [&_select]:min-w-0"
-            label="Destination"
-            options={options}
-            value={destination}
-            onChange={(next) => update(() => setDestination(next))}
-          />
-        </div>
+        {parent && (
+          <label class="text-zen-subtle flex cursor-pointer items-center gap-[var(--zen-space-2)] text-[length:var(--zen-text-sm)]">
+            <input
+              type="checkbox"
+              checked={wildcard}
+              onChange={(event) => update(() => setWildcard(event.currentTarget.checked))}
+            />
+            <span>
+              Use <span class="font-[family-name:var(--font-mono)]">{parent}</span> instead
+            </span>
+          </label>
+        )}
       </div>
 
+      {/* Without a group to pick, a new IP is the only destination. */}
+      {choices.length > 0 && (
+        <div data-kit="field" class="flex flex-col gap-[var(--zen-space-2)]">
+          <span data-kit="label" aria-hidden="true">
+            Goes to
+          </span>
+          <div class="flex min-w-0 items-center gap-[var(--zen-space-2)]">
+            {chosen?.scope === "global" && <HostIcon name="globe" class="text-zen-subtle" />}
+            <Select
+              class="min-w-0 flex-1 [&_select]:w-full [&_select]:min-w-0"
+              label="Destination"
+              options={options}
+              value={destination}
+              onChange={(next) => update(() => setDestination(next))}
+            />
+          </div>
+        </div>
+      )}
+
       {!chosen && (
-        <div class="flex flex-wrap items-end gap-[var(--zen-space-2)]">
-          <TextField
-            class="min-w-0 flex-[1_1_8em]"
-            label="IP address"
-            type="text"
-            spellcheck={false}
-            placeholder="10.0.0.12"
-            value={newIp}
-            onInput={(event) => update(() => setNewIp(event.currentTarget.value))}
-          />
-          <TextField
-            class="min-w-0 flex-[1_1_8em]"
-            label="Label"
-            type="text"
-            placeholder="Staging"
-            value={newLabel}
-            onInput={(event) => update(() => setNewLabel(event.currentTarget.value))}
-          />
+        <>
+          <div class="flex flex-wrap gap-[var(--zen-space-4)]">
+            <TextField
+              class="min-w-0 flex-[1_1_10em]"
+              label="IP address"
+              type="text"
+              spellcheck={false}
+              placeholder="10.0.0.12"
+              value={newIp}
+              onInput={(event) => update(() => setNewIp(event.currentTarget.value))}
+            />
+            <TextField
+              class="min-w-0 flex-[1_1_10em]"
+              label="Label"
+              type="text"
+              placeholder="Staging"
+              value={newLabel}
+              onInput={(event) => update(() => setNewLabel(event.currentTarget.value))}
+            />
+          </div>
           {allowTabScope && (
             <Segmented
-              class="flex-[1_1_9em]"
               label="Where this route applies"
               options={SCOPE_OPTIONS}
               value={newScope}
               onChange={(next) => update(() => setNewScope(next))}
             />
           )}
-        </div>
-      )}
-
-      {parent && (
-        <label class="text-zen-subtle flex cursor-pointer items-center gap-[var(--zen-space-2)] text-[length:var(--zen-text-sm)]">
-          <input
-            type="checkbox"
-            checked={wildcard}
-            onChange={(event) => update(() => setWildcard(event.currentTarget.checked))}
-          />
-          Use <span class="font-[family-name:var(--font-mono)]">{parent}</span> instead
-        </label>
+        </>
       )}
 
       {covering && (

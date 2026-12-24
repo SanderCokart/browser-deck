@@ -53,6 +53,9 @@ export default defineConfig({
       // Host overrides: a PAC script for the hostnames the user routes. Chrome
       // does not allow this one to be optional. Only set while a route is on.
       "proxy",
+      // Host overrides of a single tab: session rules mark that tab's requests
+      // for the helper. This variant adds no warning to the host access below.
+      "declarativeNetRequestWithHostAccess",
     ],
     // Host overrides over HTTPS: talks to the user's own helper program. Asked
     // for when they set that up, because it carries a permission warning, which

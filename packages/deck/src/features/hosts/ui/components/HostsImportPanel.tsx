@@ -86,7 +86,7 @@ export function HostsImportPanel({
   return (
     <form
       data-host-editor
-      class="flex flex-col gap-[var(--zen-space-2)]"
+      class="flex flex-col gap-[var(--zen-space-4)]"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();

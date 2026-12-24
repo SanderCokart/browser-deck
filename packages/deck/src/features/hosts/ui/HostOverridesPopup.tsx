@@ -37,16 +37,20 @@ import {
 import { otherTabsWithRoutes } from "../model/other-tabs";
 import { ProxyFooter } from "./components/ProxyFooter";
 import { RouteEditor } from "./components/RouteEditor";
+import { TabCertificatesCard } from "./components/TabCertificatesCard";
 import { SeenHostsSection } from "./components/SeenHostsSection";
 import { linkButtonClass, overviewGridClass, overviewRowClass } from "./lib/styles";
 import {
   formatTabDisplayTitle,
   isUsableTabId,
+  itemKey,
+  tabRef,
   type HostOverrideGroup,
   type HostProxyReport,
   type SeenHost,
   type TabHostOverrides,
   type TabInfo,
+  type TabKey,
 } from "../../../shared/types";
 import { useResolvedTheme } from "@browser-deck/ui/theme";
 import { cn } from "@browser-deck/ui/cn";
@@ -70,7 +74,7 @@ interface UndoState {
 
 export interface HostOverridesPopupProps {
   /** The tab whose routes to edit; without one the popup lists every tab's routes. */
-  tabId?: number;
+  tabId?: TabKey;
   onClose: () => void;
   /** Shown inside the omnibar, which already sets the sizing tokens and text colour. */
   embedded?: boolean;
@@ -78,12 +82,7 @@ export interface HostOverridesPopupProps {
    * Called when the user picks another tab from the "Other tabs" list; the
    * parent then passes that tab as `tabId`. Without it the popup switches tabs itself.
    */
-  onSelectTab?: (tabId: number) => void;
-  /**
-   * False when the browser cannot route a single tab (Chrome): every route is
-   * then for all tabs, and the viewed tab only suggests hostnames.
-   */
-  tabScope?: boolean;
+  onSelectTab?: (tabId: TabKey) => void;
 }
 
 export function HostOverridesPopup({
@@ -91,21 +90,21 @@ export function HostOverridesPopup({
   onClose,
   embedded = false,
   onSelectTab,
-  tabScope = true,
 }: HostOverridesPopupProps) {
   const [ownTabId, setOwnTabId] = useState(initialTabId);
   useEffect(() => setOwnTabId(initialTabId), [initialTabId]);
   const requestedTabId = onSelectTab ? initialTabId : ownTabId;
   // NO_TAB when opened without a tab: the popup then lists every tab's routes.
-  const tabId = isUsableTabId(requestedTabId) ? requestedTabId : NO_TAB;
+  const tabId =
+    typeof requestedTabId === "string" || isUsableTabId(requestedTabId) ? requestedTabId : NO_TAB;
   const selectTab = onSelectTab ?? setOwnTabId;
   /** The last tab details and own groups loaded, with the tab they were loaded for. */
-  const [loadedTab, setLoadedTab] = useState<{ tabId: number; tab: TabInfo }>();
+  const [loadedTab, setLoadedTab] = useState<{ tabId: TabKey; tab: TabInfo }>();
   const [allTabOverrides, setAllTabOverrides] = useState<TabHostOverrides[]>([]);
-  const [otherTabs, setOtherTabs] = useState<Map<number, TabInfo>>(new Map());
+  const [otherTabs, setOtherTabs] = useState<Map<TabKey, TabInfo>>(new Map());
   const [activeTabId, setActiveTabId] = useState<number>();
   const [loadedGroups, setLoadedGroups] = useState<{
-    tabId: number;
+    tabId: TabKey;
     groups: HostOverrideGroup[];
   }>();
   const [globalGroups, setGlobalGroups] = useState<HostOverrideGroup[]>([]);
@@ -134,7 +133,7 @@ export function HostOverridesPopup({
     ? []
     : loadedGroups?.tabId === tabId
       ? loadedGroups.groups
-      : (allTabOverrides.find((entry) => entry.tabId === tabId)?.groups ?? []);
+      : (allTabOverrides.find((entry) => itemKey(entry) === tabId)?.groups ?? []);
 
   useEffect(() => {
     let cancelled = false;
@@ -143,7 +142,7 @@ export function HostOverridesPopup({
     const load = () =>
       Promise.all([
         validTab
-          ? sendExtensionMessage({ type: "getTab", tabId })
+          ? sendExtensionMessage({ type: "getTab", ...tabRef(tabId) })
               .then((nextTab) => {
                 if (!cancelled) {
                   setLoadedTab({ tabId, tab: nextTab });
@@ -152,7 +151,7 @@ export function HostOverridesPopup({
               .catch((reason) => debugError("Could not load the host override tab:", reason))
           : undefined,
         Promise.all([
-          validTab && tabScope ? sendExtensionMessage({ type: "getHostOverrides", tabId }) : [],
+          validTab ? sendExtensionMessage({ type: "getHostOverrides", ...tabRef(tabId) }) : [],
           sendExtensionMessage({ type: "getGlobalHostOverrides" }),
         ])
           .then(([nextTabGroups, nextGlobalGroups]) => {
@@ -171,28 +170,23 @@ export function HostOverridesPopup({
           }),
         // Every tab's own routes, so the other tabs' mappings show here too, and
         // the active tab, which "Back to current tab" returns to.
-        (tabScope
-          ? sendExtensionMessage({ type: "getAllTabHostOverrides" })
-          : Promise.resolve<TabHostOverrides[]>([])
-        )
+        sendExtensionMessage({ type: "getAllTabHostOverrides" })
           .then(async (all) => {
             // Every tab with routes, the viewed one included, so switching tabs can
             // show the next tab's card at once and move this one into the list.
             const others = all.filter((entry) => entry.groups.length > 0);
             const loaded = await Promise.all(
-              others.map((entry) =>
-                sendExtensionMessage({ type: "getTab", tabId: entry.tabId }).catch(() => undefined),
-              ),
+              others.map(async (entry) => {
+                const key = itemKey(entry);
+                const info = await sendExtensionMessage({ type: "getTab", ...tabRef(key) }).catch(
+                  () => undefined,
+                );
+                return info ? [[key, info] as const] : [];
+              }),
             );
             if (!cancelled) {
               setAllTabOverrides(all);
-              setOtherTabs(
-                new Map(
-                  loaded.flatMap((info) =>
-                    typeof info?.id === "number" ? [[info.id, info] as const] : [],
-                  ),
-                ),
-              );
+              setOtherTabs(new Map(loaded.flat()));
             }
           })
           .catch((reason) => debugError("Could not load every tab's host overrides:", reason)),
@@ -213,7 +207,7 @@ export function HostOverridesPopup({
       cancelled = true;
       unsubscribe();
     };
-  }, [tabId, validTab, tabScope]);
+  }, [tabId, validTab]);
 
   // The proxy's counters and the hosts the tab contacts change all the time, so poll.
   useEffect(() => {
@@ -233,7 +227,7 @@ export function HostOverridesPopup({
       if (!validTab) {
         return;
       }
-      sendExtensionMessage({ type: "getSeenHosts", tabId })
+      sendExtensionMessage({ type: "getSeenHosts", ...tabRef(tabId) })
         .then((hosts) => {
           if (!cancelled) {
             setSeenHosts(hosts);
@@ -286,22 +280,22 @@ export function HostOverridesPopup({
 
   /** Turns a group of another tab on or off; that tab's other groups stay as they are. */
   const toggleOtherTabGroup = async (
-    otherTabId: number,
+    otherTab: TabKey,
     group: HostOverrideGroup,
     enabled: boolean,
   ) => {
-    const current = allTabOverrides.find((entry) => entry.tabId === otherTabId)?.groups;
+    const current = allTabOverrides.find((entry) => itemKey(entry) === otherTab)?.groups;
     if (!current) {
       return;
     }
     try {
       const saved = await sendExtensionMessage({
         type: "setHostOverrides",
-        tabId: otherTabId,
+        ...tabRef(otherTab),
         groups: setGroupEnabled(current, enabled, group.id),
       });
       setAllTabOverrides((all) =>
-        all.map((entry) => (entry.tabId === otherTabId ? { ...entry, groups: saved } : entry)),
+        all.map((entry) => (itemKey(entry) === otherTab ? { ...entry, groups: saved } : entry)),
       );
       setError(undefined);
     } catch (reason) {
@@ -322,15 +316,21 @@ export function HostOverridesPopup({
         if (JSON.stringify(next.tab) !== JSON.stringify(previous.tab)) {
           const saved = await sendExtensionMessage({
             type: "setHostOverrides",
-            tabId,
+            ...tabRef(tabId),
             groups: next.tab,
           });
           setLoadedGroups({ tabId, groups: saved });
           // Keep the all-tabs list in step, so this tab's card is current when the view moves on.
           setAllTabOverrides((all) =>
-            all.some((entry) => entry.tabId === tabId)
-              ? all.map((entry) => (entry.tabId === tabId ? { tabId, groups: saved } : entry))
-              : [...all, { tabId, groups: saved }],
+            all.some((entry) => itemKey(entry) === tabId)
+              ? all.map((entry) => (itemKey(entry) === tabId ? { ...entry, groups: saved } : entry))
+              : [
+                  ...all,
+                  {
+                    ...(typeof tabId === "string" ? { tabId: 0, domId: tabId } : { tabId }),
+                    groups: saved,
+                  },
+                ],
           );
         }
         if (JSON.stringify(next.global) !== JSON.stringify(previous.global)) {
@@ -414,7 +414,7 @@ export function HostOverridesPopup({
           : undefined
       }
       onCancel={() => setEditing({ kind: "none" })}
-      allowTabScope={validTab && tabScope}
+      allowTabScope={validTab}
     />
   );
 
@@ -439,8 +439,8 @@ export function HostOverridesPopup({
   return (
     <div
       class={cn(
-        "flex flex-col gap-[var(--zen-space-3)]",
-        !embedded && "zs-chassis min-h-screen p-[var(--zen-space-3)]",
+        "flex flex-col gap-[var(--zen-space-5)]",
+        !embedded && "zs-chassis min-h-screen p-[var(--zen-space-6)]",
       )}
       data-zen-ui={embedded ? undefined : true}
       data-theme={embedded ? undefined : theme}
@@ -461,8 +461,8 @@ export function HostOverridesPopup({
        * rise in underneath.
        */}
       <MotionConfig reducedMotion="user" transition={HOST_SWAP_TRANSITION}>
-        <div class="flex flex-col gap-[var(--zen-space-3)]">
-          <header data-testid="zen-hosts-header" class="flex flex-col gap-[var(--zen-space-2)]">
+        <div class="flex flex-col gap-[var(--zen-space-5)]">
+          <header data-testid="zen-hosts-header" class="flex flex-col gap-[var(--zen-space-3)]">
             <h1 class="m-0 flex items-center gap-[var(--zen-space-2)] text-[length:var(--zen-text-md)] font-semibold">
               <HostIcon name="workflow" />
               Host overrides
@@ -475,18 +475,16 @@ export function HostOverridesPopup({
                 className="relative z-10"
               >
                 <TabSummary
-                  label={tabScope ? "Routes for" : "Current tab"}
+                  label="Routes for"
                   tab={tab}
                   title={tab ? formatTabDisplayTitle(tab) : "Loading tab…"}
                   badge={tab?.active === true && <NowTag />}
                 />
               </motion.div>
             )}
-            {(!validTab || !tabScope) && (
+            {!validTab && (
               <p class="text-zen-subtle m-0 text-[length:var(--zen-text-sm)]">
-                {tabScope
-                  ? "No tab in focus. Showing the routes for all tabs and each tab's own routes."
-                  : "Routes apply to every tab."}
+                No tab in focus. Showing the routes for all tabs and each tab's own routes.
               </p>
             )}
             {showBack && (
@@ -508,7 +506,7 @@ export function HostOverridesPopup({
               globalGroups={globalGroups}
               onImport={importHosts}
               onCancel={() => setImporting(false)}
-              allowTabScope={tabScope}
+              allowTabScope={validTab}
             />
           ) : (
             <>
@@ -546,7 +544,7 @@ export function HostOverridesPopup({
                           void deleteGroup(scope, group);
                         }}
                         onCancel={() => setEditing({ kind: "none" })}
-                        allowTabScope={tabScope}
+                        allowTabScope={validTab}
                       />
                     ) : null
                   }
@@ -639,10 +637,20 @@ export function HostOverridesPopup({
                       ? () =>
                           void sendExtensionMessage({
                             type: "openHostOverridesPopup",
-                            ...(validTab ? { tabId } : {}),
+                            ...(validTab ? tabRef(tabId) : {}),
                           }).catch((reason) => setError(errorMessage(reason)))
                       : undefined
                   }
+                />
+              )}
+
+              {proxyReport.decryptsTabRoutes && (
+                <TabCertificatesCard
+                  certificates={proxyReport.certificates}
+                  hasTabRoutes={allTabOverrides.some((entry) =>
+                    entry.groups.some((group) => group.enabled),
+                  )}
+                  onReport={setProxyReport}
                 />
               )}
 

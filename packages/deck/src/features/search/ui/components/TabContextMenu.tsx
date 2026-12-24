@@ -76,7 +76,7 @@ export interface TabContextMenuProps {
   onOpenTimer: (tabId: TabKey) => void;
   /** Set when the tab has a timer: shows Remove timer. */
   onClearTimer?: (tabId: TabKey) => void;
-  onOpenHostOverrides: (tabId: number) => void;
+  onOpenHostOverrides: (tabId: TabKey) => void;
   /** "none" marks the todo done, which removes it. */
   onSetTodo: (status: "todo" | "none") => void;
   /** Sets the tab's status color; "none" clears it. */
@@ -592,7 +592,7 @@ export function TabContextMenu({
           <ContextMenuTags section={tagSection} itemClass={itemClass} />
         </>
       )}
-      {!bulk && ((showTimers && key !== undefined) || (showHosts && tabId !== undefined)) && (
+      {!bulk && (showTimers || showHosts) && key !== undefined && (
         <>
           <div class="zs-hardware-menu-separator" role="separator" />
           {showTimers && key !== undefined && (
@@ -618,12 +618,12 @@ export function TabContextMenu({
               Remove timer
             </button>
           )}
-          {showHosts && tabId !== undefined && (
+          {showHosts && key !== undefined && (
             <button
               type="button"
               class={itemClass}
               role="menuitem"
-              onClick={() => onOpenHostOverrides(tabId)}
+              onClick={() => onOpenHostOverrides(key)}
             >
               <span aria-hidden="true">⇄</span>
               Host overrides…

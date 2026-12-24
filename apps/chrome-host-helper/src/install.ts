@@ -60,7 +60,8 @@ function runRegistry(args: string[]): boolean {
   return spawnSync("reg", args, { stdio: "ignore", windowsHide: true }).status === 0;
 }
 
-function installDir({ platform, home, env }: InstallTarget): string {
+/** The helper's own folder. */
+export function installDir({ platform, home, env }: InstallTarget): string {
   if (platform === "win32") {
     return path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "TabDeck");
   }

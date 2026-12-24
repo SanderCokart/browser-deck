@@ -73,6 +73,12 @@ export type DeckAdapterDeps = {
   onChange?: () => void;
   /** A Deck tab was removed: drop its labels, timers, todos, tags and status. */
   forgetTabValues?: (deckTabId: string) => Promise<void>;
+  /**
+   * Asked before a Deck tab gets its Chrome tab. A result means the tab must
+   * not load yet: it opens blank, the result runs once its Chrome id is known,
+   * and only then does it go to its page.
+   */
+  beforeLoad?: (deckTabId: string) => Promise<(() => Promise<void>) | undefined>;
 };
 
 export type DeckAdapter = {
@@ -176,12 +182,14 @@ export function createDeckAdapter(deps: DeckAdapterDeps): DeckAdapter {
     const chrome = deps.chrome;
     switch (effect.kind) {
       case "createTab": {
+        const prepare = await deps.beforeLoad?.(effect.deckTabId);
+        const url = prepare ? "about:blank" : effect.url;
         const tab = await chrome
-          .createTab({ windowId: effect.windowId, url: effect.url, active: effect.active })
+          .createTab({ windowId: effect.windowId, url, active: effect.active })
           // The window went away: any window will do.
           .catch((error: unknown) => {
             if (!isWindowGone(error)) throw error;
-            return chrome.createTab({ url: effect.url, active: effect.active });
+            return chrome.createTab({ url, active: effect.active });
           });
         if (tab.id != null) {
           await apply({
@@ -190,6 +198,15 @@ export function createDeckAdapter(deps: DeckAdapterDeps): DeckAdapter {
             chromeTabId: tab.id,
             windowId: tab.windowId ?? effect.windowId,
           });
+          if (prepare) {
+            try {
+              await prepare();
+              await attempt({ kind: "navigateTab", chromeTabId: tab.id, url: effect.url });
+            } catch (error) {
+              // Not thrown on: a retry of this effect would create a second tab.
+              warn("could not load a tab with its own host overrides", error);
+            }
+          }
         }
         return;
       }

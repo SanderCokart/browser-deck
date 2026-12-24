@@ -1,6 +1,7 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { readMessages, writeMessage } from "./native-messages";
+import { CertificateStore } from "./certificate-store";
 import { serve } from "./serve";
 
 describe("native messages", () => {
@@ -43,20 +44,24 @@ describe("serve", () => {
     const replies: unknown[] = [];
     readMessages(output, (message) => replies.push(message), vi.fn());
     const onEnd = vi.fn();
-    const proxy = serve(input, output, onEnd);
+    const proxy = serve(input, output, new CertificateStore("/nowhere", undefined), onEnd);
 
     writeMessage(input, { type: "something else" });
     const group = {
       ...{ id: "g", ip: "127.0.0.1", description: "" },
       ...{ hostnames: ["app.example.test"], enabled: true },
     };
-    writeMessage(input, { type: "routes", id: 7, groups: [group] });
+    writeMessage(input, {
+      ...{ type: "routes", id: 7, groups: [group], tabs: [] },
+      certificateNames: ["app.example.test"],
+    });
     await vi.waitFor(() => expect(replies).toHaveLength(1));
     expect(replies[0]).toMatchObject({
       type: "report",
       id: 7,
       port: proxy.port,
       proxies: [{ ip: "127.0.0.1", port: proxy.port }],
+      certificates: { supported: false, installed: [], missing: ["app.example.test"] },
     });
 
     input.end();

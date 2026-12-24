@@ -30,7 +30,7 @@ export function SeenHostsSection({ hosts, pageRouted, onRoute }: SeenHostsSectio
   const flagged = pageRouted ? hosts.filter((entry) => entry.sameSite).length : 0;
 
   return (
-    <section class="flex flex-col gap-[var(--zen-space-1)]">
+    <section class="flex flex-col gap-[var(--zen-space-3)]">
       <button
         type="button"
         class="text-zen-subtle flex w-full cursor-pointer items-center gap-[var(--zen-space-2)] border-0 bg-transparent p-0 text-left font-[inherit] text-[length:var(--zen-text-sm)] text-inherit"
@@ -44,7 +44,7 @@ export function SeenHostsSection({ hosts, pageRouted, onRoute }: SeenHostsSectio
         {flagged > 0 && <span class="shrink-0 text-amber-500">{flagged} from this site</span>}
       </button>
       {open && (
-        <ul class={cn(overviewGridClass, "m-0 list-none gap-y-[var(--zen-space-1)] p-0")}>
+        <ul class={cn(overviewGridClass, "m-0 list-none gap-y-[var(--zen-space-2)] p-0")}>
           {hosts.map(({ host, sameSite }) => (
             <li key={host.hostname} class={overviewRowClass}>
               <span class={dotClass(sameSite && pageRouted ? "warn" : "off")} aria-hidden="true" />

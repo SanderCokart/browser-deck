@@ -77,7 +77,6 @@ export default defineBackground(() => {
   void restrictStorageToTrustedContexts();
   registerOverlayWhoosh();
   registerChromeBridge();
-  registerHostOverrides();
   registerDeckMessageRouter({
     // Only tabs Deck state did not claim reach these: close/discard outright;
     // the reducer hears about a linked tab's removal through its own events.
@@ -108,6 +107,8 @@ export default defineBackground(() => {
   void chromeSidePanel().setPanelBehavior({ openPanelOnActionClick: false });
   registerSidePanelLifecycle();
   registerDeckState();
+  // After Deck state, whose sync says which Chrome tab each routed Deck tab has.
+  registerHostOverrides();
 
   browser.windows.onRemoved.addListener((windowId) => {
     forgetSettingsPopupWindow(windowId);

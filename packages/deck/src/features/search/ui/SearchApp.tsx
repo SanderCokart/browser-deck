@@ -99,6 +99,7 @@ import {
   splitTabKeys,
   tabBrowserId,
   tabKey,
+  tabRef,
   type TabKey,
   tabBrowserIds,
   type SearchItem,
@@ -469,14 +470,15 @@ export function SearchApp({
   // still toggles it.
   const hostsOpen = swapsViews && view?.kind === "hosts" && view.tabId === currentTabId;
   const openHostOverrides = useCallback(
-    (tabId: number | undefined) => {
+    (tabId: TabKey | undefined) => {
       if (swapsViews) {
         setView({ kind: "hosts", tabId });
         return;
       }
-      void sendExtensionMessage({ type: "openHostOverridesPopup", tabId }).catch((error) =>
-        debugError("Could not open host overrides:", error),
-      );
+      void sendExtensionMessage({
+        type: "openHostOverridesPopup",
+        ...(tabId === undefined ? {} : tabRef(tabId)),
+      }).catch((error) => debugError("Could not open host overrides:", error));
     },
     [swapsViews],
   );
@@ -1490,11 +1492,7 @@ export function SearchApp({
                 )}
                 {displaySettings.hosts && (
                   <TooltipButton
-                    label={
-                      settingsCapabilities.tabHostOverrides
-                        ? "Host overrides for this tab"
-                        : "Host overrides"
-                    }
+                    label="Host overrides for this tab"
                     tooltip="Hosts"
                     class={cn(iconButtonClass, "relative")}
                     aria-pressed={swapsViews ? hostsOpen : undefined}
@@ -1591,7 +1589,6 @@ export function SearchApp({
                     }).then(requestClose);
                   }}
                   onSelectHostTab={(tabId) => setView({ kind: "hosts", tabId })}
-                  tabHostOverrides={settingsCapabilities.tabHostOverrides}
                 />
               )}
 

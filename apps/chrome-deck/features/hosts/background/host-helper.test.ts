@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { HostHelperRoutes } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
+import {
+  HOST_HELPER_PROTOCOL_VERSION,
+  type HostHelperRoutes,
+} from "@browser-deck/deck/shared/messaging/host-helper-protocol";
 import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
-import { createHostHelper } from "./host-helper";
+import { createHostHelper, type HelperRoutes } from "./host-helper";
 
-const groups: HostOverrideGroup[] = [
-  { id: "s", ip: "10.0.0.12", description: "", hostnames: ["app.acme.dev"], enabled: true },
-];
+const group: HostOverrideGroup = {
+  ...{ id: "s", ip: "10.0.0.12", description: "", hostnames: ["app.acme.dev"], enabled: true },
+};
+const routes: HelperRoutes = { groups: [group], tabs: [], certificateNames: [] };
 
 /** A native port whose helper answers with `reply`, or says nothing. */
 function fakePort(reply?: (message: HostHelperRoutes) => unknown) {
@@ -24,10 +28,10 @@ function fakePort(reply?: (message: HostHelperRoutes) => unknown) {
     Object.assign(globalThis, { browser: { runtime: { lastError: { message } } } });
     onDisconnect();
   };
-  return { port, lose };
+  return { port, lose, answer: (raw: unknown) => onMessage(raw) };
 }
 
-const report = ({ id }: HostHelperRoutes, protocolVersion = 1) => ({
+const report = ({ id }: HostHelperRoutes, protocolVersion = HOST_HELPER_PROTOCOL_VERSION) => ({
   type: "report",
   id,
   protocolVersion,
@@ -51,32 +55,32 @@ describe("createHostHelper", () => {
   it("starts the helper once, and stops it when no route is left", async () => {
     const fake = fakePort(report);
     const { helper, connect } = helperWith(fake);
-    await expect(helper.sync(groups)).resolves.toMatchObject({
+    await expect(helper.sync(routes)).resolves.toMatchObject({
       kind: "running",
       report: { port: 4000 },
     });
-    await helper.sync(groups);
+    await helper.sync(routes);
     expect(connect).toHaveBeenCalledOnce();
-    await helper.sync([]);
+    await helper.sync(undefined);
     expect(fake.port.disconnect).toHaveBeenCalledOnce();
   });
 
   it("does not start anything without a route", async () => {
     const { helper, connect } = helperWith();
-    await helper.sync([]);
+    await helper.sync(undefined);
     expect(connect).not.toHaveBeenCalled();
   });
 
   it("is missing until allowed and installed, then connects", async () => {
     const absent = fakePort();
     const { helper, onLost } = helperWith("missing", "restart", absent, fakePort(report));
-    await expect(helper.sync(groups)).resolves.toEqual({ kind: "missing" });
-    await expect(helper.sync(groups)).resolves.toEqual({ kind: "restart" });
-    const second = helper.sync(groups);
+    await expect(helper.sync(routes)).resolves.toEqual({ kind: "missing" });
+    await expect(helper.sync(routes)).resolves.toEqual({ kind: "restart" });
+    const second = helper.sync(routes);
     await vi.waitFor(() => expect(absent.port.postMessage).toHaveBeenCalled());
     absent.lose("Specified native messaging host not found.");
     await expect(second).resolves.toEqual({ kind: "missing" });
-    await expect(helper.sync(groups)).resolves.toMatchObject({ kind: "running" });
+    await expect(helper.sync(routes)).resolves.toMatchObject({ kind: "running" });
     await vi.runAllTimersAsync();
     expect(onLost).not.toHaveBeenCalled();
   });
@@ -84,19 +88,19 @@ describe("createHostHelper", () => {
   it("asks for a new helper when the protocol differs, and drops the old one", async () => {
     const old = fakePort((message) => report(message, 0));
     const { helper } = helperWith(old, fakePort(report));
-    await expect(helper.sync(groups)).resolves.toEqual({ kind: "outdated" });
+    await expect(helper.sync(routes)).resolves.toEqual({ kind: "outdated" });
     expect(old.port.disconnect).toHaveBeenCalledOnce();
-    await expect(helper.sync(groups)).resolves.toMatchObject({ kind: "running" });
+    await expect(helper.sync(routes)).resolves.toMatchObject({ kind: "running" });
   });
 
   it("reports a running helper that stopped, waiting longer each time", async () => {
     const [first, second] = [fakePort(report), fakePort(report)];
     const { helper, onLost } = helperWith(first, second);
-    await helper.sync(groups);
+    await helper.sync(routes);
     first.lose("Native host has exited.");
     await vi.advanceTimersByTimeAsync(1_000);
     expect(onLost).toHaveBeenCalledTimes(1);
-    await helper.sync(groups);
+    await helper.sync(routes);
     second.lose("Native host has exited.");
     await vi.advanceTimersByTimeAsync(1_000);
     expect(onLost).toHaveBeenCalledTimes(1);
@@ -104,10 +108,28 @@ describe("createHostHelper", () => {
     expect(onLost).toHaveBeenCalledTimes(2);
   });
 
-  it("gives up on a helper that never answers", async () => {
-    const { helper } = helperWith(fakePort());
-    const state = helper.sync(groups);
+  it("tries a helper that did not answer in time again", async () => {
+    const { helper, onLost } = helperWith(fakePort());
+    const state = helper.sync(routes);
     await vi.advanceTimersByTimeAsync(5_000);
     await expect(state).resolves.toMatchObject({ kind: "failed" });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(onLost).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the user to answer the certificate question", async () => {
+    let answer: (() => void) | undefined;
+    const fake = fakePort((message) => {
+      if ((message.type as string) === "routes") return report(message);
+      answer = () => fake.answer(report(message));
+      return undefined;
+    });
+    const { helper } = helperWith(fake);
+    await expect(helper.certificates("trustCertificates")).resolves.toEqual({ kind: "missing" });
+    await helper.sync(routes);
+    const trusted = helper.certificates("trustCertificates");
+    await vi.advanceTimersByTimeAsync(60_000);
+    answer!();
+    await expect(trusted).resolves.toMatchObject({ kind: "running" });
   });
 });

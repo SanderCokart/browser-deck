@@ -27,7 +27,6 @@ import {
 import { isAllowedTimerEnd } from "@browser-deck/deck/features/timers/model/timer";
 import { hideOmnibarFromSender } from "@/features/search/overlay-hide";
 import { playOverlayWhooshFromCommand } from "@/features/search/overlay-whoosh";
-import { TAB_SCOPE_ERROR } from "@/features/hosts/background/host-override-service";
 import { openHostOverridesPopup } from "@/features/hosts/background/popup";
 import { hostOverrides } from "@/features/hosts/background/register";
 import { getSeenHosts } from "@/features/hosts/background/seen-hosts";
@@ -288,15 +287,20 @@ async function handle(
     case "getHostProxyStatus":
       return hostOverrides.getStatus();
     case "getSeenHosts":
-      return getSeenHosts(message.tabId);
-    // Chrome's proxy API does not say which tab a request is from.
+      // A closed tab has no page to ask.
+      return message.tabId === undefined ? [] : getSeenHosts(message.tabId);
     case "getHostOverrides":
+      return hostOverrides.getTabOverrides(tabRefOf(message));
     case "getAllTabHostOverrides":
-      return [];
+      return hostOverrides.getAllTabOverrides();
     case "setHostOverrides":
-      throw new Error(TAB_SCOPE_ERROR);
+      return hostOverrides.setTabOverrides(tabRefOf(message), message.groups);
+    case "trustHostCertificates":
+      return hostOverrides.changeCertificates("trustCertificates");
+    case "removeHostCertificates":
+      return hostOverrides.changeCertificates("removeCertificates");
     case "openHostOverridesPopup":
-      return openHostOverridesPopup(message.tabId);
+      return openHostOverridesPopup(message.tabId ?? message.deckTabId);
     case "openSettings":
       return handlers.openSettings();
     case "resetExtensionData":

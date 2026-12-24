@@ -36,7 +36,7 @@ async function origin(ip: string, port = 0): Promise<number> {
 async function proxyWith(groups: HostOverrideGroup[]): Promise<HostProxy> {
   const proxy = new HostProxy({ connectTimeoutMs: 2_000 });
   cleanups.push(() => proxy.close());
-  await proxy.setGroups(groups);
+  await proxy.setRoutes({ groups, tabs: [] });
   return proxy;
 }
 
@@ -117,7 +117,10 @@ describe("HostProxy", () => {
     expect(status).toContain("200");
     socket.write("hello");
     await expect(nextData(socket)).resolves.toBe("127.0.0.1:hello");
-    const report = await proxy.setGroups([group("127.0.0.1", ["app.example.test"])]);
+    const report = await proxy.setRoutes({
+      groups: [group("127.0.0.1", ["app.example.test"])],
+      tabs: [],
+    });
     expect(report.proxies[0]).toMatchObject({ routed: 1, connected: 1, open: 1, lastError: "" });
   });
 
@@ -136,10 +139,10 @@ describe("HostProxy", () => {
     const kept = await tunnel(proxy, `b.example.test:${port}`);
     const closed = new Promise<void>((resolve) => moved.socket.once("close", () => resolve()));
 
-    await proxy.setGroups([
-      group("127.0.0.1", ["b.example.test"]),
-      group("127.0.0.2", ["a.example.test"]),
-    ]);
+    await proxy.setRoutes({
+      groups: [group("127.0.0.1", ["b.example.test"]), group("127.0.0.2", ["a.example.test"])],
+      tabs: [],
+    });
     await closed;
     kept.socket.write("still");
     await expect(nextData(kept.socket)).resolves.toBe("127.0.0.1:still");
@@ -155,7 +158,7 @@ describe("HostProxy", () => {
     const proxy = await proxyWith(groups);
     expect((await tunnel(proxy, `app.example.test:${port}`)).status).toContain("502");
     expect((await viaProxy(proxy, `http://app.example.test:${port}/`)).status).toBe(502);
-    expect((await proxy.setGroups(groups)).proxies[0]?.lastError).toBe(
+    expect((await proxy.setRoutes({ groups, tabs: [] })).proxies[0]?.lastError).toBe(
       `Could not connect to 127.0.0.3:${port}: ECONNREFUSED`,
     );
   });
@@ -163,10 +166,13 @@ describe("HostProxy", () => {
   it("listens only while a route is on", async () => {
     const proxy = await proxyWith([group("127.0.0.1", ["app.example.test"], false)]);
     expect(proxy.port).toBeUndefined();
-    const on = await proxy.setGroups([group("127.0.0.1", ["app.example.test"])]);
+    const on = await proxy.setRoutes({
+      groups: [group("127.0.0.1", ["app.example.test"])],
+      tabs: [],
+    });
     expect(on.port).toBe(proxy.port);
     expect(on.proxies[0]?.port).toBe(on.port);
-    await expect(proxy.setGroups([])).resolves.toEqual({ proxies: [] });
+    await expect(proxy.setRoutes({ groups: [], tabs: [] })).resolves.toEqual({ proxies: [] });
     expect(proxy.port).toBeUndefined();
   });
 });

@@ -35,7 +35,7 @@ export function TabSummary({ label, tab, title, plain = false, badge }: TabSumma
     <section
       class={cn(
         "flex min-w-0 flex-1 flex-col gap-[var(--zen-space-1)]",
-        !plain && "zs-well rounded-[var(--zs-r-lcd)] p-[var(--zen-space-2)]",
+        !plain && "zs-well rounded-[var(--zs-r-lcd)] p-[var(--zen-space-3)]",
       )}
       data-testid="zen-tab-summary"
       aria-label={`${label} ${title}`}

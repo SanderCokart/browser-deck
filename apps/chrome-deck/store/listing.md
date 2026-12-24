@@ -87,7 +87,8 @@ TabDeck is a tab manager: it organises the user's tabs into spaces, pinned tabs 
 | `notifications`   | Tells the user that a tab timer or reminder they set has finished.                                                                                                                                                                                             |
 | `offscreen`       | Plays the tab search's open and close sound, and holds the optional local MCP connection (127.0.0.1) while the user has it turned on.                                                                                                                          |
 | `proxy`           | Host overrides, off by default: sends only the hostnames the user lists to the IP address they chose, for testing a site on a staging server. Set only while the user has a route on. |
-| `nativeMessaging` (optional) | Asked for only when the user sets up host overrides for HTTPS. Talks to a helper program they install on their own computer, which opens the connection to the IP address they chose without decrypting it. |
+| `declarativeNetRequestWithHostAccess` | Host overrides of a single tab, off by default: adds a random token to that tab's requests to the hostnames the user listed, so the user's own helper program knows which tab they are from and can pick its server. The helper removes the token. Also blocks those requests in that tab while the helper cannot route them. Session rules only; no other request is touched. |
+| `nativeMessaging` (optional) | Asked for only when the user sets up host overrides for HTTPS. Talks to a helper program they install on their own computer, which opens the connection to the IP address they chose. For routes of all tabs it does not decrypt anything. For a route of a single tab it decrypts HTTPS to the listed hostnames on the user's computer, after the user read what that means and trusted a certificate for them in TabDeck and in Windows. Nothing of that traffic is saved, logged or sent anywhere but the site's own server. |
 | `sidePanel`       | Shows the user's tab list in Chrome's side panel.                                                                                                                                                                                                              |
 | Host `<all_urls>` | Shows the tab search over any page the user is on; keeps a screenshot of a tab when it is unloaded, so the page shows until it reloads (Chrome's captureVisibleTab requires `<all_urls>`); reads the target branch of a GitHub or GitLab page the user opened. |
 
@@ -96,10 +97,14 @@ package; the bundle has no `eval` or `new Function`.)
 
 **Data usage:** TabDeck processes web browsing activity (tab addresses and
 titles) and website content (screenshots of unloaded tabs) on the user's
-computer only. Nothing is sent to the developer. Tick to be safe:
+computer only. If the user routes a single tab, the helper program on their
+computer also passes that site's decrypted traffic through, which can hold
+passwords and login cookies; it keeps none of it. Nothing is sent to the
+developer. Tick to be safe:
 
 - [x] Web history
 - [x] Website content
+- [x] Authentication information
 
 Then certify all three statements (no selling, no unrelated use, no
 creditworthiness use).

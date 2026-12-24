@@ -1,4 +1,4 @@
-import type { TabHostOverrides } from "../../../shared/types";
+import { itemKey, type TabHostOverrides, type TabKey } from "../../../shared/types";
 
 /**
  * The tabs with routes other than the one being viewed, for the "Other tabs"
@@ -7,7 +7,7 @@ import type { TabHostOverrides } from "../../../shared/types";
  */
 export function otherTabsWithRoutes(
   all: readonly TabHostOverrides[],
-  viewedTabId: number,
+  viewedTab: TabKey | undefined,
 ): TabHostOverrides[] {
-  return all.filter((entry) => entry.tabId !== viewedTabId && entry.groups.length > 0);
+  return all.filter((entry) => itemKey(entry) !== viewedTab && entry.groups.length > 0);
 }

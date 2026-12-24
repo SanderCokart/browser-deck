@@ -92,6 +92,33 @@ describe("deck adapter", () => {
     expect(chrome.calls).toEqual(["create https://x.test/a in 1"]);
   });
 
+  it("holds a tab blank until its host overrides are ready, and keeps its address", async () => {
+    const chrome = fakeChrome();
+    const start = model({ tabs: [normal("a", "s1")] });
+    const deck = createDeckAdapter({
+      areas: {
+        local: memoryArea({ [DECK_STATE_KEY]: start.state }),
+        session: memoryArea({ [DECK_SESSION_KEY]: start.session }),
+      },
+      chrome: chrome.port,
+      warn: () => undefined,
+      beforeLoad: async (id) => async () => void chrome.calls.push(`ready ${id}`),
+    });
+    const open = deck.dispatch({ type: "open", deckTabId: "a", windowId: 1 });
+    const blank = deck.dispatch({
+      ...{ type: "chromeTabChanged", chromeTabId: 500, windowId: 1 },
+      ...{ url: "about:blank", title: "about:blank" },
+    });
+    await Promise.all([open, blank]);
+    expect(chrome.calls).toEqual([
+      "create about:blank in 1",
+      "ready a",
+      'update 500 {"url":"https://x.test/a"}',
+    ]);
+    const [tab] = (await deck.read()).state.tabs;
+    expect([tab!.url, tab!.title]).toEqual(["https://x.test/a", "a"]);
+  });
+
   it("captures, then opens the placeholder at the live tab's index, then moves the tab", async () => {
     const start = model({
       tabs: [normal("a", "s1")],
