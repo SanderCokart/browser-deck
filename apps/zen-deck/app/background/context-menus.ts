@@ -18,6 +18,10 @@ import {
   createReloadContextMenuItems,
   handleReloadContextMenuClick,
 } from "@/features/search/background/reload-context-menu";
+import {
+  createSidebarContextMenuItems,
+  handleSidebarContextMenuClick,
+} from "@/features/search/background/sidebar-context-menu";
 import { isUsableTabId } from "@browser-deck/deck/shared/types";
 
 export interface ContextMenuServices {
@@ -28,7 +32,7 @@ export interface ContextMenuServices {
   onChanged(): void;
 }
 
-/** Registers every tab context-menu entry in one `removeAll` pass, so no feature wipes another's. */
+/** Registers every context-menu entry in one `removeAll` pass, so no feature wipes another's. */
 export function registerContextMenus({
   timers,
   todos,
@@ -40,10 +44,15 @@ export function registerContextMenus({
     createTimerContextMenuItems();
     createReloadContextMenuItems();
     createHostOverrideContextMenuItems();
+    createSidebarContextMenuItems();
   });
   registerHostOverrideMenuRefresh(hosts);
 
   browser.contextMenus.onClicked.addListener((info, tab) => {
+    // Before anything that needs a tab: an empty Zen space has none.
+    if (handleSidebarContextMenuClick(info.menuItemId)) {
+      return;
+    }
     if (handleTodoContextMenuClick(info, tab, todos, onChanged)) {
       return;
     }

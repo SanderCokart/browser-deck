@@ -1,0 +1,101 @@
+/*
+ * The search's columns were drawn for a wide window. Zen's sidebar starts at
+ * about 215px, so here padding and indents shrink and each title gets a line of
+ * its own. Only this page loads this file; unlayered, so it wins over the
+ * shared styles.
+ */
+[data-zen-ui][data-omnibar-layout="sidepanel"] {
+  --zen-space-5: calc(var(--zen-font-size) * 0.714 * var(--zen-scale));
+  --zen-space-6: calc(var(--zen-font-size) * 0.714 * var(--zen-scale));
+
+  /* The heading's shortcut glyphs and sort picker, and the "Search" label: known
+     or rarely used, and there is no room beside them. */
+  .zs-head:has([data-testid="zen-forge-head-tools"]) > :not(strong),
+  .zs-search-lcd > .zs-label-red,
+  .zs-search-lcd > [data-testid="zen-search-engine-picker"],
+  .zs-search-lcd > [data-testid="zen-search-engine-picker"] + span {
+    display: none;
+  }
+
+  /* All, Issues, Requests, Todos on one line; their buttons on the next. */
+  aside > .grid {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  aside > .grid > [aria-label="Show"] {
+    width: 100%;
+  }
+
+  aside > .grid > [aria-label="Show"] > * {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: var(--zen-space-1);
+    gap: var(--zen-space-1);
+    letter-spacing: 0;
+  }
+
+  aside > .grid > [aria-label="Show"] .zs-led,
+  aside > .grid > [aria-label="Show"] .zs-digits {
+    display: none;
+  }
+
+  .zs-tree-kids {
+    margin-left: var(--zen-space-1);
+    padding-left: var(--zen-space-2);
+  }
+
+  .zs-tree-icon {
+    flex: none;
+  }
+
+  /* Kind, number and age first, then the title over the full width. */
+  .zs-row-title-button:has([data-testid="zen-issue-ref"]) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    height: auto;
+    padding-block: var(--zen-space-1);
+  }
+
+  .zs-row-title-button:has([data-testid="zen-issue-ref"]) > .zs-row-title {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  [data-testid="zen-status-bar"] {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* About the default width: the search field, todos and timers wrap as well. */
+  @media (width < 290px) {
+    div:has(> .zs-search-lcd) {
+      flex-wrap: wrap;
+      justify-content: end;
+    }
+
+    .zs-search-lcd {
+      flex-basis: 100%;
+    }
+
+    [data-testid="zen-todo-row"] :has(> .zs-row-title),
+    [data-testid="zen-timers-dock"] li:has(> .zs-row-title) {
+      flex-wrap: wrap;
+      row-gap: 0;
+      height: auto;
+    }
+
+    [data-testid="zen-todo-row"] .zs-row-title,
+    [data-testid="zen-timers-dock"] li > .zs-row-title {
+      flex: 1 0 100%;
+    }
+
+    [data-testid="zen-timers-dock"] .zs-key {
+      white-space: nowrap;
+    }
+
+    [data-testid="zen-status-bar"] {
+      letter-spacing: 0;
+    }
+  }
+}
