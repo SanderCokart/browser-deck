@@ -6,9 +6,9 @@ import {
   OVERLAY_WHOOSH_PING_TYPE,
   type OverlayWhooshPlayMessage,
 } from "./overlay-transition-sound";
+import { OVERLAY_HOST_ID } from "./overlay-host";
 
 const OFFSCREEN_PATH = "offscreen.html";
-const OVERLAY_HOST_ID = "chrome-deck-overlay";
 
 type OffscreenApi = {
   hasDocument: () => Promise<boolean>;
@@ -109,14 +109,17 @@ export async function overlayHostIsOpen(
   tabId: number,
   execute: (details: {
     target: { tabId: number };
-    func: () => boolean;
+    func: (hostId: string) => boolean;
+    args: [string];
   }) => Promise<Array<{ result?: boolean } | undefined>> = (details) =>
     browser.scripting.executeScript(details),
 ): Promise<boolean> {
   try {
     const hits = await execute({
       target: { tabId },
-      func: () => Boolean(document.getElementById(OVERLAY_HOST_ID)),
+      // Runs in the page, which has none of this file's constants.
+      func: (hostId) => Boolean(document.getElementById(hostId)),
+      args: [OVERLAY_HOST_ID],
     });
     return Boolean(hits[0]?.result);
   } catch {

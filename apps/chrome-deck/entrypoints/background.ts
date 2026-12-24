@@ -42,6 +42,7 @@ import {
   playOverlayWhooshFromCommand,
   registerOverlayWhoosh,
 } from "@/features/search/overlay-whoosh";
+import { registerLeftoverOverlayRemoval } from "@/features/search/overlay-leftover";
 import { registerHostOverrides } from "@/features/hosts/background/register";
 import { registerChromeBridge } from "@/features/bridge/background/chrome-bridge";
 import { COMMAND } from "@/features/shortcuts/commands";
@@ -76,6 +77,7 @@ export default defineBackground(() => {
   // Content scripts must not read Deck's storage (deck-state plan, "Storage").
   void restrictStorageToTrustedContexts();
   registerOverlayWhoosh();
+  registerLeftoverOverlayRemoval();
   registerChromeBridge();
   registerDeckMessageRouter({
     // Only tabs Deck state did not claim reach these: close/discard outright;

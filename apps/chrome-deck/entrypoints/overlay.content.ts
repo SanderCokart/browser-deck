@@ -11,15 +11,15 @@
  */
 import { MAX_OPEN_TRANSITION_MS } from "@browser-deck/deck/features/settings/model/display-settings";
 import { isHideOmnibarMessage } from "@/features/search/overlay-hide";
+import { OVERLAY_HOST_ID } from "@/features/search/overlay-host";
 
-const HOST_ID = "chrome-deck-overlay";
 const REQUEST_CLOSE = "chrome-deck:request-close";
 const CLOSED = "chrome-deck:close";
 
 function requestOverlayClose(host: Element): void {
   host.dispatchEvent(new Event(REQUEST_CLOSE));
   window.setTimeout(() => {
-    if (document.getElementById(HOST_ID) === host) host.remove();
+    if (document.getElementById(OVERLAY_HOST_ID) === host) host.remove();
   }, MAX_OPEN_TRANSITION_MS + 100);
 }
 
@@ -28,7 +28,7 @@ if (!overlayGlobal.__chromeDeckHideBound) {
   overlayGlobal.__chromeDeckHideBound = true;
   browser.runtime.onMessage.addListener((raw: unknown) => {
     if (!isHideOmnibarMessage(raw)) return;
-    const host = document.getElementById(HOST_ID);
+    const host = document.getElementById(OVERLAY_HOST_ID);
     if (!host) return;
     requestOverlayClose(host);
   });
@@ -39,14 +39,14 @@ export default defineContentScript({
   matches: ["<all_urls>"],
   registration: "runtime",
   main() {
-    const existing = document.getElementById(HOST_ID);
+    const existing = document.getElementById(OVERLAY_HOST_ID);
     if (existing) {
       requestOverlayClose(existing);
       return;
     }
 
     const host = document.createElement("div");
-    host.id = HOST_ID;
+    host.id = OVERLAY_HOST_ID;
     // Shadow DOM so page styles cannot reach the frame's box.
     const shadow = host.attachShadow({ mode: "closed" });
     const frame = document.createElement("iframe");
