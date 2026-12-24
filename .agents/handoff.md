@@ -18,16 +18,22 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   and `v5.6.1` into the monorepo. Checked live: 5.6.0 and 5.6.1 update
   rules both pick 5.7.0; `releases/latest/download/zen-deck-mcp.mjs` serves
   5.7.0's server.
-- **`feature/monorepo` is ahead of `main`** (pushed 2026-12-24): the 1.0.1 store
-  work, host overrides, Reuse tab, the bug sweep, copying several links,
-  dimmed unloaded issue rows, the toolbar button that opens Settings, one
-  compact context menu density, Duplicate, and Alt+F's tab list in the side
-  panel's layout, the icon picker, and space colors and textures. **Next:** the user
-  tries those, and the overlay's theme and flash fix, in Chrome 159 (tested in
+- **Split decided by the user (2026-12-24):** `main` is at `b2256a1`, the
+  1.0.1 fixes and store work. Everything after it on `feature/monorepo` is
+  Chrome Deck **1.1.0** (notes: `apps/chrome-deck/docs/releases/v1.1.0.md`).
+  Do not move `main` past `b2256a1` before 1.0.1 is tagged there.
+- **1.0.1 is built, not tagged or released.** Checkout:
+  `.claude/worktrees/chrome-1.0.1` (detached, version raised by hand,
+  uncommitted), zip in its `apps/chrome-deck/.output`. The user uploads it to
+  the store by hand, with **that checkout's** `store/listing.md`: this
+  branch's lists 1.1.0's permissions. Its reviewer note is wrong: in 1.0.1 the
+  toolbar icon opens the search, not the side panel.
+- **The privacy page is live** (GitHub Pages, deployed from `main`), with
+  1.0.1's text. Update it and the store's permission texts along with 1.1.0.
+- **Next:** the user
+  tries 1.1.0's features, and the overlay's theme and flash fix, in Chrome 159 (tested in
   Chromium 156).
   The user tests this branch before it goes to `main`.
-- **`main` is the monorepo now** (fast-forwarded from `50e71da`). Keep
-  `main` and `feature/monorepo` in step until the branch is retired.
 - **README release links:** GitHub's release search also matches notes,
   so `?q=chrome-deck@` listed Zen Deck 5.7.0 first. Zen Deck links now use
   `releases/latest`, Chrome Deck links `?q=tag%3Achrome-deck%401` (bump at
@@ -77,7 +83,6 @@ bridge protocol is unchanged (1).
   it still only hides them.
 - Bump `HOST_HELPER_PROTOCOL_VERSION` when a message changes: the editor then
   asks users to install the new helper.
-- Not in release notes yet: it is a feature, so decide 1.0.1 or 1.1.0.
 - README screenshots do not show the ⇄ button yet (`CHROME_BASE` in
   `screenshots/scenes.ts` keeps `hosts` off).
 - Next: the user confirms the certificate on Windows, then macOS, then the
@@ -113,9 +118,8 @@ bridge protocol is unchanged (1).
   API), and Chrome Deck's `pnpm dev`.
 - **Store uploads:** `wxt submit` now speaks Google's API v2 (service
   account). v1.1 refuses new publishers since 2026-12-10 and ends 2027-06-30.
-  The first upload is by hand. Before that: a developer account, and the
-  privacy page, which gives a 404 until `site/` and `pages.yml` are on `main`
-  and GitHub Pages' source is "GitHub Actions". `wxt submit init` writes keys
+  The first upload is by hand. The user has the
+  developer account. `wxt submit init` writes keys
   to `.env.submit`, **not in `.gitignore` yet**.
 
 ## Shortcuts lost after a reload (2026-12-24)
@@ -240,10 +244,8 @@ fast-forwarded), and Phase 4 renamed the repo to `browser-deck`
 (2026-12-16, verified live). The release chain is complete. 5.6.1 is the compatibility layer for users
 who update; staying on 5.6.0 means a manual 5.7.0 install after the
 rename, which is accepted (no waiting periods needed). Then:
-Chrome Deck 1.0.1 to the Chrome Web Store (**not released yet**, on
-purpose: more bug fixes land first; prepared and uncommitted: loading-stuck
-fix, shortcut order, store name, permissions, privacy site, store
-screenshots; steps in runbook Phase 5); Zen Deck's planned move to
+Chrome Deck 1.0.1 to the Chrome Web Store (see State; steps in runbook
+Phase 5), then 1.1.0; Zen Deck's planned move to
 `zen-deck@X.Y.Z` tags (steps in root `AGENTS.md`, Releases); Zen's MCP to `apps/zen-mcp`;
 optional ports to Zen Deck (by-issue grouping, Pin unpinned, Open all).
 
