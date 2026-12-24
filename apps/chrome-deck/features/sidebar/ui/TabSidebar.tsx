@@ -242,7 +242,13 @@ export function TabSidebar() {
    * stay picked (unseen) and still count for bulk actions and drags.
    */
   const tabsForIds = (picked: ReadonlySet<string>): TabInfo[] =>
-    tabs.filter((tab) => picked.has(tabListId(tab)));
+    [
+      ...sections.essentials,
+      ...sections.pinned,
+      ...sections.pinnedFolders.flatMap((entry) => entry.tabs),
+      ...sections.normalFolders.flatMap((entry) => entry.tabs),
+      ...sections.normal,
+    ].filter((tab) => picked.has(tabListId(tab)));
   /** The tab on screen: always picked, and where an unanchored Shift-click ranges from. */
   const activeTab = tabs.find((tab) => tab.active);
   const activePickId = activeTab ? tabListId(activeTab) : undefined;

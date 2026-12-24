@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
-import { hexToHsv, hsvToHex, isLightColor } from "./color";
+import { contrast, hexToHsv, hsvToHex, isLightColor, lighten } from "./color";
 import { frameStyle, textureImage } from "./frame-style";
 import { isPlainLook, PLAIN_LOOK, spaceLookSchema } from "./space-look";
 
@@ -63,6 +63,18 @@ describe("a space's look", () => {
     const deep = frameStyle("dark", settings, { ...PLAIN_LOOK, color: "#5b3fa6" });
     expect(deep.theme).toBe("dark");
     expect(deep.style["--zs-ink-1"]).toBe("#eeeeee");
+  });
+
+  it("keeps the accent readable as small text", () => {
+    for (const accentColor of ["auto", "#7c3aed"]) {
+      for (const color of ["#4c2f8f", "#1f5f5b", "#f2c46d", "#ffd9a0", "#777777"]) {
+        const { style } = frameStyle("dark", { ...AUTO, accentColor }, { ...PLAIN_LOOK, color });
+        const ink = style["--zs-red-ink"]!;
+        expect(contrast(ink, color)).toBeGreaterThanOrEqual(4.4);
+        expect(contrast(ink, style["--zs-card"]!)).toBeGreaterThanOrEqual(4.4);
+      }
+    }
+    expect(contrast("#000000", lighten("#000000", 1))).toBeCloseTo(21);
   });
 
   it("draws the texture larger, and looks saved without a size at 100%", () => {

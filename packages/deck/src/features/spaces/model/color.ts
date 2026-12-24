@@ -34,21 +34,47 @@ export function hsvToHex({ h, s, v }: Hsv): string {
   return `#${channel(5)}${channel(3)}${channel(1)}`;
 }
 
-/** Whether black text reads better on the colour than white (WCAG contrast). */
-export function isLightColor(hex: string): boolean {
+/** WCAG relative luminance, from 0 to 1. */
+function luminance(hex: string): number {
   const [r, g, b] = channels(hex).map((value) =>
     value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
   ) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** The colour with a share (0 to 1) of white in it. */
-export function lighten(hex: string, share: number): string {
+/** Whether black text reads better on the colour than white (WCAG contrast). */
+export function isLightColor(hex: string): boolean {
+  return luminance(hex) > 0.179;
+}
+
+/** WCAG contrast of two colours, from 1 to 21. */
+export function contrast(a: string, b: string): number {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** The colour, with only as much black or white as text needs on `background` (4.5:1). */
+export function readableOn(hex: string, background: string): string {
+  const end = isLightColor(background) ? 0 : 1;
+  for (let share = 0; share < 1; share += 0.05) {
+    const color = mixToward(end, hex, share);
+    if (contrast(color, background) >= 4.5) return color;
+  }
+  return mixToward(end, hex, 1);
+}
+
+/** The colour with a share (0 to 1) of black (0) or white (1) in it. */
+function mixToward(end: 0 | 1, hex: string, share: number): string {
   return `#${channels(hex)
     .map((value) =>
-      Math.round((value + (1 - value) * share) * 255)
+      Math.round((value + (end - value) * share) * 255)
         .toString(16)
         .padStart(2, "0"),
     )
     .join("")}`;
+}
+
+/** The colour with a share (0 to 1) of white in it. */
+export function lighten(hex: string, share: number): string {
+  return mixToward(1, hex, share);
 }

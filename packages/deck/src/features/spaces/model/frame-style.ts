@@ -1,6 +1,7 @@
 import type { ResolvedTheme } from "@browser-deck/ui/theme";
 import { themeColorStyle, type ThemeColorSettings } from "../../settings/model/theme-colors";
-import { isLightColor, lighten } from "./color";
+import { customColor } from "../../settings/model/display-settings";
+import { isLightColor, lighten, readableOn } from "./color";
 import type { SpaceLook } from "./space-look";
 
 /** A tile of `drawn` pixels, shown at `size`. */
@@ -61,6 +62,9 @@ export function textureImage(
   }
 }
 
+/** `--zs-red-ink` in `styles.css`: the accent for small text. */
+const ACCENT_INK: Record<ResolvedTheme, string> = { light: "#d4201a", dark: "#ff5a50" };
+
 const mix = (color: string, percent: number, toward: string) =>
   `color-mix(in srgb, ${color} ${percent}%, ${toward})`;
 
@@ -75,12 +79,11 @@ export function frameStyle(
 ): { theme: ResolvedTheme; style: Record<string, string> } {
   const color = look?.color;
   const shown = color ? (isLightColor(color) ? "light" : "dark") : theme;
+  const panel = color && lighten(color, shown === "light" ? 0.4 : 0.08);
   const style = themeColorStyle(shown, {
     ...settings,
     // The panels, and rows right on the frame, are a lighter shade of it.
-    ...(color
-      ? { chassisColor: color, panelColor: lighten(color, shown === "light" ? 0.4 : 0.08) }
-      : {}),
+    ...(color && panel ? { chassisColor: color, panelColor: panel } : {}),
     // Picked to go with the other theme.
     ...(shown === theme ? {} : { textColor: "auto" }),
   });
@@ -88,6 +91,13 @@ export function frameStyle(
     const ink = shown === "light" ? "#000" : "#fff";
     style["--zs-ink-2"] = mix(ink, 80, color);
     style["--zs-ink-3"] = mix(ink, 66, color);
+  }
+  if (color && panel) {
+    // On whichever of the two surfaces it is hardest to read.
+    style["--zs-red-ink"] = readableOn(
+      customColor(settings.accentColor) ?? ACCENT_INK[shown],
+      shown === "light" ? color : panel,
+    );
   }
   const image = look && textureImage(look, shown);
   if (image) style["--zs-texture"] = image;
