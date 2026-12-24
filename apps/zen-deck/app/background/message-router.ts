@@ -1,3 +1,4 @@
+import type { SpaceLook } from "@browser-deck/deck/features/spaces/model/space-look";
 import {
   isUsableTabId,
   type HostOverrideGroup,
@@ -32,6 +33,9 @@ export interface MessageRouterHandlers {
   getDebugInfo(anchorTabId?: number): Promise<unknown>;
   switchTab(tabId?: number, domId?: string, anchorTabId?: number): Promise<void>;
   switchSpace(spaceId: string, anchorTabId?: number): Promise<void>;
+  renameSpace(spaceId: string, name: string): Promise<void>;
+  /** Without a look the space shows the theme's own colours again. */
+  setSpaceLook(spaceId: string, look: SpaceLook | undefined): Promise<void>;
   getTab(tabId: number): Promise<unknown>;
   getSnapshot(anchorTabId?: number): Promise<unknown>;
   getTodos(tabIds: number[]): Promise<unknown>;
@@ -161,6 +165,10 @@ function handleParsedRequest(
       return handlers.switchTab(message.tabId, message.domId, anchorTabId);
     case "switchSpace":
       return handlers.switchSpace(message.spaceId, anchorTabId);
+    case "renameDeckSpace":
+      return handlers.renameSpace(message.id, message.name);
+    case "setDeckSpaceLook":
+      return handlers.setSpaceLook(message.id, message.look);
     case "getTab":
       if (message.tabId === undefined) throw new Error("Invalid tab ID.");
       return handlers.getTab(message.tabId);
@@ -294,10 +302,8 @@ function handleParsedRequest(
     case "moveDeckTabsToSpace":
     case "setDeckTabsEssential":
     case "createDeckSpace":
-    case "renameDeckSpace":
     case "deleteDeckSpace":
     case "setDeckSpaceIcon":
-    case "setDeckSpaceLook":
     case "placeDeckEssential":
     case "createDeckFolder":
     case "renameDeckFolder":

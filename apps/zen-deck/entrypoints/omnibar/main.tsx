@@ -1,6 +1,10 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { createSearchSessionCache, SearchApp } from "@browser-deck/deck/features/search/ui/SearchApp";
+import {
+  createSearchSessionCache,
+  SearchApp,
+} from "@browser-deck/deck/features/search/ui/SearchApp";
+import { BasicSpaceMenu } from "@browser-deck/deck/features/spaces/ui/BasicSpaceMenu";
 import {
   sendExtensionMessage,
   subscribeToOmnibarHide,
@@ -66,6 +70,7 @@ function OmnibarPage() {
       cache={sessionCache}
       reveal={reveal}
       hideRequest={hideRequest}
+      spaceMenu={BasicSpaceMenu}
     />
   );
 }

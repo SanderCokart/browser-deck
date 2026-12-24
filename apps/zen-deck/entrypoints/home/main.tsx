@@ -1,5 +1,9 @@
 import { render } from "preact";
-import { createSearchSessionCache, SearchApp } from "@browser-deck/deck/features/search/ui/SearchApp";
+import {
+  createSearchSessionCache,
+  SearchApp,
+} from "@browser-deck/deck/features/search/ui/SearchApp";
+import { BasicSpaceMenu } from "@browser-deck/deck/features/spaces/ui/BasicSpaceMenu";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
 
@@ -20,6 +24,7 @@ render(
     layout="newtab"
     cache={createSearchSessionCache()}
     reveal={1}
+    spaceMenu={BasicSpaceMenu}
   />,
   root,
 );

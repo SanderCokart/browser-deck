@@ -44,6 +44,24 @@ describe("createSnapshotReader", () => {
     expect(snapshot.statuses).toEqual([{ tabId: 4, light: "red" }]);
   });
 
+  it("puts the saved themes on their spaces", async () => {
+    const look = { color: "#5b3fa6", texture: "none" as const, strength: 40, scale: 100 };
+    const getSnapshot = createSnapshotReader({
+      queryTabs: vi.fn(async () => []),
+      getSpaces: vi.fn(async () => [
+        { id: "space-a", name: "Work", isActive: true },
+        { id: "space-b", name: "Home", isActive: false },
+      ]),
+      getTimers: vi.fn(async () => []),
+      readSpaceLooks: vi.fn(async () => ({ "space-a": look })),
+    });
+
+    expect((await getSnapshot()).spaces).toEqual([
+      { id: "space-a", name: "Work", isActive: true, look },
+      { id: "space-b", name: "Home", isActive: false },
+    ]);
+  });
+
   it("merges stored last-opened times onto tabs", async () => {
     const getSnapshot = createSnapshotReader({
       queryTabs: vi.fn(async () => [
