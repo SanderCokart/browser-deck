@@ -18,6 +18,7 @@ export const BACKED_UP_STORAGE_KEYS = [
   // What the quick actions' icons look like.
   "savedIcons",
   "customIcons",
+  "spaceLooks",
 ] as const;
 
 const BACKUP_VERSION = 1;

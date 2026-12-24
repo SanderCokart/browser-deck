@@ -44,6 +44,7 @@ import {
   recordTabLastOpened,
   registerTabLastOpenedTracking,
 } from "@/features/zen/tab-last-opened";
+import { readSpaceLooks, saveSpaceLook } from "@/features/zen/space-looks";
 import { registerBrowserExternalTabReuse } from "@/features/intercept/background/external-tab";
 import { registerBrowserPageLinkReuse } from "@/features/intercept/background/page-link";
 import { startBridgeClient } from "@/features/bridge/background/bridge-client";
@@ -138,6 +139,7 @@ export default defineBackground(() => {
       readLastOpened: readTabLastOpened,
       readTargetBranches: targetBranchService.read,
       readForgeLabels: forgeLabelService.read,
+      readSpaceLooks,
     }),
   );
   const notify = () => {
@@ -308,7 +310,19 @@ export default defineBackground(() => {
         await recordTabLastOpened(tabId);
       }
     },
-    switchSpace: switchToSpace,
+    switchSpace: async (spaceId, anchorTabId) => {
+      await switchToSpace(spaceId, anchorTabId);
+      // A space without tabs activates none, so no tab event drops the old snapshot.
+      notify();
+    },
+    renameSpace: async (spaceId, name) => {
+      await workspace.renameSpace(spaceId, name);
+      notify();
+    },
+    setSpaceLook: async (spaceId, look) => {
+      await saveSpaceLook(spaceId, look);
+      notify();
+    },
     getTab: getTabInfo,
     getSnapshot,
     getTodos,

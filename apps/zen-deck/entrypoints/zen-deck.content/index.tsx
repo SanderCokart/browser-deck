@@ -1,8 +1,12 @@
 import { render } from "preact";
 import { debugLog } from "@browser-deck/core/debug";
 import { formatError, LOG_PREFIX } from "@browser-deck/deck/shared/log";
-import { parseContentCommand, SNAPSHOT_CHANGED_TYPE } from "@browser-deck/deck/shared/messaging/protocol";
+import {
+  parseContentCommand,
+  SNAPSHOT_CHANGED_TYPE,
+} from "@browser-deck/deck/shared/messaging/protocol";
 import { SearchApp } from "@browser-deck/deck/features/search/ui/SearchApp";
+import { BasicSpaceMenu } from "@browser-deck/deck/features/spaces/ui/BasicSpaceMenu";
 import {
   normalizeBranchName,
   parseTargetBranchText,
@@ -139,7 +143,15 @@ export default defineContentScript({
           const app = document.createElement("div");
           app.className = "h-full";
           container.append(app);
-          render(<SearchApp onClose={hideOmnibar} pageJump={5} layout="overlay" />, app);
+          render(
+            <SearchApp
+              onClose={hideOmnibar}
+              pageJump={5}
+              layout="overlay"
+              spaceMenu={BasicSpaceMenu}
+            />,
+            app,
+          );
           return app;
         },
         onRemove(app) {

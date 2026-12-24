@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSearchSessionCache, SearchApp } from "./SearchApp";
+import { BasicSpaceMenu } from "../../spaces/ui/BasicSpaceMenu";
 import { SpaceMenu } from "../../spaces/ui/SpaceMenu";
 import { DEFAULT_DISPLAY_SETTINGS } from "../../settings/model/display-settings";
 import {
@@ -1493,6 +1494,63 @@ describe("SearchApp", () => {
     await vi.waitFor(() =>
       expect(root.querySelector("[data-testid='zen-icon-picker-search']")).toBeTruthy(),
     );
+    render(null, root);
+    root.remove();
+  });
+
+  it("offers only a space's theme and name in the basic menu", async () => {
+    const { root, sendMessage } = mountSearchApp(vi.fn(), tabs, "overlay", undefined, [
+      { id: "space-a", name: "Work", isActive: true },
+      { id: "space-b", name: "Home", isActive: false },
+    ]);
+    const show = (reveal: number) =>
+      render(
+        <SearchApp onClose={vi.fn()} layout="overlay" reveal={reveal} spaceMenu={BasicSpaceMenu} />,
+        root,
+      );
+    const items = () => [...root.querySelectorAll<HTMLElement>("[role='menuitem']")];
+    const pickColor = async (value: string) => {
+      const row = await vi.waitFor(() => {
+        const found = [...root.querySelectorAll("[data-testid='zen-search-item']")].find((item) =>
+          item.textContent?.includes("Work"),
+        );
+        expect(found).toBeTruthy();
+        return found!;
+      });
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+      await vi.waitFor(() =>
+        expect(items().map((item) => item.textContent)).toEqual(["Change theme…", "Rename…"]),
+      );
+      items()[0]!.click();
+      const field = await vi.waitFor(() => {
+        const input = root.querySelector<HTMLInputElement>("[role='dialog'] .zs-dialog-field");
+        expect(input).toBeTruthy();
+        return input!;
+      });
+      field.value = value;
+      field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(chassis()).toBe(value));
+    };
+    const chassis = () =>
+      root.querySelector<HTMLElement>("[data-zen-ui]")!.style.getPropertyValue("--zs-chassis");
+
+    show(1);
+    await pickColor("#5b3fa6");
+    // Hidden with the dialog open, then shown again: the colour was never saved.
+    show(2);
+    await vi.waitFor(() => expect(chassis()).toBe(""));
+    expect(root.querySelector("[role='dialog']")).toBeNull();
+
+    await pickColor("#ffe0b0");
+    root.querySelector<HTMLFormElement>("form[role='dialog']")!.requestSubmit();
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith({
+        type: "setDeckSpaceLook",
+        id: "space-a",
+        look: { color: "#ffe0b0", texture: "none", strength: 40, scale: 100 },
+      }),
+    );
+    expect(chassis()).toBe("#ffe0b0");
     render(null, root);
     root.remove();
   });
