@@ -107,7 +107,9 @@ function requireSpace(model: DeckModel, spaceId: string) {
 function requireFolder(model: DeckModel, folderId: string): DeckFolder {
   const folder = model.state.folders.find((candidate) => candidate.id === folderId);
   if (!folder) {
-    throw new Error(`Folder not found: ${folderId}. Use chrome_list_folders for current folder ids.`);
+    throw new Error(
+      `Folder not found: ${folderId}. Use chrome_list_folders for current folder ids.`,
+    );
   }
   return folder;
 }
@@ -118,10 +120,7 @@ function spaceNameOf(model: DeckModel, spaceId: string | undefined): string | un
     : undefined;
 }
 
-async function summaries(
-  model: DeckModel,
-  deps: ChromeBridgeDeps,
-): Promise<ChromeTabSummary[]> {
+async function summaries(model: DeckModel, deps: ChromeBridgeDeps): Promise<ChromeTabSummary[]> {
   const folders = new Map(model.state.folders.map((folder) => [folder.id, folder]));
   const spaces = new Map(model.state.spaces.map((space) => [space.id, space]));
   const allDeckIds = model.state.tabs.map((tab) => tab.id);
@@ -135,9 +134,7 @@ async function summaries(
   for (const row of statusRows) {
     if (row.domId) colorById.set(row.domId, row.light);
   }
-  const todoIds = new Set(
-    todoRows.flatMap((row) => (row.domId ? [row.domId] : [])),
-  );
+  const todoIds = new Set(todoRows.flatMap((row) => (row.domId ? [row.domId] : [])));
   const timerById = new Map<string, TabTimer>();
   for (const timer of timerRows) {
     if (timer.domId) timerById.set(timer.domId, timer);
@@ -163,8 +160,12 @@ async function summaries(
       spaceId,
       spaceName: spaceId ? (spaces.get(spaceId)?.name ?? null) : null,
       folderId: tab.folderId ?? null,
-      ...(folder ? { folderName: folder.name, folderPath: [{ id: folder.id, name: folder.name }] } : {}),
-      ...(colorById.get(tab.id) ? { color: colorById.get(tab.id) as ChromeTabSummary["color"] } : {}),
+      ...(folder
+        ? { folderName: folder.name, folderPath: [{ id: folder.id, name: folder.name }] }
+        : {}),
+      ...(colorById.get(tab.id)
+        ? { color: colorById.get(tab.id) as ChromeTabSummary["color"] }
+        : {}),
       ...(timer ? { hasTimer: true, timerEndAt: timer.endAt } : {}),
       ...(todoIds.has(tab.id) ? { isTodo: true } : {}),
     } satisfies ChromeTabSummary;
@@ -205,7 +206,9 @@ export async function executeChromeBridgeCommand(
     if (when === undefined) return undefined;
     const schedule = parseTimerSchedule(when, new Date(deps.now()));
     if (!schedule || !isAllowedTimerEnd(schedule.endAt, deps.now())) {
-      throw new Error(`Could not read timer time "${when}". Use e.g. "45m" or "every 25 minutes" (1 minute to 31 days).`);
+      throw new Error(
+        `Could not read timer time "${when}". Use e.g. "45m" or "every 25 minutes" (1 minute to 31 days).`,
+      );
     }
     return schedule;
   };
@@ -249,9 +252,7 @@ export async function executeChromeBridgeCommand(
     case "createSpace": {
       const known = new Set(model.state.spaces.map((space) => space.id));
       await deps.dispatch({ type: "createSpace", name: command.name, windowId });
-      const created = (await deps.readModel()).state.spaces.find(
-        (space) => !known.has(space.id),
-      );
+      const created = (await deps.readModel()).state.spaces.find((space) => !known.has(space.id));
       if (!created) throw new Error("Could not create the space.");
       return { spaceId: created.id };
     }
@@ -352,7 +353,11 @@ export async function executeChromeBridgeCommand(
       return { moved: command.deckTabIds.length };
     case "setEssential":
       for (const id of command.deckTabIds) requireTab(model, id);
-      await deckReq({ type: "setDeckTabsEssential", ids: command.deckTabIds, essential: command.essential });
+      await deckReq({
+        type: "setDeckTabsEssential",
+        ids: command.deckTabIds,
+        essential: command.essential,
+      });
       return { updated: command.deckTabIds.length };
     case "setPinned":
       for (const id of command.deckTabIds) requireTab(model, id);
@@ -378,11 +383,9 @@ export async function executeChromeBridgeCommand(
       const without = group.filter((tab) => tab.id !== mover.id);
       const at = without.findIndex((tab) => tab.id === target.id);
       if (at < 0) throw new Error("Target tab is not in the same list.");
-      const order = [
-        ...without.slice(0, at + 1),
-        mover,
-        ...without.slice(at + 1),
-      ].map((tab) => tab.id);
+      const order = [...without.slice(0, at + 1), mover, ...without.slice(at + 1)].map(
+        (tab) => tab.id,
+      );
       await deps.dispatch({ type: "reorder", deckTabIds: order });
       return { moved: command.deckTabId };
     }
@@ -431,14 +434,16 @@ export async function executeChromeBridgeCommand(
         .flatMap((timer) => {
           const deckId = timer.domId ?? byChromeId.get(String(timer.tabId));
           return deckId
-            ? [{
-                deckId,
-                chromeTabId: timer.tabId || null,
-                title: timer.title,
-                url: timer.url,
-                endAt: timer.endAt,
-                ...(timer.repeat ? { repeat: timer.repeat } : {}),
-              }]
+            ? [
+                {
+                  deckId,
+                  chromeTabId: timer.tabId || null,
+                  title: timer.title,
+                  url: timer.url,
+                  endAt: timer.endAt,
+                  ...(timer.repeat ? { repeat: timer.repeat } : {}),
+                },
+              ]
             : [];
         });
     }
@@ -465,14 +470,16 @@ export async function executeChromeBridgeCommand(
         if (!row.domId) return [];
         const tab = model.state.tabs.find((candidate) => candidate.id === row.domId);
         const link = model.session.links[row.domId];
-        return [{
-          deckId: row.domId,
-          chromeTabId: link?.chromeTabId ?? null,
-          title: tab?.title ?? "",
-          url: tab?.url ?? "",
-          status: row.status,
-          spaceName: spaceNameOf(model, tab?.spaceId) ?? null,
-        }];
+        return [
+          {
+            deckId: row.domId,
+            chromeTabId: link?.chromeTabId ?? null,
+            title: tab?.title ?? "",
+            url: tab?.url ?? "",
+            status: row.status,
+            spaceName: spaceNameOf(model, tab?.spaceId) ?? null,
+          },
+        ];
       });
     }
     case "setTodo":
@@ -560,8 +567,13 @@ export async function executeChromeBridgeCommand(
       const created = createCustomTodo(command.title, deps.newId(), deps.now());
       if (!created) throw new Error("A custom todo needs a title.");
       const stored = schedule
-        ? (setCustomTodoTimer([created], created.id, schedule.endAt, deps.now(), schedule.repeat)[0] ??
-          created)
+        ? (setCustomTodoTimer(
+            [created],
+            created.id,
+            schedule.endAt,
+            deps.now(),
+            schedule.repeat,
+          )[0] ?? created)
         : created;
       const todos = await deps.readCustomTodos();
       await deps.writeCustomTodos([...todos, stored]);

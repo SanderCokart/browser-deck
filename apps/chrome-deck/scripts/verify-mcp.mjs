@@ -121,7 +121,9 @@ function notify(method, params) {
 async function callTool(name, args = {}) {
   const response = await rpc("tools/call", { name, arguments: args });
   if (response.error) {
-    throw new Error(`${name} JSON-RPC error: ${response.error.message ?? JSON.stringify(response.error)}`);
+    throw new Error(
+      `${name} JSON-RPC error: ${response.error.message ?? JSON.stringify(response.error)}`,
+    );
   }
   const result = response.result;
   const text = result?.content?.[0]?.text;
@@ -148,7 +150,9 @@ try {
       "--no-default-browser-check",
     ],
   });
-  let worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker", { timeout: 20_000 }));
+  let worker =
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent("serviceworker", { timeout: 20_000 }));
   const extensionId = new URL(worker.url()).hostname;
   console.log(`Extension ${extensionId} loaded (headed=${headed})`);
 
@@ -159,13 +163,16 @@ try {
     surface.evaluate(async (msg) => globalThis.chrome.runtime.sendMessage(msg), message);
   const snapshot = () => send({ type: "getSnapshot" });
 
-  await surface.evaluate(async (token) =>
-    globalThis.chrome.storage.local.set({
-      complexitySetupDone: true,
-      displaySettings: { forgeTree: true, detectForgeIssues: true },
-      mcpBridgeToken: token,
-      tagDefinitions: [{ id: "bug", name: "Bug", color: "red" }],
-    }), TOKEN);
+  await surface.evaluate(
+    async (token) =>
+      globalThis.chrome.storage.local.set({
+        complexitySetupDone: true,
+        displaySettings: { forgeTree: true, detectForgeIssues: true },
+        mcpBridgeToken: token,
+        tagDefinitions: [{ id: "bug", name: "Bug", color: "red" }],
+      }),
+    TOKEN,
+  );
   await surface.reload({ waitUntil: "domcontentloaded" });
   await surface.locator("[data-testid='zen-search-input']").waitFor({ timeout: 20_000 });
   await surface.locator("[data-testid='zen-search-item']").first().waitFor({ timeout: 20_000 });
@@ -215,12 +222,20 @@ try {
       clientInfo: { name: "verify-mcp", version: "0" },
     });
     if (response.error || response.result?.serverInfo?.name !== "chrome-deck") {
-      throw new Error(`unexpected initialize response: ${JSON.stringify(response.result ?? response.error)}`);
+      throw new Error(
+        `unexpected initialize response: ${JSON.stringify(response.result ?? response.error)}`,
+      );
     }
     notify("notifications/initialized", {});
     const listed = await rpc("tools/list", {});
     toolNames = (listed.result?.tools ?? []).map((tool) => tool.name);
-    for (const expected of ["chrome_status", "chrome_list_tabs", "chrome_apply_patch", "chrome_detect_forge_tabs", "chrome_set_timer"]) {
+    for (const expected of [
+      "chrome_status",
+      "chrome_list_tabs",
+      "chrome_apply_patch",
+      "chrome_detect_forge_tabs",
+      "chrome_set_timer",
+    ]) {
       if (!toolNames.includes(expected)) {
         throw new Error(`tools/list is missing ${expected} (got ${toolNames.length} tools)`);
       }
@@ -229,10 +244,14 @@ try {
   });
 
   await check("chrome_status shows the extension connected", async () => {
-    const status = await until(async () => {
-      const value = await callTool("chrome_status");
-      return value?.connected === true ? value : null;
-    }, "extension to dial in", 30_000);
+    const status = await until(
+      async () => {
+        const value = await callTool("chrome_status");
+        return value?.connected === true ? value : null;
+      },
+      "extension to dial in",
+      30_000,
+    );
     if (status.bridge !== "listening") {
       throw new Error(`unexpected bridge state: ${JSON.stringify(status)}`);
     }
@@ -266,7 +285,9 @@ try {
     await callTool("chrome_set_timer", { deckTabIds: [gamma.domId], when: "25m" });
     const timers = await until(async () => {
       const list = await callTool("chrome_list_timers");
-      return Array.isArray(list) && list.some((timer) => timer.deckId === gamma.domId) ? list : null;
+      return Array.isArray(list) && list.some((timer) => timer.deckId === gamma.domId)
+        ? list
+        : null;
     }, "Gamma timer in chrome_list_timers");
     void timers;
   });
@@ -283,7 +304,9 @@ try {
   await check("chrome_detect_forge_tabs dry-run labels the GitHub issue", async () => {
     // Activate reloads Gamma; the forge tab is still loaded from seeding.
     const detected = await callTool("chrome_detect_forge_tabs", { dryRun: true });
-    const entry = Array.isArray(detected) ? detected.find((row) => row.deckId === issueFour.domId) : undefined;
+    const entry = Array.isArray(detected)
+      ? detected.find((row) => row.deckId === issueFour.domId)
+      : undefined;
     if (!entry || entry.platform !== "github" || !String(entry.label).includes("#4")) {
       throw new Error(`unexpected detection result: ${JSON.stringify(detected)}`);
     }

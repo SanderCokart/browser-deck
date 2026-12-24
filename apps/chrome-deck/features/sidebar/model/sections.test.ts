@@ -36,8 +36,12 @@ describe("sidebarSections", () => {
     const ids = (tabs: TabInfo[]) => tabs.map((tab) => tab.domId);
     expect(ids(sections.essentials)).toEqual(["e"]);
     expect(ids(sections.pinned)).toEqual(["p1", "p2"]);
-    expect(sections.pinnedFolders.map((entry) => [entry.folder.id, ids(entry.tabs)])).toEqual([["f1", ["pf"]]]);
-    expect(sections.normalFolders.map((entry) => [entry.folder.id, ids(entry.tabs)])).toEqual([["f2", ["nf"]]]);
+    expect(sections.pinnedFolders.map((entry) => [entry.folder.id, ids(entry.tabs)])).toEqual([
+      ["f1", ["pf"]],
+    ]);
+    expect(sections.normalFolders.map((entry) => [entry.folder.id, ids(entry.tabs)])).toEqual([
+      ["f2", ["nf"]],
+    ]);
     expect(ids(sections.normal)).toEqual(["n1", "n2"]);
   });
 

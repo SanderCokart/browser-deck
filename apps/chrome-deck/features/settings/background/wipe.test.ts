@@ -8,6 +8,8 @@ describe("wipeExtensionData", () => {
     await wipeExtensionData({ clearStorage, reload });
     expect(clearStorage).toHaveBeenCalledOnce();
     expect(reload).toHaveBeenCalledOnce();
-    expect(clearStorage.mock.invocationCallOrder[0]).toBeLessThan(reload.mock.invocationCallOrder[0]!);
+    expect(clearStorage.mock.invocationCallOrder[0]).toBeLessThan(
+      reload.mock.invocationCallOrder[0]!,
+    );
   });
 });

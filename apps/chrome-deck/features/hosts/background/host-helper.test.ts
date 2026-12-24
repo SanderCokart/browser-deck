@@ -4,11 +4,7 @@ import {
   type HostHelperRoutes,
 } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
 import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
-import {
-  createHostHelper,
-  registerHostHelperRetry,
-  type HelperRoutes,
-} from "./host-helper";
+import { createHostHelper, registerHostHelperRetry, type HelperRoutes } from "./host-helper";
 
 const group: HostOverrideGroup = {
   ...{ id: "s", ip: "10.0.0.12", description: "", hostnames: ["app.acme.dev"], enabled: true },

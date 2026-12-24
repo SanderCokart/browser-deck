@@ -171,7 +171,14 @@ describe("host override service", () => {
     expect((await hosts.getStatus()).problem).toMatch(/helper stopped.*has exited/);
     state = {
       kind: "running",
-      report: { type: "report", id: 1, protocolVersion: 2, release: 1, proxies: [], error: "No port." },
+      report: {
+        type: "report",
+        id: 1,
+        protocolVersion: 2,
+        release: 1,
+        proxies: [],
+        error: "No port.",
+      },
     };
     expect((await hosts.getStatus()).problem).toBe("No port.");
     control = "controlled_by_other_extensions";
@@ -295,9 +302,9 @@ describe("routes of one tab", () => {
       calls.length = 0;
       await hosts.applyTabChanges();
       expect(calls).toEqual([]);
-      await expect(
-        hosts.routedPages(async () => "https://app.acme.dev/login"),
-      ).resolves.toEqual([12]);
+      await expect(hosts.routedPages(async () => "https://app.acme.dev/login")).resolves.toEqual([
+        12,
+      ]);
       await expect(hosts.routedPages(async () => "https://acme.dev/")).resolves.toEqual([]);
     } finally {
       LINKS.delete("d2");

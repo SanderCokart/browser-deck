@@ -191,9 +191,13 @@ try {
   });
   await until(async () => {
     const snap = await snapshot();
-    const parked = ["Beta parked", "Gamma pin", "Delta gone", "Issue four", "PR: #4 - !8 - Login fix"].map(
-      (name) => snap.tabs.find((tab) => tab.customLabel === name),
-    );
+    const parked = [
+      "Beta parked",
+      "Gamma pin",
+      "Delta gone",
+      "Issue four",
+      "PR: #4 - !8 - Login fix",
+    ].map((name) => snap.tabs.find((tab) => tab.customLabel === name));
     return parked.every((tab) => tab && tab.loaded === false) ? parked : null;
   }, "seed tabs to unload");
   console.log(
@@ -404,7 +408,9 @@ try {
     const pinButton = surface.locator("[data-testid='zen-pin-unpinned-forge']");
     await pinButton.waitFor({ state: "visible", timeout: 15_000 });
     if (!((await pinButton.textContent()) ?? "").includes("2")) {
-      throw new Error(`pin button badge should count 2 unpinned, got: ${await pinButton.textContent()}`);
+      throw new Error(
+        `pin button badge should count 2 unpinned, got: ${await pinButton.textContent()}`,
+      );
     }
     const marks = await surface.locator("[data-testid='zen-unpinned-mark']").count();
     if (marks !== 2) throw new Error(`expected 2 unpinned marks, got ${marks}`);
@@ -419,28 +425,30 @@ try {
     const snap = await snapshot();
     for (const domId of [issueFour.domId, mrEight.domId]) {
       const row = snap.tabs.find((tab) => tab.domId === domId);
-      if (!row || row.loaded !== false) throw new Error(`${domId} should stay unloaded after pinning`);
+      if (!row || row.loaded !== false)
+        throw new Error(`${domId} should stay unloaded after pinning`);
     }
   });
 
-  await check("open-all opens every listed issue tab, grouped by issue in the navigator", async () => {
-    // A todo-marked issue leaves the navigator list; Open all must still load it.
-    await send({ type: "setTodo", deckTabId: issueFour.domId, status: "todo" });
-    await surface.bringToFront();
-    // The MR sits in its issue's own collapsible section, not a branch folder.
-    const group = surface
-      .locator("[data-testid='zen-issue-folder']")
-      .filter({ hasText: "#4" });
-    await group.first().waitFor({ state: "visible", timeout: 15_000 });
-    await surface.locator("[data-testid='zen-open-all-forge']").click();
-    await until(async () => {
-      const snap = await snapshot();
-      const rows = [issueFour.domId, mrEight.domId].map((domId) =>
-        snap.tabs.find((tab) => tab.domId === domId),
-      );
-      return rows.every((row) => row && row.loaded !== false) ? true : null;
-    }, "both forge tabs opened (loaded)");
-  });
+  await check(
+    "open-all opens every listed issue tab, grouped by issue in the navigator",
+    async () => {
+      // A todo-marked issue leaves the navigator list; Open all must still load it.
+      await send({ type: "setTodo", deckTabId: issueFour.domId, status: "todo" });
+      await surface.bringToFront();
+      // The MR sits in its issue's own collapsible section, not a branch folder.
+      const group = surface.locator("[data-testid='zen-issue-folder']").filter({ hasText: "#4" });
+      await group.first().waitFor({ state: "visible", timeout: 15_000 });
+      await surface.locator("[data-testid='zen-open-all-forge']").click();
+      await until(async () => {
+        const snap = await snapshot();
+        const rows = [issueFour.domId, mrEight.domId].map((domId) =>
+          snap.tabs.find((tab) => tab.domId === domId),
+        );
+        return rows.every((row) => row && row.loaded !== false) ? true : null;
+      }, "both forge tabs opened (loaded)");
+    },
+  );
 
   await check("grouping toggle switches by-issue to by-branch and back", async () => {
     await surface.bringToFront();

@@ -51,9 +51,7 @@ describe("handleDeckRequest reload/unload by Deck id", () => {
 
   it("plain Chrome-id reloads stay on the Chrome path", async () => {
     const { deps: d } = deps(model());
-    expect(
-      await handleDeckRequest({ type: "reloadTabs", tabIds: [7] }, 1, d),
-    ).toBe(NOT_HANDLED);
+    expect(await handleDeckRequest({ type: "reloadTabs", tabIds: [7] }, 1, d)).toBe(NOT_HANDLED);
   });
 
   it("unloads Deck tabs named by Deck id, wherever they are live", async () => {

@@ -22,7 +22,10 @@ export type DeckChromePort = {
     active: boolean;
     index?: number;
   }): Promise<{ id?: number; windowId?: number }>;
-  updateTab(chromeTabId: number, options: { active?: boolean; url?: string; pinned?: boolean }): Promise<void>;
+  updateTab(
+    chromeTabId: number,
+    options: { active?: boolean; url?: string; pinned?: boolean },
+  ): Promise<void>;
   removeTab(chromeTabId: number): Promise<void>;
   focusWindow(windowId: number): Promise<void>;
   moveTabs(chromeTabIds: number[], windowId: number): Promise<void>;
@@ -171,7 +174,12 @@ export function createDeckAdapter(deps: DeckAdapterDeps): DeckAdapter {
     for (const chromeTabId of checks) {
       const windowId = await deps.chrome.tabWindow(chromeTabId).catch(() => undefined);
       if (windowId == null) {
-        await apply({ type: "chromeTabRemoved", chromeTabId, windowClosing: false, wasActive: false });
+        await apply({
+          type: "chromeTabRemoved",
+          chromeTabId,
+          windowClosing: false,
+          wasActive: false,
+        });
       } else {
         await apply({ type: "chromeTabAttached", chromeTabId, windowId });
       }
@@ -218,7 +226,8 @@ export function createDeckAdapter(deps: DeckAdapterDeps): DeckAdapter {
           if (shot) await chrome.saveShot(effect.deckTabId, shot).catch(() => undefined);
         }
         const index = await chrome.tabIndex(effect.chromeTabId).catch(() => undefined);
-        const title = (await current()).state.tabs.find((tab) => tab.id === effect.deckTabId)?.title ?? "";
+        const title =
+          (await current()).state.tabs.find((tab) => tab.id === effect.deckTabId)?.title ?? "";
         const tab = await chrome.createTab({
           windowId: effect.windowId,
           url: chrome.placeholderUrl(effect.deckTabId, title),

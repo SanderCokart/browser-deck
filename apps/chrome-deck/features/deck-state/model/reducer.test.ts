@@ -1586,7 +1586,10 @@ describe("story 1: importing Chrome's tabs", () => {
 
 describe("reopen closed tab: Deck's own stack", () => {
   it("closing a normal tab remembers it; reopening brings it back and loads it", () => {
-    const start = model({ tabs: [normal("a", "s1"), normal("b", "s1")], links: { a: 100, b: 101 } });
+    const start = model({
+      tabs: [normal("a", "s1"), normal("b", "s1")],
+      links: { a: 100, b: 101 },
+    });
     const closed = run(start, [
       { type: "closeOrUnload", windowId: 1, deckTabId: "a", active: false },
     ]);

@@ -76,7 +76,6 @@ const deckStateEnvelopeSchema = v.object({
   closedTabs: v.optional(v.array(v.unknown()), []),
 });
 
-
 export type DeckTab = v.InferOutput<typeof deckTabSchema>;
 export type DeckFolder = v.InferOutput<typeof deckFolderSchema>;
 export type DeckSpace = v.InferOutput<typeof deckSpaceSchema>;
@@ -171,7 +170,9 @@ export function parseDeckState(raw: unknown): DeckState | undefined {
   );
   const folderSections = new Map(folders.map((folder) => [folder.id, folder.pinned !== false]));
   const tabs = parseItems(envelope.output.tabs, deckTabSchema)
-    .filter((tab) => (tab.kind === "essential" ? true : tab.spaceId != null && spaceIds.has(tab.spaceId)))
+    .filter((tab) =>
+      tab.kind === "essential" ? true : tab.spaceId != null && spaceIds.has(tab.spaceId),
+    )
     .map((tab) => normalizeTab(tab, folderSections));
   const lastSpaceId = envelope.output.lastSpaceId;
   return {

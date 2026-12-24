@@ -121,7 +121,13 @@ export type DeckEvent =
    * folder or last. Its tabs become pins or normal tabs with it.
    */
   /** `spaceId`: the folder and its tabs move to that space too. */
-  | { type: "placeFolder"; folderId: string; pinned: boolean; beforeFolderId?: string; spaceId?: string }
+  | {
+      type: "placeFolder";
+      folderId: string;
+      pinned: boolean;
+      beforeFolderId?: string;
+      spaceId?: string;
+    }
   | { type: "toggleFolder"; folderId: string }
   | { type: "createSpace"; name: string; windowId?: number }
   | { type: "renameSpace"; spaceId: string; name: string }
@@ -473,9 +479,7 @@ class Draft {
     if (tab.kind === "essential") delete tab.spaceId;
     else if (!tab.spaceId || !this.state.spaces.some((space) => space.id === tab.spaceId)) {
       tab.spaceId =
-        windowSpaceId(this.session, windowId) ??
-        this.state.lastSpaceId ??
-        this.state.spaces[0]?.id;
+        windowSpaceId(this.session, windowId) ?? this.state.lastSpaceId ?? this.state.spaces[0]?.id;
     }
     if (this.tab(tab.id)) tab.id = this.ctx.newId();
     this.state.tabs.push(tab);
@@ -530,7 +534,13 @@ class Draft {
     if (tab.spaceId) this.showSpace(windowId, tab.spaceId);
     const link = this.link(tab.id);
     if (!link) {
-      this.effects.push({ kind: "createTab", deckTabId: tab.id, windowId, url: tab.url, active: true });
+      this.effects.push({
+        kind: "createTab",
+        deckTabId: tab.id,
+        windowId,
+        url: tab.url,
+        active: true,
+      });
       this.dropPlaceholders(tab.id, windowId);
       return;
     }
@@ -597,8 +607,7 @@ class Draft {
       this.unlink(tab.id);
       backToPin(tab);
       return;
-    }
-    else this.removeTabRow(tab.id);
+    } else this.removeTabRow(tab.id);
   }
 
   private unload(ids: string[]): void {
@@ -676,7 +685,8 @@ class Draft {
     }
     const wanted = new Set(ids);
     if (to.beforeId && wanted.has(to.beforeId)) return;
-    if (to.section !== "essentials" && !this.state.spaces.some((space) => space.id === to.spaceId)) return;
+    if (to.section !== "essentials" && !this.state.spaces.some((space) => space.id === to.spaceId))
+      return;
     const folder =
       to.section !== "essentials" && to.folderId
         ? this.state.folders.find((row) => row.id === to.folderId && row.spaceId === to.spaceId)
@@ -708,7 +718,8 @@ class Draft {
     if (!tab?.pinnedUrl || tab.url === tab.pinnedUrl) return;
     tab.url = tab.pinnedUrl;
     const link = this.link(id);
-    if (link) this.effects.push({ kind: "navigateTab", chromeTabId: link.chromeTabId, url: tab.url });
+    if (link)
+      this.effects.push({ kind: "navigateTab", chromeTabId: link.chromeTabId, url: tab.url });
   }
 
   private setPinnedUrl(id: string, url: string | undefined): void {
@@ -734,7 +745,13 @@ class Draft {
   private createFolder(spaceId: string, name: string, pinned?: boolean): void {
     const cleaned = cleanName(name);
     if (!cleaned || !this.state.spaces.some((space) => space.id === spaceId)) return;
-    const folder: DeckFolder = { id: this.ctx.newId(), spaceId, name: cleaned, collapsed: false, pinned: pinned ?? true };
+    const folder: DeckFolder = {
+      id: this.ctx.newId(),
+      spaceId,
+      name: cleaned,
+      collapsed: false,
+      pinned: pinned ?? true,
+    };
     this.state.folders.push(folder);
   }
 
@@ -794,7 +811,9 @@ class Draft {
     folder.pinned = pinned;
     folder.spaceId = target;
     this.state.folders = this.state.folders.filter((row) => row !== folder);
-    const at = beforeFolderId ? this.state.folders.findIndex((row) => row.id === beforeFolderId) : -1;
+    const at = beforeFolderId
+      ? this.state.folders.findIndex((row) => row.id === beforeFolderId)
+      : -1;
     if (at === -1) this.state.folders.push(folder);
     else this.state.folders.splice(at, 0, folder);
     const kind = pinned ? "pinned" : "normal";
@@ -848,7 +867,8 @@ class Draft {
 
   /** Deletes the space with its tabs. The last space cannot be deleted. */
   private deleteSpace(id: string): void {
-    if (this.state.spaces.length <= 1 || !this.state.spaces.some((space) => space.id === id)) return;
+    if (this.state.spaces.length <= 1 || !this.state.spaces.some((space) => space.id === id))
+      return;
     for (const tab of this.state.tabs.filter((row) => row.spaceId === id)) {
       const link = this.link(tab.id);
       if (link) this.effects.push({ kind: "removeTab", chromeTabId: link.chromeTabId });
@@ -971,7 +991,11 @@ class Draft {
    * The tab that already shows a page: one of the window's own space (or an
    * essential) before any other, then the one used last.
    */
-  private tabShowing(url: string, windowId: number, except: readonly string[]): DeckTab | undefined {
+  private tabShowing(
+    url: string,
+    windowId: number,
+    except: readonly string[],
+  ): DeckTab | undefined {
     const target = normalizeComparableUrl(url);
     if (!target) return undefined;
     const spaceId = windowSpaceId(this.session, windowId) ?? this.state.lastSpaceId;
@@ -1031,7 +1055,8 @@ class Draft {
 
   /** A Chrome tab Deck did not create becomes a normal tab (story 6). */
   private adopt(event: Extract<DeckEvent, { type: "chromeTabChanged" }>): DeckTab | undefined {
-    const spaceId = windowSpaceId(this.session, event.windowId) ?? this.ensureWindowSpace(event.windowId);
+    const spaceId =
+      windowSpaceId(this.session, event.windowId) ?? this.ensureWindowSpace(event.windowId);
     if (!spaceId) return undefined;
     const tab: DeckTab = {
       id: this.ctx.newId(),
@@ -1043,7 +1068,9 @@ class Draft {
       ...(event.favicon ? { favicon: event.favicon } : {}),
     };
     const opener =
-      event.openerChromeTabId != null ? findTabByChromeId(this.model, event.openerChromeTabId) : undefined;
+      event.openerChromeTabId != null
+        ? findTabByChromeId(this.model, event.openerChromeTabId)
+        : undefined;
     if (opener?.kind === "normal" && opener.spaceId === spaceId) {
       const index = this.state.tabs.indexOf(opener);
       this.state.tabs.splice(index + 1, 0, tab);
@@ -1119,14 +1146,16 @@ class Draft {
   }
 
   private chromeTabFound(event: Extract<DeckEvent, { type: "chromeTabFound" }>): void {
-    if (findTabByChromeId(this.model, event.chromeTabId) || this.placeholder(event.chromeTabId)) return;
+    if (findTabByChromeId(this.model, event.chromeTabId) || this.placeholder(event.chromeTabId))
+      return;
     if (event.active) this.view(event.windowId).activeChromeTabId = event.chromeTabId;
     if (isPlaceholderUrl(event.url)) return;
     const spaceId = windowSpaceId(this.session, event.windowId);
     const unloaded = (tab: DeckTab) => tab.url === event.url && this.link(tab.id) == null;
     const match =
-      this.state.tabs.find((tab) => unloaded(tab) && (tab.kind === "essential" || tab.spaceId === spaceId)) ??
-      this.state.tabs.find(unloaded);
+      this.state.tabs.find(
+        (tab) => unloaded(tab) && (tab.kind === "essential" || tab.spaceId === spaceId),
+      ) ?? this.state.tabs.find(unloaded);
     if (event.pinned) this.effects.push({ kind: "unpinChromeTab", chromeTabId: event.chromeTabId });
     if (match) {
       this.session.links[match.id] = { chromeTabId: event.chromeTabId, windowId: event.windowId };
@@ -1135,14 +1164,16 @@ class Draft {
     }
     const { pinned, ...found } = event;
     const adopted = this.adopt({ ...found, type: "chromeTabChanged" });
-    if (pinned && adopted?.spaceId) this.move([adopted.id], { section: "pinned", spaceId: adopted.spaceId });
+    if (pinned && adopted?.spaceId)
+      this.move([adopted.id], { section: "pinned", spaceId: adopted.spaceId });
   }
 
   private chromeTabPinned(chromeTabId: number): void {
     const tab = findTabByChromeId(this.model, chromeTabId);
     if (!tab) return;
     this.effects.push({ kind: "unpinChromeTab", chromeTabId });
-    if (tab.kind === "normal" && tab.spaceId) this.move([tab.id], { section: "pinned", spaceId: tab.spaceId });
+    if (tab.kind === "normal" && tab.spaceId)
+      this.move([tab.id], { section: "pinned", spaceId: tab.spaceId });
   }
 
   /** Focusing a window whose tab on screen is a placeholder pulls the live tab over. */

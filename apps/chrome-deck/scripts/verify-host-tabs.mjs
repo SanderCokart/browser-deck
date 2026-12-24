@@ -242,7 +242,8 @@ try {
     ],
   });
   const worker =
-    context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker", { timeout: 20_000 }));
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent("serviceworker", { timeout: 20_000 }));
   const origin = `chrome-extension://${new URL(worker.url()).hostname}`;
   const editor = await context.newPage();
   await editor.goto(`${origin}/host-overrides-popup.html`);
@@ -258,7 +259,9 @@ try {
   const feature = (hosts) =>
     editor.evaluate(async (on) => {
       const { displaySettings } = await globalThis.chrome.storage.local.get("displaySettings");
-      await globalThis.chrome.storage.local.set({ displaySettings: { ...displaySettings, hosts: on } });
+      await globalThis.chrome.storage.local.set({
+        displaySettings: { ...displaySettings, hosts: on },
+      });
     }, hosts);
   await feature(true);
   const links = () =>
@@ -398,7 +401,10 @@ try {
     await send(message);
     const page = await opened;
     await until(async () => {
-      const value = await page.locator("body").textContent().catch(() => "");
+      const value = await page
+        .locator("body")
+        .textContent()
+        .catch(() => "");
       return { ok: value.includes("/reopen"), value };
     }, "the page");
     const servers = log.filter((entry) => entry.url === "/reopen").map((entry) => entry.ip);
@@ -410,32 +416,35 @@ try {
       return { ok: !(a.deckId in value), value };
     }, "the tab to unload");
 
-  await check("an unloaded tab keeps its route, and its first request already uses it", async () => {
-    await visit(a.page, `${https}/reopen`);
-    await until(async () => {
-      const tab = await send({ type: "getTab", tabId: a.tabId });
-      return { ok: tab.url === `${https}/reopen`, value: tab.url };
-    }, "the address in Deck");
-    await send({ type: "sleepTabs", tabIds: [a.tabId] });
-    await chromeTabGone();
-    const all = await send({ type: "getAllTabHostOverrides" });
-    expect(all.find((entry) => entry.domId === a.deckId)?.groups[0]?.ip, IP_A, "saved route");
-    await reopen({ type: "switchTab", domId: a.deckId });
-  });
+  await check(
+    "an unloaded tab keeps its route, and its first request already uses it",
+    async () => {
+      await visit(a.page, `${https}/reopen`);
+      await until(async () => {
+        const tab = await send({ type: "getTab", tabId: a.tabId });
+        return { ok: tab.url === `${https}/reopen`, value: tab.url };
+      }, "the address in Deck");
+      await send({ type: "sleepTabs", tabIds: [a.tabId] });
+      await chromeTabGone();
+      const all = await send({ type: "getAllTabHostOverrides" });
+      expect(all.find((entry) => entry.domId === a.deckId)?.groups[0]?.ip, IP_A, "saved route");
+      await reopen({ type: "switchTab", domId: a.deckId });
+    },
+  );
 
   await check("a tab closed for good has its route again when it is reopened", async () => {
     const { chromeTabId } = (await links())[a.deckId];
     await editor.evaluate((id) => globalThis.chrome.tabs.remove(id), chromeTabId);
     await chromeTabGone();
-    const window = await editor.evaluate(async () => (await globalThis.chrome.windows.getCurrent()).id);
+    const window = await editor.evaluate(
+      async () => (await globalThis.chrome.windows.getCurrent()).id,
+    );
     await reopen({ type: "reopenClosedDeckTab", senderWindowId: window });
   });
 
   await check("switching the feature off stops every route, and on brings them back", async () => {
     const control = () =>
-      editor.evaluate(
-        async () => (await globalThis.chrome.proxy.settings.get({})).levelOfControl,
-      );
+      editor.evaluate(async () => (await globalThis.chrome.proxy.settings.get({})).levelOfControl);
     const becomes = (expected) =>
       until(async () => {
         const value = await control();
@@ -453,7 +462,9 @@ try {
       await send({ type: "openHostOverridesPopup" });
       return editor.evaluate(
         async (url) =>
-          (await globalThis.chrome.tabs.query({ url, windowType: "popup" })).map((tab) => tab.windowId),
+          (await globalThis.chrome.tabs.query({ url, windowType: "popup" })).map(
+            (tab) => tab.windowId,
+          ),
         `${origin}/host-overrides-popup.html*`,
       );
     };

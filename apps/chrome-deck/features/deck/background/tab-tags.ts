@@ -18,7 +18,9 @@ export function createTabTagStore(values: TabValues<string[]>) {
   return {
     set,
     async get(tabIds: number[], deckTabIds?: string[]): Promise<TabTags[]> {
-      return (await values.get(tabIds, deckTabIds)).map((row) => keyedRow(row, (tagIds) => ({ tagIds })));
+      return (await values.get(tabIds, deckTabIds)).map((row) =>
+        keyedRow(row, (tagIds) => ({ tagIds })),
+      );
     },
     async removeTag(tagId: string): Promise<void> {
       const rows = await values.entries();

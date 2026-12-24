@@ -15,7 +15,6 @@ function memoryStorage(): TabValueStorage {
   };
 }
 
-
 function labels() {
   return createTabLabelStore(
     createTabValues("labels", v.string(), {

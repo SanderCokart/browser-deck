@@ -16,7 +16,6 @@ function memoryStorage(): TabValueStorage {
   };
 }
 
-
 function statuses() {
   return createTabStatusStore(
     createTabValues("statuses", v.picklist(TRAFFIC_LIGHTS), {

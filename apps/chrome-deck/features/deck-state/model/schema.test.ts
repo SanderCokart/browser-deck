@@ -16,7 +16,14 @@ describe("parseDeckState", () => {
       spaces: [{ id: "s1", name: "Work" }],
       folders: [{ id: "f", spaceId: "s1", name: "Docs", collapsed: false, pinned: true }],
       tabs: [
-        { id: "e", url: "https://e.test", title: "E", kind: "essential", pinnedUrl: "https://e.test", lastUsed: 0 },
+        {
+          id: "e",
+          url: "https://e.test",
+          title: "E",
+          kind: "essential",
+          pinnedUrl: "https://e.test",
+          lastUsed: 0,
+        },
         {
           id: "p",
           url: "https://p.test/x",
@@ -70,7 +77,15 @@ describe("parseDeckState", () => {
       spaces: [{ id: "s1", name: "Work" }],
       folders: [{ id: "f", spaceId: "s1", name: "Docs" }],
       tabs: [
-        { id: "n", url: "u", title: "t", kind: "normal", spaceId: "s1", folderId: "f", pinnedUrl: "x" },
+        {
+          id: "n",
+          url: "u",
+          title: "t",
+          kind: "normal",
+          spaceId: "s1",
+          folderId: "f",
+          pinnedUrl: "x",
+        },
         { id: "e", url: "u", title: "t", kind: "essential", spaceId: "s1", folderId: "f" },
       ],
     });

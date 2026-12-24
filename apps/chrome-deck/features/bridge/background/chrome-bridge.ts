@@ -47,10 +47,7 @@ import {
   isChromeBridgeCommandMessage,
   type ChromeBridgeCommandResult,
 } from "../model/chrome-bridge-messages";
-import {
-  executeChromeBridgeCommand,
-  type ChromeBridgeDeps,
-} from "./chrome-bridge-commands";
+import { executeChromeBridgeCommand, type ChromeBridgeDeps } from "./chrome-bridge-commands";
 
 const LOG = "[chrome-bridge]";
 const KEEPALIVE_ALARM = "chrome-bridge-keepalive";
@@ -162,8 +159,7 @@ export function createDefaultChromeBridgeDeps(): ChromeBridgeDeps {
       parseCustomTodos(
         (await browser.storage.local.get(CUSTOM_TODOS_STORAGE_KEY))[CUSTOM_TODOS_STORAGE_KEY],
       ),
-    writeCustomTodos: (todos) =>
-      browser.storage.local.set({ [CUSTOM_TODOS_STORAGE_KEY]: todos }),
+    writeCustomTodos: (todos) => browser.storage.local.set({ [CUSTOM_TODOS_STORAGE_KEY]: todos }),
     createChromeTab: async (url, active) => {
       const win = await browser.windows
         .getLastFocused({ windowTypes: ["normal"] })
@@ -210,17 +206,13 @@ function waitForBridgeReady(): Promise<void> {
 async function syncBridgeState(): Promise<void> {
   const token = await readBridgeToken();
   if (!token) {
-    await browser.runtime
-      .sendMessage({ type: CHROME_BRIDGE_STOP_TYPE })
-      .catch(() => undefined);
+    await browser.runtime.sendMessage({ type: CHROME_BRIDGE_STOP_TYPE }).catch(() => undefined);
     return;
   }
   await ensureOverlayWhooshDocument().catch(() => undefined);
   // Handshake first: a START sent before the offscreen listener registers
   // would be lost until the keepalive alarm resends it a minute later.
-  await browser.runtime
-    .sendMessage({ type: CHROME_BRIDGE_PING_TYPE })
-    .catch(() => undefined);
+  await browser.runtime.sendMessage({ type: CHROME_BRIDGE_PING_TYPE }).catch(() => undefined);
   await waitForBridgeReady();
   await browser.runtime
     .sendMessage({ type: CHROME_BRIDGE_START_TYPE, token, port: CHROME_BRIDGE_PORT })
@@ -272,8 +264,6 @@ export function registerChromeBridge(
       void syncBridgeState();
     }
   });
-  void browser.alarms
-    .create(KEEPALIVE_ALARM, { periodInMinutes: 1 })
-    .catch(() => undefined);
+  void browser.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 1 }).catch(() => undefined);
   void syncBridgeState();
 }

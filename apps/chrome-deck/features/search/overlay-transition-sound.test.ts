@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isOverlayWhooshPlayMessage,
-  overlayWhooshPlayMessage,
-} from "./overlay-transition-sound";
+import { isOverlayWhooshPlayMessage, overlayWhooshPlayMessage } from "./overlay-transition-sound";
 
 describe("overlay whoosh play messages", () => {
   it("names the voice the offscreen page should play", () => {
@@ -12,8 +9,8 @@ describe("overlay whoosh play messages", () => {
       volume: 0.4,
     });
     expect(isOverlayWhooshPlayMessage(overlayWhooshPlayMessage("down", 1))).toBe(true);
-    expect(isOverlayWhooshPlayMessage({ type: "chrome-deck:overlay-whoosh-play", phase: "in" })).toBe(
-      false,
-    );
+    expect(
+      isOverlayWhooshPlayMessage({ type: "chrome-deck:overlay-whoosh-play", phase: "in" }),
+    ).toBe(false);
   });
 });

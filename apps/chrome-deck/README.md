@@ -113,18 +113,19 @@ is planned.
    To update, unzip the new release over the same folder and click the
    reload arrow on Chrome Deck's card in `chrome://extensions`. Your Deck
    state stays in the browser profile, so tabs and settings are kept.
+
 2. **Bind the shortcuts Chrome will not set for you.** Open
    `chrome://extensions/shortcuts`:
 
-   | Command (as Chrome lists it)                 | Bind to       | What it does                                                 |
-   | :------------------------------------------- | :------------ | :----------------------------------------------------------- |
-   | Open the tab search (Alt+F)                  | `Alt+F`       | Opens the Deck search over the current page                  |
-   | Open or close the side panel (Alt+S)         | `Alt+S`       | Toggles the side panel tab list                              |
-   | Close the tab, or unload a pin (Ctrl+W)      | `Ctrl+W`      | Closes tabs the Deck way: a pin unloads, a normal tab closes |
-   | Switch to the next space (Alt+Shift+→)       | `Alt+Shift+→` | Moves to the next Deck space                                 |
-   | Switch to the previous space (Alt+Shift+←)   | `Alt+Shift+←` | Moves to the previous Deck space                             |
-   | Rename the current tab (Alt+R)               | `Alt+R`       | Names the tab in Deck                                        |
-   | Set a timer on the current tab (Alt+T)       | `Alt+T`       | Opens the timer window                                       |
+   | Command (as Chrome lists it)               | Bind to       | What it does                                                 |
+   | :----------------------------------------- | :------------ | :----------------------------------------------------------- |
+   | Open the tab search (Alt+F)                | `Alt+F`       | Opens the Deck search over the current page                  |
+   | Open or close the side panel (Alt+S)       | `Alt+S`       | Toggles the side panel tab list                              |
+   | Close the tab, or unload a pin (Ctrl+W)    | `Ctrl+W`      | Closes tabs the Deck way: a pin unloads, a normal tab closes |
+   | Switch to the next space (Alt+Shift+→)     | `Alt+Shift+→` | Moves to the next Deck space                                 |
+   | Switch to the previous space (Alt+Shift+←) | `Alt+Shift+←` | Moves to the previous Deck space                             |
+   | Rename the current tab (Alt+R)             | `Alt+R`       | Names the tab in Deck                                        |
+   | Set a timer on the current tab (Alt+T)     | `Alt+T`       | Opens the timer window                                       |
 
    Each command names its key, so the page tells you what to type. Chrome
    suggests `Alt+S` and the space keys itself, refuses `Alt+F` on Windows
@@ -135,6 +136,7 @@ is planned.
    Deck 1.0.0: the commands were renamed to fix their order, and Chrome
    keeps keys by command, so every shortcut is blank after the update,
    suggested ones included. Set them all once more.
+
 3. **Pin the toolbar icon** (optional, recommended): clicking it opens
    Settings. On `chrome://` pages and the Web Store, where the overlay cannot
    be injected, `Alt+F` opens the search under this icon.
@@ -623,8 +625,8 @@ pressing **Set**, or pick the date and time there directly.
   <img src="docs/gifs/timer-form.gif" alt="Typing a plain-language time into the timer form" width="100%" />
 </p>
 
-|                         Active timers                          |                              The timer form in the search                              |
-| :------------------------------------------------------------: | :------------------------------------------------------------------------------------: |
+|                                                                                                   Active timers                                                                                                   |                                                                                                   The timer form in the search                                                                                                    |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/timers-from-search.png"><img src="docs/screenshots/timers-from-search.png" alt="Active timers list" width="100%" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/timer-form.png"><img src="docs/screenshots/timer-form.png" alt="Timer form with presets and a plain-language field" width="100%" /></picture> |
 
 Timers work on tabs that are not loaded anywhere, and timers with no tab
@@ -669,9 +671,9 @@ Tags are in the **Dev** preset, the one that has the issue navigator.
   <img src="docs/gifs/tag-query.gif" alt="Filtering by tag from a chip" width="100%" />
 </p>
 
-|                             Tag chips on a row                             |                          `tag:Bug` in the search                           |
-| :------------------------------------------------------------------------: | :------------------------------------------------------------------------: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/issue-tags.png"><img src="docs/screenshots/issue-tags.png" alt="An issue row with its tag chips" width="100%" /></picture>        | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/query-tag.png"><img src="docs/screenshots/query-tag.png" alt="Filtering to the tagged issue" width="100%" /></picture>           |
+|                                                                                               Tag chips on a row                                                                                               |                                                                                          `tag:Bug` in the search                                                                                           |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/issue-tags.png"><img src="docs/screenshots/issue-tags.png" alt="An issue row with its tag chips" width="100%" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/query-tag.png"><img src="docs/screenshots/query-tag.png" alt="Filtering to the tagged issue" width="100%" /></picture> |
 
 ### Quick actions
 
@@ -849,8 +851,8 @@ the extension, so it looks the same on every machine.
   </picture>
 </p>
 
-|                                Colour keys                                 |                          Colours on the search                           |
-| :------------------------------------------------------------------------: | :----------------------------------------------------------------------: |
+|                                                                                                             Colour keys                                                                                                             |                                                                                                     Colours on the search                                                                                                      |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/custom-colors-settings.png"><img src="docs/screenshots/custom-colors-settings.png" alt="Settings with a kiln palette" width="100%" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/display-colors.png"><img src="docs/screenshots/display-colors.png" alt="The search tinted by the custom palette" width="100%" /></picture> |
 
 <p align="center">
@@ -1155,22 +1157,22 @@ releases stay `chrome-deck@X.Y.Z`. Draft notes live in
 
 ## Project structure
 
-| Path                                  | Holds                                                                                                                              |
-| :------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------- |
-| `entrypoints/`                        | WXT entry points: background, overlay content script, popup, side panel, New Tab, settings / options, timer popup, offscreen audio |
-| `features/deck-state/`                | The Deck-owned tab model: pure reducer, storage, the Chrome adapter that keeps real tabs in step                                   |
-| `features/sidebar/`                   | The side panel tab list (`TabSidebar`): sections, drag-and-drop, picks, space bar                                                  |
-| `features/deck/`                      | The message router and snapshot the search UI reads                                                                                |
-| `features/forge/`                     | GitHub/GitLab page reading, auto-names, labels, target branches, organize                                                          |
-| `features/search/`                    | Overlay injection, required-shortcut list, transition sounds                                                                       |
-| `features/settings/`                  | Settings window mount and data wipe                                                                                                |
-| `features/bridge/`                  | chrome-mcp bridge: offscreen WebSocket client, Deck-id command handlers, settings pairing module (server lives in `apps/chrome-mcp`) |
-| `features/timers/`, `features/todos/` | Popup windows and background alarms for tabbed and tabless timers/todos                                                            |
-| `scripts/verify-commands.mjs`         | End-to-end `>` command checks against the built extension in Chromium (`pnpm verify:commands`)                                     |
-| `scripts/verify-mcp.mjs`              | End-to-end chrome-mcp checks: real extension paired with the spawned server over stdio (`pnpm verify:mcp`)                          |
-| `scripts/record-videos.mjs`           | README recordings from the harness (`pnpm recordings`)                                                                             |
-| `screenshots/`                        | The mocked harness and capture list behind `docs/screenshots/`                                                                     |
-| `@browser-deck/deck`                  | The shared search UI both Deck apps render (`packages/deck`)                                                                       |
+| Path                                  | Holds                                                                                                                                |
+| :------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------- |
+| `entrypoints/`                        | WXT entry points: background, overlay content script, popup, side panel, New Tab, settings / options, timer popup, offscreen audio   |
+| `features/deck-state/`                | The Deck-owned tab model: pure reducer, storage, the Chrome adapter that keeps real tabs in step                                     |
+| `features/sidebar/`                   | The side panel tab list (`TabSidebar`): sections, drag-and-drop, picks, space bar                                                    |
+| `features/deck/`                      | The message router and snapshot the search UI reads                                                                                  |
+| `features/forge/`                     | GitHub/GitLab page reading, auto-names, labels, target branches, organize                                                            |
+| `features/search/`                    | Overlay injection, required-shortcut list, transition sounds                                                                         |
+| `features/settings/`                  | Settings window mount and data wipe                                                                                                  |
+| `features/bridge/`                    | chrome-mcp bridge: offscreen WebSocket client, Deck-id command handlers, settings pairing module (server lives in `apps/chrome-mcp`) |
+| `features/timers/`, `features/todos/` | Popup windows and background alarms for tabbed and tabless timers/todos                                                              |
+| `scripts/verify-commands.mjs`         | End-to-end `>` command checks against the built extension in Chromium (`pnpm verify:commands`)                                       |
+| `scripts/verify-mcp.mjs`              | End-to-end chrome-mcp checks: real extension paired with the spawned server over stdio (`pnpm verify:mcp`)                           |
+| `scripts/record-videos.mjs`           | README recordings from the harness (`pnpm recordings`)                                                                               |
+| `screenshots/`                        | The mocked harness and capture list behind `docs/screenshots/`                                                                       |
+| `@browser-deck/deck`                  | The shared search UI both Deck apps render (`packages/deck`)                                                                         |
 
 ## Credits and license
 

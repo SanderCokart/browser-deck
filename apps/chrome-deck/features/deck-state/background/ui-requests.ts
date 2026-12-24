@@ -66,7 +66,10 @@ export async function handleDeckRequest(
     case "getSnapshot": {
       const model = await deps.read();
       // Zen's Spaces grid: the Deck spaces, the window's own marked active.
-      return { ...(await deps.compose(deckTabInfos(model, windowId))), spaces: deckSpaceInfos(model, windowId) };
+      return {
+        ...(await deps.compose(deckTabInfos(model, windowId))),
+        spaces: deckSpaceInfos(model, windowId),
+      };
     }
     case "getSpaces":
       return deckSpaceInfos(await deps.read(), windowId);
@@ -153,13 +156,21 @@ export async function handleDeckRequest(
     }
     case "setDeckTabsEssential": {
       if (message.essential) {
-        await deps.dispatch({ type: "move", deckTabIds: message.ids, to: { section: "essentials" } });
+        await deps.dispatch({
+          type: "move",
+          deckTabIds: message.ids,
+          to: { section: "essentials" },
+        });
         return undefined;
       }
       const model = await deps.read();
       const spaceId = windowSpaceId(model.session, windowId) ?? model.state.lastSpaceId;
       if (!spaceId) return undefined;
-      await deps.dispatch({ type: "move", deckTabIds: message.ids, to: { section: "pinned", spaceId } });
+      await deps.dispatch({
+        type: "move",
+        deckTabIds: message.ids,
+        to: { section: "pinned", spaceId },
+      });
       return undefined;
     }
     case "removeDeckTabs":
@@ -233,7 +244,12 @@ export async function handleDeckRequest(
     case "arrangeDeckTabs": {
       const spaceId = windowSpaceId((await deps.read()).session, windowId);
       if (!spaceId) return undefined;
-      await deps.dispatch({ type: "arrange", spaceId, pinned: message.pinned, normal: message.normal });
+      await deps.dispatch({
+        type: "arrange",
+        spaceId,
+        pinned: message.pinned,
+        normal: message.normal,
+      });
       return undefined;
     }
     case "setDeckTabsPinned": {

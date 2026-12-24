@@ -109,21 +109,18 @@ export function createSnapshotComposer(initial: SnapshotLists = {}) {
     );
     const [timers, statuses, tags, labels, allLabels, targetBranches, forgeLabels] =
       await Promise.all([
-      (lists.getTimers ?? none)(tabIds, deckTabIds),
-      (lists.getStatuses ?? none)(tabIds, deckTabIds),
-      (lists.getTags ?? none)(tabIds, deckTabIds),
-      (lists.getLabels ?? none)(tabIds),
-      (lists.getAllLabels ?? none)(),
-      (lists.getTargetBranches ?? (async () => ({})))(),
-      (lists.getForgeLabels ?? (async () => ({})))(),
-    ]);
+        (lists.getTimers ?? none)(tabIds, deckTabIds),
+        (lists.getStatuses ?? none)(tabIds, deckTabIds),
+        (lists.getTags ?? none)(tabIds, deckTabIds),
+        (lists.getLabels ?? none)(tabIds),
+        (lists.getAllLabels ?? none)(),
+        (lists.getTargetBranches ?? (async () => ({})))(),
+        (lists.getForgeLabels ?? (async () => ({})))(),
+      ]);
     return {
       tabs: withCustomLabels(
         mergeTabForgeLabels(mergeTabTargetBranches(tabs, targetBranches), forgeLabels),
-        [
-        ...allLabels,
-        ...labels,
-        ],
+        [...allLabels, ...labels],
       ),
       spaces: [],
       timers,

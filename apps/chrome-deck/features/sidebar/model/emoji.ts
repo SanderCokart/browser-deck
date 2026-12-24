@@ -24,12 +24,21 @@ export function searchEmoji(entries: readonly EmojiEntry[], query: string, limit
   entries.forEach((entry, index) => {
     const name = entry.name.toLowerCase();
     const nameWords = name.split(/[\s:_-]+/);
-    const groupWords = entry.group.toLowerCase().split(/[\s&]+/).filter(Boolean);
+    const groupWords = entry.group
+      .toLowerCase()
+      .split(/[\s&]+/)
+      .filter(Boolean);
     const inName = words.every((word) => nameWords.some((part) => part.startsWith(word)));
     const inGroup =
       !inName && words.every((word) => groupWords.some((part) => part.startsWith(word)));
     if (!inName && !inGroup) return;
-    const score = inGroup ? 3 : name === words.join(" ") ? 0 : name.startsWith(words.join(" ")) ? 1 : 2;
+    const score = inGroup
+      ? 3
+      : name === words.join(" ")
+        ? 0
+        : name.startsWith(words.join(" "))
+          ? 1
+          : 2;
     scored.push({ emoji: entry.emoji, score, index });
   });
   scored.sort((a, b) => a.score - b.score || a.index - b.index);
@@ -42,5 +51,9 @@ export async function loadEmoji(): Promise<EmojiEntry[]> {
     string,
     { name: string; group: string }
   >;
-  return Object.entries(data).map(([emoji, info]) => ({ emoji, name: info.name, group: info.group }));
+  return Object.entries(data).map(([emoji, info]) => ({
+    emoji,
+    name: info.name,
+    group: info.group,
+  }));
 }

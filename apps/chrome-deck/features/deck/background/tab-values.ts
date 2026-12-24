@@ -155,7 +155,9 @@ export function moveLegacyTabValues<T>(
   index: DeckTabIndex,
 ): Record<string, T> {
   const meta = v.object({ url: v.fallback(v.string(), ""), title: v.fallback(v.string(), "") });
-  const byChromeId = new Map([...index.links].map(([deckId, chromeId]) => [String(chromeId), deckId]));
+  const byChromeId = new Map(
+    [...index.links].map(([deckId, chromeId]) => [String(chromeId), deckId]),
+  );
   const out: Record<string, T> = {};
   const loose: { url: string; title: string; value: T }[] = [];
   if (raw == null || typeof raw !== "object") return out;
@@ -163,14 +165,17 @@ export function moveLegacyTabValues<T>(
     if (entry == null || typeof entry !== "object") continue;
     const value = v.safeParse(schema, (entry as { value?: unknown }).value);
     if (!value.success) continue;
-    const deckId = byChromeId.get(key) ?? (index.tabs.some((tab) => tab.id === key) ? key : undefined);
+    const deckId =
+      byChromeId.get(key) ?? (index.tabs.some((tab) => tab.id === key) ? key : undefined);
     if (deckId && !(deckId in out)) out[deckId] = value.output;
     else loose.push({ ...v.parse(meta, entry), value: value.output });
   }
   for (const field of ["url", "title"] as const) {
     for (const entry of loose.splice(0)) {
       const tab = entry[field]
-        ? index.tabs.find((candidate) => candidate[field] === entry[field] && !(candidate.id in out))
+        ? index.tabs.find(
+            (candidate) => candidate[field] === entry[field] && !(candidate.id in out),
+          )
         : undefined;
       if (tab) out[tab.id] = entry.value;
       else loose.push(entry);

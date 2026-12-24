@@ -26,7 +26,12 @@ export type LandingInput = {
   excludeIds?: ReadonlySet<string>;
 };
 
-export function ctrlWLanding({ leaving, spaceTabs, isLoaded, excludeIds }: LandingInput): DeckTab | undefined {
+export function ctrlWLanding({
+  leaving,
+  spaceTabs,
+  isLoaded,
+  excludeIds,
+}: LandingInput): DeckTab | undefined {
   const candidates = spaceTabs.filter((tab) => {
     if (tab.id === leaving.id || excludeIds?.has(tab.id) || !isLoaded(tab.id)) return false;
     return tab.kind === "normal" || leaving.kind !== "normal";

@@ -116,9 +116,7 @@ export function collectForgePageInfoFromDocument(
       "main",
     ]) {
       const element = root.querySelector<HTMLElement>(selector);
-      const branch = element
-        ? parseTargetBranchText(element.innerText.slice(0, 4_000))
-        : undefined;
+      const branch = element ? parseTargetBranchText(element.innerText.slice(0, 4_000)) : undefined;
       if (branch) return branch;
     }
     return undefined;
@@ -136,7 +134,11 @@ export function collectForgePageInfoFromDocument(
       "[data-testid='sidebar-labels-section']",
       "[data-testid='issue-labels']",
     ];
-    const chipSelectors = ["[data-qa-label-name], .gl-label", ".IssueLabel, [data-name]", "a[href*='label']"];
+    const chipSelectors = [
+      "[data-qa-label-name], .gl-label",
+      ".IssueLabel, [data-name]",
+      "a[href*='label']",
+    ];
     const list = listSelectors
       .map((selector) => root.querySelector(selector))
       .find((element): element is Element => element !== null);
@@ -176,10 +178,12 @@ export function collectForgePageInfoFromDocument(
     return [];
   };
 
-  const titleEl = titleSelectors.map((selector) => doc.querySelector(selector)).find((element) => {
-    const text = element?.textContent?.replace(/\s+/g, " ").trim();
-    return element != null && !!text;
-  });
+  const titleEl = titleSelectors
+    .map((selector) => doc.querySelector(selector))
+    .find((element) => {
+      const text = element?.textContent?.replace(/\s+/g, " ").trim();
+      return element != null && !!text;
+    });
   const bodyParts = [
     doc.querySelector("[data-testid='gfm-root']"),
     doc.querySelector(".description"),
@@ -192,9 +196,7 @@ export function collectForgePageInfoFromDocument(
     doc.querySelector("[data-testid='comment-body']"),
   ]
     .filter((element): element is Element => !!element)
-    .map((element) =>
-      "innerText" in element ? String((element as HTMLElement).innerText) : "",
-    );
+    .map((element) => ("innerText" in element ? String((element as HTMLElement).innerText) : ""));
 
   const targetBranch = findForgeTargetBranch(doc);
   const labels = readLabels(doc);

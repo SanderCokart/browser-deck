@@ -22,7 +22,10 @@ describe("deck store", () => {
   it("starts a first run with one empty space and no links", async () => {
     const local = fakeArea();
     const session = fakeArea();
-    const loaded = await loadDeckModel({ local: local.area, session: session.area }, testContext()());
+    const loaded = await loadDeckModel(
+      { local: local.area, session: session.area },
+      testContext()(),
+    );
     expect(loaded.state.spaces).toEqual([{ id: "new-1", name: "Default" }]);
     expect(loaded.session).toEqual({ links: {}, windows: {}, placeholders: {} });
   });
@@ -51,7 +54,10 @@ describe("deck store", () => {
   it("starts over on a corrupt state, but keeps the raw value aside first", async () => {
     const broken = { version: 1, spaces: "broken" };
     const local = fakeArea({ [DECK_STATE_KEY]: broken });
-    const loaded = await loadDeckModel({ local: local.area, session: fakeArea().area }, testContext()());
+    const loaded = await loadDeckModel(
+      { local: local.area, session: fakeArea().area },
+      testContext()(),
+    );
     expect(loaded.state.spaces).toHaveLength(1);
     expect(local.data[DECK_STATE_CORRUPT_KEY]).toEqual({ at: expect.any(Number), raw: broken });
   });

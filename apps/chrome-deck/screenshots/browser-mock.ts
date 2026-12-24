@@ -6,7 +6,13 @@ import type {
 } from "@browser-deck/deck/shared/messaging/protocol";
 import type { TabInfo } from "@browser-deck/deck/shared/types";
 import { CHROME_REQUIRED_SHORTCUTS } from "@/features/search/required-shortcuts";
-import { DEMO_FOLDERS, DEMO_TABS, demoSnapshot, demoStorage, demoTodos } from "@/screenshots/demo-data";
+import {
+  DEMO_FOLDERS,
+  DEMO_TABS,
+  demoSnapshot,
+  demoStorage,
+  demoTodos,
+} from "@/screenshots/demo-data";
 
 type StorageChangeListener = (
   changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,

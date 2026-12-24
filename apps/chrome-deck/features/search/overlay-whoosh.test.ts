@@ -139,9 +139,7 @@ describe("overlayHostIsOpen", () => {
   it("reads the overlay host from the tab without waiting for the iframe", async () => {
     const execute = vi.fn(async () => [{ result: true }]);
     expect(await overlayHostIsOpen(9, execute)).toBe(true);
-    expect(execute).toHaveBeenCalledWith(
-      expect.objectContaining({ target: { tabId: 9 } }),
-    );
+    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ target: { tabId: 9 } }));
   });
 
   it("treats a blocked script as closed", async () => {

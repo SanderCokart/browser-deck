@@ -16,7 +16,6 @@ function memoryStorage(): TabValueStorage {
   };
 }
 
-
 function todos() {
   const schema = v.union([
     v.picklist(TODO_STATUSES),

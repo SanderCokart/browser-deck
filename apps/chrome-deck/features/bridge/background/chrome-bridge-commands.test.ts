@@ -3,10 +3,7 @@ import type { ExtensionRequest } from "@browser-deck/deck/shared/messaging/proto
 import type { CustomTodo } from "@browser-deck/deck/features/todos/model/custom-todo";
 import type { DeckModel } from "@/features/deck-state/model/schema";
 import type { DeckEvent } from "@/features/deck-state/model/reducer";
-import {
-  executeChromeBridgeCommand,
-  type ChromeBridgeDeps,
-} from "./chrome-bridge-commands";
+import { executeChromeBridgeCommand, type ChromeBridgeDeps } from "./chrome-bridge-commands";
 
 const NOW = 1_700_000_000_000;
 

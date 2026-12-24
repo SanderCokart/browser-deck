@@ -7,7 +7,9 @@ beforeEach(() => {
   calls.length = 0;
   openPopup.mockReset().mockImplementation(async () => void calls.push("open"));
   Object.assign(globalThis, {
-    browser: { action: { setPopup: async (details: unknown) => void calls.push(details), openPopup } },
+    browser: {
+      action: { setPopup: async (details: unknown) => void calls.push(details), openPopup },
+    },
   });
 });
 

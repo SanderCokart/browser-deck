@@ -22,7 +22,9 @@ const savedTodoSchema = v.union([
 export function createTabTodoStore(values: TabValues<TodoStatus>) {
   return {
     async get(tabIds: number[], deckTabIds?: string[]): Promise<TabTodo[]> {
-      return (await values.get(tabIds, deckTabIds)).map((row) => keyedRow(row, (status) => ({ status })));
+      return (await values.get(tabIds, deckTabIds)).map((row) =>
+        keyedRow(row, (status) => ({ status })),
+      );
     },
     set(tabId: TabRef, status: TodoStatus | "none"): Promise<void> {
       return values.set(tabId, status === "none" ? undefined : status);

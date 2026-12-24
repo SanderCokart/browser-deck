@@ -192,10 +192,7 @@ export function TabSidebar() {
     },
     [activeSpaceId],
   );
-  const clearPick = useCallback(
-    () => setSelection(emptyListSelection<string>()),
-    [setSelection],
-  );
+  const clearPick = useCallback(() => setSelection(emptyListSelection<string>()), [setSelection]);
 
   /** Visible rows in display order, for Shift-click ranges (a shut folder shows its active tab). */
   const orderedPickIds = [
@@ -544,7 +541,9 @@ export function TabSidebar() {
   const dividerRef = useRef<HTMLDivElement>(null);
   const spaceNameRef = useRef<HTMLDivElement>(null);
   const sideOfDivider = (event: DragEvent): DropTarget => {
-    const box = (dividerRef.current ?? (event.currentTarget as Element | null))?.getBoundingClientRect();
+    const box = (
+      dividerRef.current ?? (event.currentTarget as Element | null)
+    )?.getBoundingClientRect();
     if (!box) return { kind: "normalStart" };
     return event.clientY < box.top + box.height / 2
       ? { kind: "pinnedEnd" }
@@ -562,9 +561,7 @@ export function TabSidebar() {
     if (clearIds.length === 0) return;
     const noun = clearIds.length === 1 ? "tab" : "tabs";
     if (
-      !window.confirm(
-        `Clear ${clearIds.length} unpinned ${noun}? Pinned and essential tabs stay.`,
-      )
+      !window.confirm(`Clear ${clearIds.length} unpinned ${noun}? Pinned and essential tabs stay.`)
     )
       return;
     clearPick();
@@ -1449,7 +1446,9 @@ function SidebarMenu({
         New tab
       </MenuButton>
       <MenuButton
-        icon={<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />}
+        icon={
+          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        }
         onClick={act(onNewFolder)}
       >
         New folder
@@ -1478,10 +1477,7 @@ function SidebarMenu({
       >
         Bookmark selected tabs
       </MenuButton>
-      <MenuButton
-        icon={<path d="M4 6h16M4 12h16M4 18h16" />}
-        onClick={act(onSelectAll)}
-      >
+      <MenuButton icon={<path d="M4 6h16M4 12h16M4 18h16" />} onClick={act(onSelectAll)}>
         Select all tabs
       </MenuButton>
       <MenuButton

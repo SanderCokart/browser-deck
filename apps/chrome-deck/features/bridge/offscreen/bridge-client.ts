@@ -50,7 +50,10 @@ function connect(): void {
   if (stopped || !currentToken) {
     return;
   }
-  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+  if (
+    socket &&
+    (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
+  ) {
     return;
   }
   const client = new WebSocket(bridgeUrl(currentPort));
@@ -60,9 +63,7 @@ function connect(): void {
   client.onopen = () => {
     failures = 0;
     wasOpen = true;
-    void browser.runtime
-      .sendMessage({ type: CHROME_BRIDGE_READY_TYPE })
-      .catch(() => undefined);
+    void browser.runtime.sendMessage({ type: CHROME_BRIDGE_READY_TYPE }).catch(() => undefined);
     client.send(
       JSON.stringify({
         type: "hello",
@@ -96,9 +97,7 @@ function connect(): void {
     }
     if (wasOpen) {
       wasOpen = false;
-      void browser.runtime
-        .sendMessage({ type: CHROME_BRIDGE_DOWN_TYPE })
-        .catch(() => undefined);
+      void browser.runtime.sendMessage({ type: CHROME_BRIDGE_DOWN_TYPE }).catch(() => undefined);
     }
     scheduleReconnect();
   };
@@ -112,13 +111,19 @@ async function forwardToWorker(command: ChromeBridgeCommand): Promise<ChromeBrid
     const response = (await Promise.race([
       browser.runtime.sendMessage({ type: CHROME_BRIDGE_COMMAND_TYPE, command }),
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("Chrome Deck worker did not answer in time.")), COMMAND_TIMEOUT_MS),
+        setTimeout(
+          () => reject(new Error("Chrome Deck worker did not answer in time.")),
+          COMMAND_TIMEOUT_MS,
+        ),
       ),
     ])) as ChromeBridgeCommandResult | undefined;
     if (response?.ok) {
       return { ok: true, result: response.result };
     }
-    return { ok: false, error: response?.ok === false ? response.error : "Chrome Deck worker did not answer." };
+    return {
+      ok: false,
+      error: response?.ok === false ? response.error : "Chrome Deck worker did not answer.",
+    };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
@@ -164,9 +169,7 @@ export function initChromeBridgeClient(): void {
       return;
     }
     if (isChromeBridgePingMessage(raw)) {
-      void browser.runtime
-        .sendMessage({ type: CHROME_BRIDGE_READY_TYPE })
-        .catch(() => undefined);
+      void browser.runtime.sendMessage({ type: CHROME_BRIDGE_READY_TYPE }).catch(() => undefined);
     }
   });
 }

@@ -158,7 +158,8 @@ try {
     ],
   });
   const worker =
-    context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker", { timeout: 20_000 }));
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent("serviceworker", { timeout: 20_000 }));
   const origin = `chrome-extension://${new URL(worker.url()).hostname}`;
 
   const editor = await context.newPage();
@@ -318,18 +319,24 @@ try {
     await editor.goto(`${origin}/host-overrides-popup.html`);
   });
 
-  await check("turning the group off gives Chrome its proxy back and stops the helper", async () => {
-    const control = () =>
-      editor.evaluate(
-        async () => (await globalThis.chrome.proxy.settings.get({})).levelOfControl,
+  await check(
+    "turning the group off gives Chrome its proxy back and stops the helper",
+    async () => {
+      const control = () =>
+        editor.evaluate(
+          async () => (await globalThis.chrome.proxy.settings.get({})).levelOfControl,
+        );
+      const badge = () => editor.evaluate(() => globalThis.chrome.action.getBadgeText({}));
+      expect([await control(), await badge()], ["controlled_by_this_extension", "⇄"], "while on");
+      await setRoutes([group("127.0.0.1", [HOST], false)]);
+      expect([await control(), await badge()], ["controllable_by_this_extension", ""], "when off");
+      expect(await visit(url), "ERR_NAME_NOT_RESOLVED", "page");
+      await until(
+        async () => ({ ok: helperPids().length === 0, value: helperPids() }),
+        "no helper",
       );
-    const badge = () => editor.evaluate(() => globalThis.chrome.action.getBadgeText({}));
-    expect([await control(), await badge()], ["controlled_by_this_extension", "⇄"], "while on");
-    await setRoutes([group("127.0.0.1", [HOST], false)]);
-    expect([await control(), await badge()], ["controllable_by_this_extension", ""], "when off");
-    expect(await visit(url), "ERR_NAME_NOT_RESOLVED", "page");
-    await until(async () => ({ ok: helperPids().length === 0, value: helperPids() }), "no helper");
-  });
+    },
+  );
 
   await check("quitting Chrome stops the helper", async () => {
     await setRoutes([group("127.0.0.1")]);

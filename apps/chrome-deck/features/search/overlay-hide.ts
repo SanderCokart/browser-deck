@@ -12,8 +12,7 @@ export function isHideOmnibarMessage(raw: unknown): boolean {
 export async function hideOmnibarFromSender(
   sender: { tab?: { id?: number } },
   {
-    sendToTab = (tabId: number) =>
-      browser.tabs.sendMessage(tabId, { type: HIDE_OMNIBAR_MESSAGE }),
+    sendToTab = (tabId: number) => browser.tabs.sendMessage(tabId, { type: HIDE_OMNIBAR_MESSAGE }),
     sendToExtension = () => browser.runtime.sendMessage({ type: HIDE_OMNIBAR_MESSAGE }),
   }: {
     sendToTab?: (tabId: number) => Promise<unknown>;

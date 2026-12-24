@@ -13,7 +13,9 @@ const lightSchema = v.picklist(TRAFFIC_LIGHTS);
 export function createTabStatusStore(values: TabValues<TrafficLight>) {
   return {
     async get(tabIds: number[], deckTabIds?: string[]): Promise<TabStatus[]> {
-      return (await values.get(tabIds, deckTabIds)).map((row) => keyedRow(row, (light) => ({ light })));
+      return (await values.get(tabIds, deckTabIds)).map((row) =>
+        keyedRow(row, (light) => ({ light })),
+      );
     },
     set(tabId: TabRef, light: TrafficLight | "none"): Promise<void> {
       return values.set(tabId, light === "none" ? undefined : light);

@@ -20,21 +20,23 @@ describe("collectForgePageInfoFromDocument", () => {
     gitlab.body.innerHTML = `<div class="issuable-show-labels">
       <span class="gl-label" data-qa-label-name="Priority::High" style="--label-background-color: #d9534f">
         <a href="/labels/1"><span class="gl-label-text">Priority</span></a></span></div>`;
-    expect(collectForgePageInfoFromDocument(gitlab, "https://gitlab.example/a/b/-/issues/4").labels).toEqual([
-      { name: "Priority::High", color: "#d9534f" },
-    ]);
+    expect(
+      collectForgePageInfoFromDocument(gitlab, "https://gitlab.example/a/b/-/issues/4").labels,
+    ).toEqual([{ name: "Priority::High", color: "#d9534f" }]);
 
     const github = document.implementation.createHTMLDocument();
     github.body.innerHTML = `<div class="sidebar-labels">
       <a class="IssueLabel" data-name="bug" style="--label-r:215;--label-g:58;--label-b:74">bug</a></div>`;
-    expect(collectForgePageInfoFromDocument(github, "https://github.com/o/r/issues/1").labels).toEqual([
-      { name: "bug", color: "rgb(215, 58, 74)" },
-    ]);
+    expect(
+      collectForgePageInfoFromDocument(github, "https://github.com/o/r/issues/1").labels,
+    ).toEqual([{ name: "bug", color: "rgb(215, 58, 74)" }]);
   });
 
   it("leaves labels out when the page has no label list yet", () => {
     const doc = document.implementation.createHTMLDocument();
-    expect(collectForgePageInfoFromDocument(doc, "https://github.com/o/r/issues/1").labels).toBeUndefined();
+    expect(
+      collectForgePageInfoFromDocument(doc, "https://github.com/o/r/issues/1").labels,
+    ).toBeUndefined();
   });
 
   it("reads the issue title and description", () => {
@@ -118,7 +120,8 @@ describe("collectForgePageInfoFromDocument", () => {
     doc.body.append(script);
 
     expect(
-      collectForgePageInfoFromDocument(doc, "https://github.com/shadcn-ui/ui/pull/13070").targetBranch,
+      collectForgePageInfoFromDocument(doc, "https://github.com/shadcn-ui/ui/pull/13070")
+        .targetBranch,
     ).toBe("main");
   });
 
@@ -157,7 +160,9 @@ describe("getForgePageInfo", () => {
   it("runs the collector on an http(s) tab", async () => {
     await expect(
       getForgePageInfo(4, "https://github.com/org/repo/pull/9", {
-        execute: async () => [{ result: { title: "PR", url: "https://github.com/org/repo/pull/9" } }],
+        execute: async () => [
+          { result: { title: "PR", url: "https://github.com/org/repo/pull/9" } },
+        ],
         fetchTargetBranch: async () => undefined,
       }),
     ).resolves.toEqual({ title: "PR", url: "https://github.com/org/repo/pull/9" });

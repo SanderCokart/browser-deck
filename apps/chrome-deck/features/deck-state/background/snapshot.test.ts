@@ -22,7 +22,13 @@ describe("deckTabInfos", () => {
     });
 
   it("lists essentials, then the space's pins, then normal tabs, in stored order", () => {
-    expect(deckTabInfos(start(), 1).map((row) => row.domId)).toEqual(["e1", "p1", "p2", "n1", "n2"]);
+    expect(deckTabInfos(start(), 1).map((row) => row.domId)).toEqual([
+      "e1",
+      "p1",
+      "p2",
+      "n1",
+      "n2",
+    ]);
   });
 
   it("gives a Chrome id only to tabs live in this window", () => {

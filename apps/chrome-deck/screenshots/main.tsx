@@ -212,7 +212,9 @@ function HarnessApp() {
     return (
       <FakeChrome>
         <div class="ccd-page">
-          <div style={{ display: "flex", height: "100%", justifyContent: "flex-end", padding: "24px" }}>
+          <div
+            style={{ display: "flex", height: "100%", justifyContent: "flex-end", padding: "24px" }}
+          >
             <div
               style={{
                 // The real timer popup window is 920x720 (timers/background/popup).

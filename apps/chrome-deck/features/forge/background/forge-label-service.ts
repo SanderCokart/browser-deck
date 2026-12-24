@@ -35,8 +35,7 @@ export function createForgeLabelService(deps: {
   const wait =
     deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const now = deps.now ?? Date.now;
-  const isEnabled =
-    deps.isEnabled ?? (async () => (await readDisplaySettings()).forgeLabels);
+  const isEnabled = deps.isEnabled ?? (async () => (await readDisplaySettings()).forgeLabels);
   /** The URL each tab is being read for; a navigation replaces it and ends the old read. */
   const collecting = new Map<number, string>();
 

@@ -34,7 +34,9 @@ export type NewTabProbe = {
 export function isDeckNewTabTab(tab: NewTabProbe | undefined | null): boolean {
   if (!tab) return false;
   if (isDeckNewTabUrl(tab.url) || isDeckNewTabUrl(tab.pendingUrl)) return true;
-  return tab.incognito !== true && (isChromeNewTabUrl(tab.url) || isChromeNewTabUrl(tab.pendingUrl));
+  return (
+    tab.incognito !== true && (isChromeNewTabUrl(tab.url) || isChromeNewTabUrl(tab.pendingUrl))
+  );
 }
 
 /** Alt+F must do nothing on Deck's New Tab: the search is already there. */

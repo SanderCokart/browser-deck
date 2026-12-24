@@ -41,12 +41,17 @@ async function expectConsistent(chrome: FakeChrome, deckIds = ["g", "yt"]) {
   }
   // Deck agrees with Chrome on what each window shows.
   for (const [windowId, window] of chrome.windows) {
-    expect(windows[String(windowId)]?.activeChromeTabId, `active in ${windowId}`).toBe(window.active);
+    expect(windows[String(windowId)]?.activeChromeTabId, `active in ${windowId}`).toBe(
+      window.active,
+    );
   }
   // The window with focus shows a live tab, never a placeholder.
   if (chrome.focused != null) {
     const active = chrome.windows.get(chrome.focused)?.active;
-    expect(active != null && placeholders[String(active)], "focused window shows a placeholder").toBeFalsy();
+    expect(
+      active != null && placeholders[String(active)],
+      "focused window shows a placeholder",
+    ).toBeFalsy();
   }
   // Both windows keep both tabs (live or stale), once each has had them.
   for (const windowId of chrome.windows.keys()) {

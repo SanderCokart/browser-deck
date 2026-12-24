@@ -57,7 +57,10 @@ export class FakeChrome {
   readonly deck: DeckAdapter;
   readonly log: string[] = [];
 
-  constructor(start: DeckModel, chromeTabs: { id: number; windowId: number; url: string; active?: boolean }[]) {
+  constructor(
+    start: DeckModel,
+    chromeTabs: { id: number; windowId: number; url: string; active?: boolean }[],
+  ) {
     for (const tab of chromeTabs) {
       this.tabs.set(tab.id, { id: tab.id, windowId: tab.windowId, url: tab.url, title: tab.url });
       const window = this.window(tab.windowId);
@@ -132,12 +135,23 @@ export class FakeChrome {
         this.busy();
         const target = windowId ?? this.focused ?? 1;
         const id = this.nextId++;
-        const tab = { id, windowId: target, url: url ?? "chrome://newtab/", title: url ?? "New Tab" };
+        const tab = {
+          id,
+          windowId: target,
+          url: url ?? "chrome://newtab/",
+          title: url ?? "New Tab",
+        };
         this.tabs.set(id, tab);
         const window = this.window(target);
         window.tabs.splice(index ?? window.tabs.length, 0, id);
         this.log.push(`create ${id} in ${target}${active ? " active" : ""}`);
-        this.emit({ type: "chromeTabChanged", chromeTabId: id, windowId: target, url: tab.url, title: tab.title });
+        this.emit({
+          type: "chromeTabChanged",
+          chromeTabId: id,
+          windowId: target,
+          url: tab.url,
+          title: tab.title,
+        });
         if (active) {
           this.activate(target, id);
           if (this.focused !== target) {
@@ -147,13 +161,22 @@ export class FakeChrome {
         }
         return { id, windowId: target };
       },
-      updateTab: async (id, { active, url }: { active?: boolean; url?: string; pinned?: boolean }) => {
+      updateTab: async (
+        id,
+        { active, url }: { active?: boolean; url?: string; pinned?: boolean },
+      ) => {
         this.busy();
         const tab = this.tabs.get(id);
         if (!tab) throw new Error(`No tab with id: ${id}.`);
         if (url) {
           tab.url = url;
-          this.emit({ type: "chromeTabChanged", chromeTabId: id, windowId: tab.windowId, url, title: url });
+          this.emit({
+            type: "chromeTabChanged",
+            chromeTabId: id,
+            windowId: tab.windowId,
+            url,
+            title: url,
+          });
         }
         if (active) this.activate(tab.windowId, id);
       },
@@ -221,7 +244,10 @@ export class FakeChrome {
       this.clock += recheck ? FOCUS_RECHECK_MS : FOCUS_QUIET_MS;
       this.focusDirty = false;
       const windowId = this.realFocus();
-      await this.deck.dispatch({ type: "windowFocused", ...(windowId != null ? { windowId } : {}) });
+      await this.deck.dispatch({
+        type: "windowFocused",
+        ...(windowId != null ? { windowId } : {}),
+      });
       recheck = await focusedShowsPlaceholder(this.deck);
     }
     throw new Error("Chrome and Deck did not settle");
@@ -265,7 +291,13 @@ export class FakeChrome {
     this.focus(tab.windowId);
     tab.url = url;
     tab.title = url;
-    this.emit({ type: "chromeTabChanged", chromeTabId: tabId, windowId: tab.windowId, url, title: url });
+    this.emit({
+      type: "chromeTabChanged",
+      chromeTabId: tabId,
+      windowId: tab.windowId,
+      url,
+      title: url,
+    });
     await this.settle();
   }
 

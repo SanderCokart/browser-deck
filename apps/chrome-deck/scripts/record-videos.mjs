@@ -116,9 +116,13 @@ const FLOWS = {
   "sidebar-pick": async (page) => {
     await openSidebar(page);
     await pause(page, 800);
-    await page.locator(".cd-row", { hasText: "Architecture guide" }).click({ modifiers: ["Control"] });
+    await page
+      .locator(".cd-row", { hasText: "Architecture guide" })
+      .click({ modifiers: ["Control"] });
     await pause(page, 800);
-    await page.locator(".cd-row", { hasText: "Release checklist" }).click({ modifiers: ["Control"] });
+    await page
+      .locator(".cd-row", { hasText: "Release checklist" })
+      .click({ modifiers: ["Control"] });
     await pause(page, 1800);
   },
   "tab-menu": async (page) => {

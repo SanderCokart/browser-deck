@@ -111,7 +111,10 @@ function updateStatus(): UpdateStatus {
 }
 
 /** The tab a per-tab message names: a live Chrome tab, or a Deck tab by id. */
-function tabRefOf(message: { tabId?: number | undefined; deckTabId?: string | undefined }): number | string {
+function tabRefOf(message: {
+  tabId?: number | undefined;
+  deckTabId?: string | undefined;
+}): number | string {
   const ref = message.tabId ?? message.deckTabId;
   if (ref === undefined) throw new Error("Missing tab ID.");
   return ref;

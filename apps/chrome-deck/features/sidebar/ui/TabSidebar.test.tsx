@@ -31,11 +31,7 @@ function dragEvent(name: "dragstart" | "dragover" | "drop"): string {
 const dividerEl = (root: HTMLElement) =>
   root.querySelector<HTMLElement>('[data-testid="cd-divider"]')!;
 
-async function dividerEvent(
-  root: HTMLElement,
-  name: "dragover" | "drop",
-  side: "above" | "below",
-) {
+async function dividerEvent(root: HTMLElement, name: "dragover" | "drop", side: "above" | "below") {
   await act(async () => {
     dividerEl(root).dispatchEvent(
       new MouseEvent(dragEvent(name), {
@@ -108,7 +104,10 @@ async function mount(tabs: TabInfo[], timers: unknown[] = []) {
         getTree: async () => [{ children: [{ id: "1", title: "Bookmarks bar", children: [] }] }],
         create: vi.fn(async (node: Record<string, unknown>) => {
           bookmarkCreates.push(node);
-          return { id: node.parentId === "1" ? "new-folder" : `bm-${bookmarkCreates.length}`, ...node };
+          return {
+            id: node.parentId === "1" ? "new-folder" : `bm-${bookmarkCreates.length}`,
+            ...node,
+          };
         }),
       },
       sessions: {
@@ -119,7 +118,11 @@ async function mount(tabs: TabInfo[], timers: unknown[] = []) {
       },
     },
   });
-  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   root = document.createElement("div");
   document.body.appendChild(root);
   await act(async () => {
@@ -159,28 +162,42 @@ describe("TabSidebar", () => {
       row("u", { loaded: false }),
     ]);
     const text = root.textContent ?? "";
-    for (const title of ["Title p", "Title pf", "Title n", "Title u", "Work", "New Tab", "Default"]) {
+    for (const title of [
+      "Title p",
+      "Title pf",
+      "Title n",
+      "Title u",
+      "Work",
+      "New Tab",
+      "Default",
+    ]) {
       expect(text).toContain(title);
     }
     expect(root.querySelector("input")).toBeNull();
-    const unloaded = [...root.querySelectorAll(".cd-row")].find((el) => el.textContent?.includes("Title u"));
+    const unloaded = [...root.querySelectorAll(".cd-row")].find((el) =>
+      el.textContent?.includes("Title u"),
+    );
     expect(unloaded?.getAttribute("data-unloaded")).toBe("true");
   });
 
   it("a click opens by Deck id; × on a normal tab closes it", async () => {
     const { root, sent } = await mount([row("n", { id: 7 })]);
-    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) => el.textContent?.includes("Title n"))!;
+    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) =>
+      el.textContent?.includes("Title n"),
+    )!;
     await act(async () => rowEl.click());
-    expect(sent).toContainEqual({ type: "switchTab", domId: "n", tabId: 7, senderWindowId: undefined });
+    expect(sent).toContainEqual({
+      type: "switchTab",
+      domId: "n",
+      tabId: 7,
+      senderWindowId: undefined,
+    });
     await act(async () => rowEl.querySelector<HTMLButtonElement>(".cd-close")!.click());
     expect(sent.some((message) => message.type === "closeDeckTabs")).toBe(true);
   });
 
   it("a pin row's hover button wears the unload icon; a normal row's wears ×", async () => {
-    const { root } = await mount([
-      row("p", { pinned: true, loaded: true }),
-      row("n", { id: 7 }),
-    ]);
+    const { root } = await mount([row("p", { pinned: true, loaded: true }), row("n", { id: 7 })]);
     const pinButton = findRow(root, "p").querySelector(".cd-close")!;
     const normalButton = findRow(root, "n").querySelector(".cd-close")!;
     expect(pinButton.getAttribute("aria-label")).toBe("Unload tab");
@@ -191,18 +208,26 @@ describe("TabSidebar", () => {
 
   it("right-click opens the shared tab menu, with Pin", async () => {
     const { root, sent } = await mount([row("n", { id: 7 })]);
-    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) => el.textContent?.includes("Title n"))!;
+    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) =>
+      el.textContent?.includes("Title n"),
+    )!;
     await act(async () => {
       rowEl.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 5, clientY: 5 }));
     });
     expect(root.querySelector('[data-testid="zen-tab-context-menu"]')).not.toBeNull();
-    await act(async () => root.querySelector<HTMLButtonElement>('[data-testid="zen-pin-tab-menu"]')!.click());
-    expect(sent).toContainEqual(expect.objectContaining({ type: "setDeckTabsPinned", ids: ["n"], pinned: true }));
+    await act(async () =>
+      root.querySelector<HTMLButtonElement>('[data-testid="zen-pin-tab-menu"]')!.click(),
+    );
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "setDeckTabsPinned", ids: ["n"], pinned: true }),
+    );
   });
 
   it("dragging a normal tab: dropping above the divider line pins it, with no drop areas appearing", async () => {
     const { root, sent } = await mount([row("n1"), row("n2")]);
-    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) => el.textContent?.includes("Title n2"))!;
+    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) =>
+      el.textContent?.includes("Title n2"),
+    )!;
     await act(async () => {
       rowEl.dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
@@ -217,7 +242,9 @@ describe("TabSidebar", () => {
 
   it("dragging a pin: dropping below the divider line unpins it", async () => {
     const { root, sent } = await mount([row("p", { pinned: true }), row("n1")]);
-    const pinEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) => el.textContent?.includes("Title p"))!;
+    const pinEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) =>
+      el.textContent?.includes("Title p"),
+    )!;
     await act(async () => {
       pinEl.dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
@@ -298,7 +325,9 @@ describe("TabSidebar", () => {
     const input = root.querySelector<HTMLInputElement>(".zs-dialog-field")!;
     expect(input.value).toBe("Space 3");
     await act(async () => {
-      input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      input
+        .closest("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
     expect(sent).toContainEqual({ type: "createDeckSpace", name: "Space 3" });
   });
@@ -318,7 +347,9 @@ describe("TabSidebar", () => {
   it("dragging a tab: the essential slot only appears while hovering the essentials area; dropping there makes it one", async () => {
     const { root, sent } = await mount([row("p", { pinned: true }), row("n1")]);
     expect(root.querySelector('[data-testid="cd-essential-slot"]')).toBeNull();
-    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) => el.textContent?.includes("Title n1"))!;
+    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) =>
+      el.textContent?.includes("Title n1"),
+    )!;
     await act(async () => {
       rowEl.dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
@@ -344,7 +375,9 @@ describe("TabSidebar", () => {
 
   it("a tab held over another space's icon switches there; let go on it, it moves there", async () => {
     const { root, sent } = await mount([row("n1"), row("n2")]);
-    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) => el.textContent?.includes("Title n1"))!;
+    const rowEl = [...root.querySelectorAll<HTMLElement>(".cd-row")].find((el) =>
+      el.textContent?.includes("Title n1"),
+    )!;
     await act(async () => {
       rowEl.dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
@@ -385,7 +418,9 @@ describe("TabSidebar", () => {
   it("with no essentials, the slot spans the row and says what it is for", async () => {
     const { root } = await mount([row("n1")]);
     await act(async () => {
-      root.querySelector<HTMLElement>("li.cd-row")!.dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
+      root
+        .querySelector<HTMLElement>("li.cd-row")!
+        .dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
     await act(async () => {
       root
@@ -446,9 +481,7 @@ describe("TabSidebar", () => {
     // The shift-clicked tab opens (and becomes the active one) without clearing the range.
     expect(sent).toContainEqual(expect.objectContaining({ type: "switchTab", domId: "n3" }));
     await act(async () => findRow(root, "n2").click());
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "switchTab", domId: "n2" }),
-    );
+    expect(sent).toContainEqual(expect.objectContaining({ type: "switchTab", domId: "n2" }));
     expect(findRow(root, "n1").getAttribute("data-picked")).toBeNull();
   });
 
@@ -483,9 +516,7 @@ describe("TabSidebar", () => {
       root.querySelector<HTMLButtonElement>('[data-testid="zen-close-tabs-menu"]')!.click(),
     );
     expect(sent).toContainEqual(expect.objectContaining({ type: "removeDeckTabs", ids: ["p"] }));
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "closeDeckTabs", ids: ["n1"] }),
-    );
+    expect(sent).toContainEqual(expect.objectContaining({ type: "closeDeckTabs", ids: ["n1"] }));
     expect(findRow(root, "n2").getAttribute("data-picked")).toBeNull();
   });
 
@@ -527,11 +558,7 @@ describe("TabSidebar", () => {
   });
 
   it("the active tab stays picked: ctrl-clicking another tab picks both, ctrl-clicking the active one away opens the topmost remaining pick", async () => {
-    const { root, sent } = await mount([
-      row("n1"),
-      row("n2", { active: true, id: 2 }),
-      row("n3"),
-    ]);
+    const { root, sent } = await mount([row("n1"), row("n2", { active: true, id: 2 }), row("n3")]);
     await modifiedClick(findRow(root, "n3"), { ctrlKey: true });
     expect(findRow(root, "n2").getAttribute("data-picked")).toBe("true");
     expect(findRow(root, "n3").getAttribute("data-picked")).toBe("true");
@@ -552,10 +579,7 @@ describe("TabSidebar", () => {
   });
 
   it("ctrl-clicking an essential tile picks it without opening it", async () => {
-    const { root, sent } = await mount([
-      row("e", { essential: true, pinned: true }),
-      row("n1"),
-    ]);
+    const { root, sent } = await mount([row("e", { essential: true, pinned: true }), row("n1")]);
     const tile = root.querySelector<HTMLElement>(".cd-essential")!;
     await modifiedClick(tile, { ctrlKey: true });
     expect(tile.getAttribute("data-picked")).toBe("true");
@@ -595,9 +619,7 @@ describe("TabSidebar", () => {
       root.querySelector<HTMLButtonElement>('[data-testid="zen-close-tabs-menu"]')!.click(),
     );
     expect(sent).toContainEqual(expect.objectContaining({ type: "removeDeckTabs", ids: ["e"] }));
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "closeDeckTabs", ids: ["n1"] }),
-    );
+    expect(sent).toContainEqual(expect.objectContaining({ type: "closeDeckTabs", ids: ["n1"] }));
   });
 
   it("right-clicking a single essential offers Move to folder", async () => {
@@ -616,7 +638,9 @@ describe("TabSidebar", () => {
     expect(move).toBeTruthy();
     await act(async () => move.click());
     const folderItem = [
-      ...root.querySelectorAll<HTMLButtonElement>("[data-testid='zen-tab-folder-menu'] [role='menuitem']"),
+      ...root.querySelectorAll<HTMLButtonElement>(
+        "[data-testid='zen-tab-folder-menu'] [role='menuitem']",
+      ),
     ].find((el) => el.textContent?.includes("Work"))!;
     expect(folderItem).toBeTruthy();
     await act(async () => folderItem.click());
@@ -660,11 +684,7 @@ describe("TabSidebar", () => {
   });
 
   it("dragging a picked block onto a folder header files every picked tab there", async () => {
-    const { root, sent } = await mount([
-      row("p", { pinned: true }),
-      row("n1"),
-      row("n2"),
-    ]);
+    const { root, sent } = await mount([row("p", { pinned: true }), row("n1"), row("n2")]);
     await modifiedClick(findRow(root, "p"), { ctrlKey: true });
     await modifiedClick(findRow(root, "n1"), { shiftKey: true });
     await act(async () => {
@@ -789,7 +809,10 @@ describe("TabSidebar", () => {
   });
 
   it("no Clear button when there is nothing below the line to clear", async () => {
-    const { root } = await mount([row("p", { pinned: true }), row("pf", { pinned: true, folderId: "f1" })]);
+    const { root } = await mount([
+      row("p", { pinned: true }),
+      row("pf", { pinned: true, folderId: "f1" }),
+    ]);
     expect(root.querySelector('[data-testid="cd-clear-tabs"]')).toBeNull();
   });
 
@@ -829,7 +852,9 @@ describe("TabSidebar", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => {
-      input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      input
+        .closest("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       await new Promise((resolve) => setTimeout(resolve, 0));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
@@ -891,8 +916,16 @@ describe("TabSidebar", () => {
     await submitTextPrompt(root, "Trips");
     expect(bookmarkCreates[0]).toEqual(expect.objectContaining({ parentId: "1", title: "Trips" }));
     expect(bookmarkCreates.slice(1)).toEqual([
-      expect.objectContaining({ parentId: "new-folder", title: "Title n1", url: "https://x.test/n1" }),
-      expect.objectContaining({ parentId: "new-folder", title: "Title n2", url: "https://x.test/n2" }),
+      expect.objectContaining({
+        parentId: "new-folder",
+        title: "Title n1",
+        url: "https://x.test/n1",
+      }),
+      expect.objectContaining({
+        parentId: "new-folder",
+        title: "Title n2",
+        url: "https://x.test/n2",
+      }),
     ]);
   });
 
@@ -905,7 +938,9 @@ describe("TabSidebar", () => {
         input.dispatchEvent(new Event("input", { bubbles: true }));
       });
       await act(async () => {
-        input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        input
+          .closest("form")!
+          .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
     };
@@ -943,9 +978,13 @@ describe("TabSidebar", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => {
-      input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      input
+        .closest("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
-    expect(sent).toContainEqual(expect.objectContaining({ type: "createDeckFolder", name: "Trips" }));
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "createDeckFolder", name: "Trips" }),
+    );
   });
 
   it("sidebar menu: Reopen closed tab asks Deck for its last closed tab", async () => {
@@ -981,7 +1020,9 @@ describe("TabSidebar", () => {
 
   it("Clear sits on the divider line, not in a row below it", async () => {
     const { root } = await mount([row("n1")]);
-    expect(root.querySelector('[data-testid="cd-divider"] [data-testid="cd-clear-tabs"]')).not.toBeNull();
+    expect(
+      root.querySelector('[data-testid="cd-divider"] [data-testid="cd-clear-tabs"]'),
+    ).not.toBeNull();
     expect(root.querySelector(".cd-clear-row")).toBeNull();
   });
 
@@ -1030,7 +1071,9 @@ describe("TabSidebar", () => {
     )!;
     await act(async () => move.click());
     const folderItem = [
-      ...root.querySelectorAll<HTMLButtonElement>("[data-testid='zen-tab-folder-menu'] [role='menuitem']"),
+      ...root.querySelectorAll<HTMLButtonElement>(
+        "[data-testid='zen-tab-folder-menu'] [role='menuitem']",
+      ),
     ].find((el) => el.textContent?.includes("Work"))!;
     await act(async () => folderItem.click());
     expect(sent).toContainEqual(
@@ -1054,12 +1097,20 @@ describe("TabSidebar", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => {
-      input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      input
+        .closest("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(sent).toContainEqual(expect.objectContaining({ type: "createDeckFolder", name: "Trips" }));
     expect(sent).toContainEqual(
-      expect.objectContaining({ type: "moveDeckTabsToFolder", ids: ["n1", "n2"], folderId: "f-new" }),
+      expect.objectContaining({ type: "createDeckFolder", name: "Trips" }),
+    );
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        type: "moveDeckTabsToFolder",
+        ids: ["n1", "n2"],
+        folderId: "f-new",
+      }),
     );
   });
 
@@ -1092,11 +1143,14 @@ describe("TabSidebar", () => {
       ]);
       const openFolderMenu = async () => {
         await act(async () => {
-          root
-            .querySelector<HTMLElement>(".cd-folder-head")!
-            .dispatchEvent(
-              new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }),
-            );
+          root.querySelector<HTMLElement>(".cd-folder-head")!.dispatchEvent(
+            new MouseEvent("contextmenu", {
+              bubbles: true,
+              cancelable: true,
+              clientX: 5,
+              clientY: 5,
+            }),
+          );
         });
       };
       const item = (label: string) =>
@@ -1155,11 +1209,7 @@ describe("TabSidebar", () => {
   };
 
   it("Delete closes picked normal tabs and removes picked pins; Escape clears the pick", async () => {
-    const { root, sent } = await mount([
-      row("p", { pinned: true }),
-      row("n1"),
-      row("n2"),
-    ]);
+    const { root, sent } = await mount([row("p", { pinned: true }), row("n1"), row("n2")]);
     await modifiedClick(findRow(root, "p"), { ctrlKey: true });
     await modifiedClick(findRow(root, "n1"), { ctrlKey: true });
     await key({ key: "Delete" });
@@ -1240,7 +1290,9 @@ describe("TabSidebar", () => {
     await modifiedClick(findRow(root, "pf1"), { ctrlKey: true });
     await modifiedClick(findRow(root, "pf2"), { ctrlKey: true });
     const shut = [{ id: "f1", name: "Work", spaceId: "s1", spaceName: "Default", collapsed: true }];
-    const open = [{ id: "f1", name: "Work", spaceId: "s1", spaceName: "Default", collapsed: false }];
+    const open = [
+      { id: "f1", name: "Work", spaceId: "s1", spaceName: "Default", collapsed: false },
+    ];
     await showFolders(shut);
     // The rows are hidden behind the shut folder…
     expect(root.textContent).not.toContain("Title pf1");
@@ -1259,10 +1311,7 @@ describe("TabSidebar", () => {
   });
 
   it("an essential not live here offers Reload and Unload by Deck id; an unloaded one only Reload", async () => {
-    const { root, sent } = await mount([
-      row("e", { essential: true, loaded: true }),
-      row("n1"),
-    ]);
+    const { root, sent } = await mount([row("e", { essential: true, loaded: true }), row("n1")]);
     const rightClickTile = async () => {
       await act(async () => {
         root

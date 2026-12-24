@@ -70,7 +70,8 @@ try {
     ],
   });
   const worker =
-    context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker", { timeout: 20_000 }));
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent("serviceworker", { timeout: 20_000 }));
   /** Open pages in Chrome with the one in front, and every Deck tab, by path. */
   const state = () =>
     worker.evaluate(async () => {
@@ -228,7 +229,9 @@ try {
     const send = (message) =>
       panel.evaluate((msg) => globalThis.chrome.runtime.sendMessage(msg), message);
     const saved = () =>
-      worker.evaluate(async () => (await globalThis.chrome.storage.local.get("deckState")).deckState);
+      worker.evaluate(
+        async () => (await globalThis.chrome.storage.local.get("deckState")).deckState,
+      );
     const first = (await saved()).spaces[0].id;
     await send({ type: "createDeckSpace", name: "Other" });
     const { spaces, tabs } = await saved();

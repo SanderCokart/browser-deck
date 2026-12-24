@@ -143,7 +143,9 @@ describe("deck adapter", () => {
       active: true,
       index: 3,
     });
-    expect((await deck.read()).session.placeholders).toEqual({ 500: { deckTabId: "a", windowId: 1 } });
+    expect((await deck.read()).session.placeholders).toEqual({
+      500: { deckTabId: "a", windowId: 1 },
+    });
   });
 
   it("deletes a placeholder's screenshot once the placeholder is gone", async () => {
@@ -176,7 +178,11 @@ describe("deck adapter", () => {
   it("sweeps screenshots no placeholder needs when the worker starts", async () => {
     const chrome = fakeChrome();
     vi.mocked(chrome.port.shotIds).mockResolvedValue(["b", "gone-1", "gone-2"]);
-    const start = model({ tabs: [normal("b", "s1")], windows: { 1: "s1" }, placeholders: { 200: ["b", 1] } });
+    const start = model({
+      tabs: [normal("b", "s1")],
+      windows: { 1: "s1" },
+      placeholders: { 200: ["b", 1] },
+    });
     const { deck } = adapterWith(start, chrome);
     await deck.read();
     expect(chrome.port.removeShots).toHaveBeenCalledWith(["gone-1", "gone-2"]);
@@ -221,7 +227,10 @@ describe("deck adapter", () => {
       return { id: 777, windowId: 4 };
     });
     chrome.port.createTab = create;
-    const { deck } = adapterWith(model({ tabs: [normal("a", "s1")], windows: { 9: "s1" } }), chrome);
+    const { deck } = adapterWith(
+      model({ tabs: [normal("a", "s1")], windows: { 9: "s1" } }),
+      chrome,
+    );
     await deck.dispatch({ type: "open", deckTabId: "a", windowId: 9 });
     expect(create).toHaveBeenCalledTimes(2);
     expect((await deck.read()).session.links.a).toEqual({ chromeTabId: 777, windowId: 4 });
@@ -263,10 +272,15 @@ describe("Chrome busy with a tab-strip click", () => {
     let refusals = 2;
     const move = chrome.port.moveTabs;
     chrome.port.moveTabs = vi.fn(async (ids, windowId) => {
-      if (refusals-- > 0) throw new Error("Tabs cannot be edited right now (user may be dragging a tab).");
+      if (refusals-- > 0)
+        throw new Error("Tabs cannot be edited right now (user may be dragging a tab).");
       return move(ids, windowId);
     });
-    const start = model({ tabs: [normal("a", "s1")], links: { a: 100 }, windows: { 1: "s1", 2: "s1" } });
+    const start = model({
+      tabs: [normal("a", "s1")],
+      links: { a: 100 },
+      windows: { 1: "s1", 2: "s1" },
+    });
     const { deck } = adapterWith(start, chrome);
     await deck.dispatch({ type: "open", deckTabId: "a", windowId: 2 });
     expect(chrome.port.moveTabs).toHaveBeenCalledTimes(3);
@@ -280,7 +294,11 @@ describe("Chrome busy with a tab-strip click", () => {
       throw new Error("No tab with id: 100.");
     });
     chrome.port.tabWindow = vi.fn(async (id) => (id === 100 ? 1 : undefined));
-    const start = model({ tabs: [normal("a", "s1")], links: { a: 100 }, windows: { 1: "s1", 2: "s1" } });
+    const start = model({
+      tabs: [normal("a", "s1")],
+      links: { a: 100 },
+      windows: { 1: "s1", 2: "s1" },
+    });
     const { deck } = adapterWith(start, chrome);
     await deck.dispatch({ type: "open", deckTabId: "a", windowId: 2 });
     const after = await deck.read();

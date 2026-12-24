@@ -47,7 +47,11 @@ export type Dragged =
 const ids = (tabs: { domId?: string }[]) => tabs.flatMap((tab) => (tab.domId ? [tab.domId] : []));
 
 /** What dropping `dragged` on `target` asks of Deck, or null for nothing. */
-export function dropPlan(sections: SidebarSections, dragged: Dragged, target: DropTarget): DropPlan | null {
+export function dropPlan(
+  sections: SidebarSections,
+  dragged: Dragged,
+  target: DropTarget,
+): DropPlan | null {
   return dragged.kind === "folder"
     ? folderDropPlan(sections, dragged.id, target)
     : tabDropPlan(sections, dragged, target);
@@ -58,7 +62,11 @@ export function dropPlan(sections: SidebarSections, dragged: Dragged, target: Dr
  * header it is dropped on, first among the normal folders on the divider,
  * else last in that section.
  */
-function folderDropPlan(sections: SidebarSections, id: string, target: DropTarget): DropPlan | null {
+function folderDropPlan(
+  sections: SidebarSections,
+  id: string,
+  target: DropTarget,
+): DropPlan | null {
   const place = (pinned: boolean, beforeFolderId?: string): DropPlan => ({
     kind: "placeFolder",
     folderId: id,
@@ -111,7 +119,8 @@ function tabDropPlan(
       ...(target.beforeId ? { beforeId: target.beforeId } : {}),
     };
   }
-  if (target.kind === "folder") return { kind: "folder", folderId: target.folderId, ids: draggedIds };
+  if (target.kind === "folder")
+    return { kind: "folder", folderId: target.folderId, ids: draggedIds };
   if ((target.kind === "before" || target.kind === "after") && isDragged(target.id)) return null;
 
   const pinned = ids(sections.pinned).filter((id) => !isDragged(id));
@@ -132,11 +141,7 @@ function tabDropPlan(
       if (folder) return { kind: "folder", folderId: folder.folder.id, ids: draggedIds };
       const list = pinned.includes(target.id) ? pinned : normal.includes(target.id) ? normal : null;
       if (!list) return null;
-      list.splice(
-        list.indexOf(target.id) + (target.kind === "after" ? 1 : 0),
-        0,
-        ...draggedIds,
-      );
+      list.splice(list.indexOf(target.id) + (target.kind === "after" ? 1 : 0), 0, ...draggedIds);
       break;
     }
   }

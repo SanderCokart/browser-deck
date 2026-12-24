@@ -37,7 +37,10 @@ function deck(links: Record<string, number> = { docs: 1, mail: 2 }) {
       { id: "notes", url: "https://notes.example", title: "Notes" },
     ],
   };
-  return { index: async () => index, set: (next: Record<string, number>) => (index.links = new Map(Object.entries(next))) };
+  return {
+    index: async () => index,
+    set: (next: Record<string, number>) => (index.links = new Map(Object.entries(next))),
+  };
 }
 
 describe("createTabValues", () => {
@@ -51,14 +54,19 @@ describe("createTabValues", () => {
 
     tabs.set({ mail: 2 }); // docs unloaded
     await expect(values.get([1, 2])).resolves.toEqual([]);
-    await expect(values.getByDeckIds(["docs"])).resolves.toEqual([{ deckId: "docs", value: "buy milk" }]);
+    await expect(values.getByDeckIds(["docs"])).resolves.toEqual([
+      { deckId: "docs", value: "buy milk" },
+    ]);
 
     tabs.set({ docs: 9, mail: 2 }); // loaded again as Chrome tab 9
     await expect(values.get([9])).resolves.toEqual([{ tabId: 9, value: "buy milk" }]);
   });
 
   it("sets an unloaded tab by Deck id, and refuses a Chrome tab Deck does not have", async () => {
-    const values = createTabValues("todos", v.string(), { storage: memoryStorage(), index: deck().index });
+    const values = createTabValues("todos", v.string(), {
+      storage: memoryStorage(),
+      index: deck().index,
+    });
     await values.set("notes", "read");
     await expect(values.entries()).resolves.toEqual([{ deckId: "notes", value: "read" }]);
     await expect(values.set(77, "x")).rejects.toThrow("That tab is not in Chrome Deck.");
@@ -71,7 +79,10 @@ describe("createTabValues", () => {
   });
 
   it("forgets a removed Deck tab", async () => {
-    const values = createTabValues("todos", v.string(), { storage: memoryStorage(), index: deck().index });
+    const values = createTabValues("todos", v.string(), {
+      storage: memoryStorage(),
+      index: deck().index,
+    });
     await values.set(1, "buy milk");
     await values.forget("docs");
     await expect(values.get([1])).resolves.toEqual([]);

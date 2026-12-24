@@ -125,7 +125,10 @@ export function toggleSidePanelFromGesture(tab?: CommandTab | null): void {
   const windowId = tab.windowId;
   const { action, press } = toggle.press(windowId);
   // open() must be called now, inside the user gesture.
-  const done = action === "open" && options ? openSidePanel(options) : closeSidePanel(windowId).then(() => true);
+  const done =
+    action === "open" && options
+      ? openSidePanel(options)
+      : closeSidePanel(windowId).then(() => true);
   void done.then((ok) => {
     toggle.settled(windowId, press, ok);
     scheduleReconcile();
@@ -148,7 +151,9 @@ export function registerOpenSidePanelCommand(): void {
     globalThis as {
       chrome?: {
         commands?: {
-          onCommand: { addListener: (listener: (command: string, tab?: CommandTab) => void) => void };
+          onCommand: {
+            addListener: (listener: (command: string, tab?: CommandTab) => void) => void;
+          };
         };
       };
     }
@@ -165,7 +170,9 @@ export function registerSidePanelLifecycle(): void {
   const press = toggle.lastPress;
   void browser.windows
     .getAll()
-    .then((windows) => openPanelWindows(windows.flatMap((window) => (window.id != null ? [window.id] : []))))
+    .then((windows) =>
+      openPanelWindows(windows.flatMap((window) => (window.id != null ? [window.id] : []))),
+    )
     .then((open) => toggle.reconcile(open, press))
     .catch(() => undefined);
   browser.windows.onRemoved.addListener((windowId) => toggle.windowRemoved(windowId));
