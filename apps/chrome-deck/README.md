@@ -488,6 +488,13 @@ Right-click a space for:
   <img src="docs/gifs/icon-picker.gif" alt="Searching the icon picker and choosing an icon for a space" width="100%" />
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/space-icon-picker.png">
+    <img src="docs/screenshots/space-icon-picker.png" alt="The icon picker, searched for book, with tabs for icons, emoji and your own" width="420" />
+  </picture>
+</p>
+
 **Themes.** A space's own theme colours the frame and panels of the side panel
 and the search, so you see at a glance where you are. Pick a colour on the
 wheel, set its brightness, and add grain, grit, dots or lines in the strength
@@ -748,7 +755,7 @@ icons, emoji or your own images. Custom keys are stored with your settings.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/quick-action-icons.png">
-    <img src="docs/screenshots/quick-action-icons.png" alt="The icon picker with Icons, Emoji and Your images" width="720" />
+    <img src="docs/screenshots/quick-action-icons.png" alt="Quick action settings, with custom keys that each have their own icon" width="720" />
   </picture>
 </p>
 

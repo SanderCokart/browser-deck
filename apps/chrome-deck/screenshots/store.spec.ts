@@ -4,13 +4,9 @@ import { expect, type Page } from "@playwright/test";
 import { captureScenes, type Capture } from "@browser-deck/screenshot-harness/capture";
 
 // Chrome Web Store listing screenshots (store/listing.md), 1280×800, full
-// viewport. The store shows them in file-name order. `store/screenshots` stays
-// as submitted with 1.0.1.
-const storeDir = path.join(
-  fileURLToPath(new URL("..", import.meta.url)),
-  "store",
-  "screenshots-1.1.0",
-);
+// viewport. The store shows them in file-name order. Those
+// submitted with 1.0.1 are at its tag.
+const storeDir = path.join(fileURLToPath(new URL("..", import.meta.url)), "store", "screenshots");
 
 async function waitForSearch(page: Page, overlay: boolean) {
   await page.locator("[data-testid='zen-search-input']").waitFor();

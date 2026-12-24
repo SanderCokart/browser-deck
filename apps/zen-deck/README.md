@@ -235,8 +235,8 @@ The icons at the foot of the list are your Zen spaces. Click one to go there. Th
 - **Change theme…**: give the search its own colour while you are in that space. Pick it on the wheel, set the brightness, and add grain, grit, dots or lines in the strength and size you like. You see it live behind the dialog; nothing is kept until you press **Save**, and **Use default** goes back to your normal theme. The text turns light or dark to match.
 - **Rename…**: renames the space in Zen too.
 
-|                                    A space with its own theme                                     |                                     Choosing it                                      |
-| :-----------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: |
+|                                A space with its own theme                                |                               Choosing it                                |
+| :--------------------------------------------------------------------------------------: | :----------------------------------------------------------------------: |
 | ![The omnibar in a space with a purple, grained theme](docs/screenshots/space-theme.png) | ![Picking a colour and a texture for a space](docs/gifs/space-theme.gif) |
 
 The theme colours Zen Deck only, never Zen's own window, and it is part of the settings backup. Changing a space's icon and deleting a space stay in Zen's own menu.
@@ -315,7 +315,7 @@ Settings → **Quick actions** decides which keys sit on a tab row. Turn off the
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/quick-action-icons.png">
-    <img src="docs/screenshots/quick-action-icons.png" alt="The icon picker with Icons, Emoji and Your images" width="720" />
+    <img src="docs/screenshots/quick-action-icons.png" alt="Quick action settings, with custom keys that each have their own icon" width="720" />
   </picture>
 </p>
 
@@ -332,7 +332,7 @@ Besides marking a tab as todo, type `@` then a sentence and press `Shift+Enter`:
 Click a folder's header to fold it, and the folder eases open or shut again. Folders can be nested, and each subfolder folds on its own.
 
 <p align="center">
-  <img src="docs/gifs/folder-groups.gif" alt="Nested folders folding and unfolding" width="720" />
+  <img src="docs/gifs/folder-groups.gif" alt="Switching folder grouping off and on beside the live search" width="720" />
 </p>
 
 The Tabs and Issues and requests headers each have a **Collapse all** button in the middle of the rule. It turns into **Expand all** once every group in that column is folded, so one click folds or opens the whole column.

@@ -18,21 +18,23 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   and `v5.6.1` into the monorepo. Checked live: 5.6.0 and 5.6.1 update
   rules both pick 5.7.0; `releases/latest/download/zen-deck-mcp.mjs` serves
   5.7.0's server.
-- **Split decided by the user (2026-12-24):** `main` is at `b3e3b7f`, the
-  1.0.1 release. Everything after it on `feature/monorepo` is
-  Chrome Deck **1.1.0** (notes: `apps/chrome-deck/docs/releases/v1.1.0.md`).
-- **1.0.1 is released** (`chrome-deck@1.0.1`, full, not Latest), from the
-  checkout `.claude/worktrees/chrome-1.0.1`; its version commit is merged here.
-  The user uploads it to
-  the store by hand, with **that checkout's** `store/listing.md`: this
-  branch's lists 1.1.0's permissions. Its reviewer note is wrong: in 1.0.1 the
-  toolbar icon opens the search, not the side panel.
-- **The privacy page is live** (GitHub Pages, deployed from `main`), with
-  1.0.1's text. Update it and the store's permission texts along with 1.1.0.
-- **Next:** the user
-  tries 1.1.0's features, and the overlay's theme and flash fix, in Chrome 159 (tested in
-  Chromium 156).
-  The user tests this branch before it goes to `main`.
+- **`main` is at 1.0.1** (plus the corrected privacy page). `feature/monorepo`
+  is **Chrome Deck 1.1.0 and Zen Deck 5.8.0**, versions raised, docs, notes and
+  all media done, **not released**: the user looks first. Working title of both:
+  "Every space its own colour". Release from `main` after a merge, with
+  `pnpm release 1.1.0 --full --title …` and `pnpm release 5.8.0 --title …`
+  (the scripts accept a version that is already set).
+- **Chrome Web Store:** 1.0.1 is `chrome-deck@1.0.1`; the user submits it by
+  hand with that tag's `store/listing.md`. Expected extension id
+  `fbfagdcgnkmanphipeceofighmnmdgee` (from the dashboard's public key). Putting
+  that key in our builds gives an unpacked copy a new id, so an **empty** Deck:
+  add export/import first (offered, not answered). The publisher id is still
+  needed for automatic uploads.
+- **1.1.0 changes the privacy page:** it deploys when `site/` reaches `main`,
+  so merge together with the release and the store update.
+- **Only the user can check:** single-tab HTTPS with a trusted certificate in
+  real Chrome on Windows (README sentence "has not been confirmed yet" goes
+  when it works), and a drag by mouse in real Zen.
 - **README release links:** GitHub's release search also matches notes,
   so `?q=chrome-deck@` listed Zen Deck 5.7.0 first. Zen Deck links now use
   `releases/latest`, Chrome Deck links `?q=tag%3Achrome-deck%401` (bump at
@@ -58,8 +60,9 @@ bridge protocol is unchanged (1).
   (`verify:hosts` checks). `nativeMessaging` does warn, so it is optional and
   asked for in the editor. Store and privacy texts are updated; the privacy
   page has to be live before a store submission with this in it.
-- **Tested only on Linux.** The Windows (registry, `.bat`) and macOS install
-  paths have unit tests but were never run on a real machine.
+- **Installed for real on the user's Windows PC** (release 1; no certificate
+  trusted yet). macOS is untested. `status` shows what is installed.
+  **Never run install or uninstall there while testing.**
 - Fails closed by design: no `DIRECT` fallback in the PAC script.
 - **Routes of one tab (2026-12-24).** Kept by Deck
   tab id. Session rules put a random token on the tab's requests; the helper
@@ -103,18 +106,25 @@ bridge protocol is unchanged (1).
   window shorter than that scrolls (the whole backdrop does).
 - The side panel ignores the theme's own colors, as before. Offered to the
   user, not answered.
-- **Unverified in real Zen:** quick actions with picked icons. A page with a
-  strict CSP may block an uploaded image in the overlay.
-- README screenshots show none of this yet.
+- **Zen has them too since 5.8.0**, in the search only: looks are in
+  `spaceLooks`, `BasicSpaceMenu` has no icon step or delete. Zen's list shows
+  the active space while nothing is typed; `features/zen/list-requests.ts`
+  carries out drags on Zen's own tabs.
+- **`pnpm verify:zen`** (in `apps/zen-deck`) runs 20 checks in the real Zen with
+  a throwaway profile. Zen's quirks when moving tabs: that app's `AGENTS.md`.
+- **Media:** Chrome screenshots, Chrome recordings, Zen screenshots and
+  `scripts/record-gif.mjs` can run at the same time (about 3 minutes); the store
+  images after the Chrome screenshots. `host-overrides-browser-menu.png` is made
+  by hand.
+- Left as is: red-tinted rows and Zen's emoji icons are faint on some space
+  colours, and `tag:` does not narrow the todos.
 
 ## WXT 0.21.5 (2026-12-24)
 
 - Raised in both apps, `packages/deck` and `packages/ui`; no code changed.
   `vite` is a peer now, so each app lists it. Chrome Deck lists `web-ext`, or
   `pnpm dev` no longer opens Chrome.
-- **Unverified:** the overlay in real Zen (WXT now positions the shadow root's
-  body, not its html; same layout in Firefox with a stand-in for the extension
-  API), and Chrome Deck's `pnpm dev`.
+- **Unverified:** Chrome Deck's `pnpm dev`.
 - **Store uploads:** `wxt submit` now speaks Google's API v2 (service
   account). v1.1 refuses new publishers since 2026-12-10 and ends 2027-06-30.
   The first upload is by hand. The user has the
