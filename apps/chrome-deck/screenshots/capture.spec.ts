@@ -363,6 +363,8 @@ const captures: Capture[] = [
       // The last one: the menu opens to the right, over the icons after it.
       await page.getByTestId("cd-space").last().click({ button: "right" });
       await expect(page.locator(SPACE_MENU)).toBeVisible();
+      // It opens with Delete under the pointer, which would light that up.
+      await page.getByRole("menuitem", { name: "Change theme…" }).hover();
     },
     around: `${SPACE_MENU}, [data-testid='cd-space']`,
   },
@@ -449,6 +451,10 @@ const captures: Capture[] = [
     file: "host-helper-setup.png",
     ready: async (page) => {
       await expect(page.getByRole("button", { name: "Copy command" })).toBeVisible();
+    },
+    after: async (page) => {
+      await page.getByText("What does this install?").click();
+      await expect(page.getByText("Read more and check it yourself")).toBeVisible();
     },
     clip: "card",
   },

@@ -14,7 +14,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { glide, pointAndClick, showPointer } from "@browser-deck/screenshot-harness/pointer";
+import {
+  designTheme,
+  dragTo,
+  glide,
+  pointAndClick,
+  showPointer,
+} from "@browser-deck/screenshot-harness/pointer";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = path.join(root, "docs", "recordings");
@@ -41,16 +47,6 @@ async function openSidebar(page, scene = "sidebar") {
   await page.locator(".cd-sidebar").waitFor();
   await page.locator(".cd-row").first().waitFor();
   page.readyAt = Date.now();
-}
-
-async function dragTo(page, row, target, at) {
-  await glide(page, row, { x: 0.35 });
-  await page.mouse.down();
-  await pause(page, 200);
-  await glide(page, target, at);
-  await pause(page, 500);
-  await page.mouse.up();
-  await pause(page, 1100);
 }
 
 const panelRow = (page, name) => page.locator(".cd-row", { hasText: name });
@@ -105,24 +101,7 @@ const PANEL_FLOWS = {
     await pause(page, 700);
     await openSpaceDialog(page, "Work", "Change theme…");
     await pause(page, 700);
-    const wheel = page.getByTestId("zen-color-wheel");
-    await glide(page, wheel, { x: 0.3, y: 0.4 });
-    await page.mouse.down();
-    for (const at of [
-      { x: 0.3, y: 0.62 },
-      { x: 0.45, y: 0.75 },
-      { x: 0.62, y: 0.68 },
-    ]) {
-      await glide(page, wheel, at);
-    }
-    await page.mouse.up();
-    await pause(page, 600);
-    for (const texture of ["lines", "grain"]) {
-      await glide(page, page.getByTestId(`zen-texture-${texture}`));
-      await page.getByTestId(`zen-texture-${texture}`).check();
-      await pause(page, 900);
-    }
-    await pointAndClick(page, page.getByRole("button", { name: "Save" }));
+    await designTheme(page);
     await pause(page, 1800);
   },
   "icon-picker": async (page) => {
@@ -426,6 +405,7 @@ try {
     const size = inPanel ? PANEL_SIZE : SIZE;
     const context = await browser.newContext({
       colorScheme: "dark",
+      locale: "en-US",
       viewport: size,
       recordVideo: { dir, size },
       permissions: ["clipboard-read", "clipboard-write"],

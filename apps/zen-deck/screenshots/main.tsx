@@ -23,7 +23,7 @@ const scene = sceneFromSearch(window.location.search);
 const paintBench = new URLSearchParams(window.location.search).get("scene") === "paint-bench";
 installBrowserMock(
   paintBench ? paintBenchSettings() : displaySettingsFor(scene, window.location.search),
-  { updateAvailable: scene.updateAvailable },
+  scene,
 );
 document.documentElement.dataset.harnessScene = paintBench ? "paint-bench" : scene.id;
 if ((SPOTLIGHT_CONCEPT_SCENES as readonly string[]).includes(scene.id)) {

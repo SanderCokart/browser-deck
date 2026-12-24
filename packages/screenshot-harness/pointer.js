@@ -17,17 +17,18 @@ export function showPointer() {
   addEventListener(
     "dragstart",
     (event) => {
-      const row = event.target.closest(".cd-row");
+      const row = event.target;
       const copy = row.cloneNode(true);
-      copy.style.cssText = `position:absolute;left:10px;top:8px;width:${row.clientWidth}px;box-sizing:border-box;opacity:.75`;
-      const list = document.createElement("div");
-      list.className = "cd-sidebar";
-      list.dataset.zenUi = "";
-      list.dataset.theme = row.closest(".cd-sidebar").dataset.theme;
-      list.style.cssText = "display:contents";
+      copy.style.cssText = `position:absolute;left:10px;top:8px;width:${Math.min(row.offsetWidth, 330)}px;box-sizing:border-box;opacity:.75`;
+      // The row's styles come from the surface it is in, so it gets a copy of that too.
+      const list = row.closest("[data-zen-ui]").cloneNode(false);
+      list.style.display = "contents";
       list.append(copy);
       pointer?.append(list);
-      addEventListener("dragend", () => list.remove(), { once: true, capture: true });
+      // A dropped row may be gone from the page by then, and get no dragend.
+      for (const end of ["drop", "dragend"]) {
+        addEventListener(end, () => list.remove(), { once: true, capture: true });
+      }
     },
     true,
   );
@@ -55,4 +56,34 @@ export async function glide(page, target, { x = 0.5, y = 0.5 } = {}) {
 export async function pointAndClick(page, target, options) {
   await glide(page, target);
   await target.click(options);
+}
+
+/** Drags a tab row; the drop mark stays up long enough to see. */
+export async function dragTo(page, row, target, at) {
+  await glide(page, row, { x: 0.35 });
+  await page.mouse.down();
+  await page.waitForTimeout(200);
+  await glide(page, target, at);
+  await page.waitForTimeout(500);
+  await page.mouse.up();
+  await page.waitForTimeout(1100);
+}
+
+/** In the open theme dialog: over the wheel, two textures, Save. Both apps have this dialog. */
+export async function designTheme(page) {
+  const wheel = page.getByTestId("zen-color-wheel");
+  await glide(page, wheel, { x: 0.3, y: 0.4 });
+  await page.mouse.down();
+  await glide(page, wheel, { x: 0.3, y: 0.62 });
+  await glide(page, wheel, { x: 0.45, y: 0.75 });
+  await glide(page, wheel, { x: 0.62, y: 0.68 });
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  for (const texture of ["lines", "grain"]) {
+    const tile = page.getByTestId(`zen-texture-${texture}`);
+    await glide(page, tile);
+    await tile.check();
+    await page.waitForTimeout(900);
+  }
+  await pointAndClick(page, page.getByRole("button", { name: "Save" }));
 }

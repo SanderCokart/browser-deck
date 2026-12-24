@@ -11,7 +11,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { glide, pointAndClick, showPointer } from "@browser-deck/screenshot-harness/pointer";
+import {
+  designTheme,
+  dragTo,
+  glide,
+  pointAndClick,
+  showPointer,
+} from "@browser-deck/screenshot-harness/pointer";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = path.join(root, "docs", "gifs");
@@ -91,6 +97,29 @@ const POINTER_FLOWS = {
     }
     await pause(page, 600);
   },
+  "space-theme": async (page) => {
+    await openScene(page, "concept-dev");
+    await pause(page, 700);
+    const space = page.getByTestId("zen-space-bar").locator("[data-space-id='space-work']");
+    await pointAndClick(page, space, { button: "right" });
+    await pause(page, 700);
+    await pointAndClick(page, page.getByRole("menuitem", { name: "Change theme…" }));
+    await pause(page, 700);
+    await designTheme(page);
+    await pause(page, 1800);
+  },
+  "tab-drag": async (page) => {
+    await openScene(page, "concept-dev");
+    await pause(page, 700);
+    const row = (name) => page.getByTestId("zen-deck-list").getByRole("option", { name });
+    const folder = page
+      .getByTestId("zen-folder-section")
+      .filter({ hasText: "Docs" })
+      .getByTestId("zen-folder-group");
+    await dragTo(page, row(/Product roadmap/), row(/Design system/), { x: 0.4, y: 0.25 });
+    await dragTo(page, row(/Product roadmap/), folder.first(), { x: 0.2 });
+    await pause(page, 900);
+  },
   "timers-from-search": async (page) => {
     await openScene(page, "concept-dev");
     await pause(page, 700);
@@ -115,7 +144,7 @@ const FLOWS = {
     await page.locator("[data-omnibar-stage='open']").waitFor();
     page.readyAt = Date.now();
     await pause(page, 900);
-    for (const query of ["release", "docs.example.com", "@call"]) {
+    for (const query of ["roadmap", "docs.example.com", "@call"]) {
       await search(page, query);
       await pause(page, 1300);
     }
@@ -312,6 +341,7 @@ try {
     const dir = mkdtempSync(path.join(tmpdir(), "zen-gif-"));
     const context = await browser.newContext({
       colorScheme: "dark",
+      locale: "en-US",
       viewport: SIZE,
       recordVideo: { dir, size: SIZE },
     });
