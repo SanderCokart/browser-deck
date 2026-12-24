@@ -94,12 +94,29 @@ bridge protocol is unchanged (1).
 - **Colors** (`features/spaces`): a space's `look` beats the theme's Frame and
   Panel colors, in the search and the side panel. The user wants frame and
   panels as one surface, no band behind the space icons (the tabs scroll above
-  that row), and no dimming behind the color dialog.
+  that row), and no dimming behind the dialog. The menu says **Change theme…**
+  and the dialog "Theme of <space>"; it is as tall as its content, and only a
+  window shorter than that scrolls (the whole backdrop does).
 - The side panel ignores the theme's own colors, as before. Offered to the
   user, not answered.
 - **Unverified in real Zen:** quick actions with picked icons. A page with a
   strict CSP may block an uploaded image in the overlay.
 - README screenshots show none of this yet.
+
+## WXT 0.21.5 (2026-12-24)
+
+- Raised in both apps, `packages/deck` and `packages/ui`; no code changed.
+  `vite` is a peer now, so each app lists it. Chrome Deck lists `web-ext`, or
+  `pnpm dev` no longer opens Chrome.
+- **Unverified:** the overlay in real Zen (WXT now positions the shadow root's
+  body, not its html; same layout in Firefox with a stand-in for the extension
+  API), and Chrome Deck's `pnpm dev`.
+- **Store uploads:** `wxt submit` now speaks Google's API v2 (service
+  account). v1.1 refuses new publishers since 2026-12-10 and ends 2027-06-30.
+  The first upload is by hand. Before that: a developer account, and the
+  privacy page, which gives a 404 until `site/` and `pages.yml` are on `main`
+  and GitHub Pages' source is "GitHub Actions". `wxt submit init` writes keys
+  to `.env.submit`, **not in `.gitignore` yet**.
 
 ## Shortcuts lost after a reload (2026-12-24)
 

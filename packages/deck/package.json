@@ -181,7 +181,7 @@
   },
   "peerDependencies": {
     "preact": "^10.29.8",
-    "wxt": "^0.20.7"
+    "wxt": "^0.21.5"
   },
   "devDependencies": {
     "@browser-deck/eslint-config": "workspace:*",
@@ -193,6 +193,6 @@
     "typescript": "^5.8.3",
     "vite": "^7.3.5",
     "vitest": "^3.2.1",
-    "wxt": "^0.20.7"
+    "wxt": "^0.21.5"
   }
 }
