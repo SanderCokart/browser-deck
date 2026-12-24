@@ -18,13 +18,12 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   and `v5.6.1` into the monorepo. Checked live: 5.6.0 and 5.6.1 update
   rules both pick 5.7.0; `releases/latest/download/zen-deck-mcp.mjs` serves
   5.7.0's server.
-- **Split decided by the user (2026-12-24):** `main` is at `b2256a1`, the
-  1.0.1 fixes and store work. Everything after it on `feature/monorepo` is
+- **Split decided by the user (2026-12-24):** `main` is at `b3e3b7f`, the
+  1.0.1 release. Everything after it on `feature/monorepo` is
   Chrome Deck **1.1.0** (notes: `apps/chrome-deck/docs/releases/v1.1.0.md`).
-  Do not move `main` past `b2256a1` before 1.0.1 is tagged there.
-- **1.0.1 is built, not tagged or released.** Checkout:
-  `.claude/worktrees/chrome-1.0.1` (detached, version raised by hand,
-  uncommitted), zip in its `apps/chrome-deck/.output`. The user uploads it to
+- **1.0.1 is released** (`chrome-deck@1.0.1`, full, not Latest), from the
+  checkout `.claude/worktrees/chrome-1.0.1`; its version commit is merged here.
+  The user uploads it to
   the store by hand, with **that checkout's** `store/listing.md`: this
   branch's lists 1.1.0's permissions. Its reviewer note is wrong: in 1.0.1 the
   toolbar icon opens the search, not the side panel.
