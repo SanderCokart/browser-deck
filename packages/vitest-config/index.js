@@ -30,6 +30,9 @@ export function browserDeckVitest(rootUrl, { include = ["**/*.test.{ts,tsx}"] } 
       include,
       exclude: ["**/node_modules/**", "**/.output/**", "**/.wxt/**"],
       passWithNoTests: true,
+      // Aliases do not reach packages Node loads itself. Motion imports react,
+      // so Vite has to process it for Preact to stand in.
+      server: { deps: { inline: [/[\\/]node_modules[\\/](framer-)?motion[\\/]/] } },
     },
   });
 }
