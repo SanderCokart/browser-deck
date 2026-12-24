@@ -35,7 +35,57 @@ async function highlight(target: Locator) {
   });
 }
 
+async function openSpaceMenu(page: Page, space: string) {
+  await page
+    .getByTestId("zen-space-bar")
+    .locator(`[data-space-id='space-${space}']`)
+    .click({ button: "right" });
+  await expect(page.getByTestId("zen-space-menu")).toBeVisible();
+}
+
+/** The browsing list from its first row to its last, without the space below. */
+const LIST_ROWS = "[data-testid='zen-essential-grid'], [data-testid='zen-tab-list']";
+
 const captures: Capture[] = [
+  {
+    scene: "search-personal",
+    file: "space-theme.png",
+    ready: (page) => waitForSearch(page, true),
+    clip: "omnibar",
+  },
+  {
+    scene: "search-personal",
+    file: "space-theme-dialog.png",
+    ready: (page) => waitForSearch(page, true),
+    after: async (page) => {
+      await openSpaceMenu(page, "personal");
+      await page.getByRole("menuitem", { name: "Change theme…" }).click();
+      await expect(page.getByTestId("zen-color-wheel")).toBeVisible();
+    },
+    clip: "omnibar",
+  },
+  {
+    scene: "search-omnibar",
+    file: "copy-links.png",
+    ready: (page) => waitForSearch(page, true),
+    after: async (page) => {
+      const row = (name: RegExp) => page.getByRole("option", { name });
+      for (const name of [/Team handbook/, /Design system/, /Architecture guide/]) {
+        await row(name).click({ modifiers: ["Control"] });
+      }
+      await row(/Design system/).click({ button: "right" });
+      await page.getByTestId("zen-copy-links-menu").hover();
+    },
+    around: LIST_ROWS,
+  },
+  {
+    scene: "quick-action-icons",
+    file: "quick-action-icons.png",
+    ready: async (page) => {
+      await expect(page.getByTestId("zen-quick-action-custom-demo-tomorrow")).toBeVisible();
+    },
+    locator: "section:has([data-testid='zen-quick-action-add'])",
+  },
   {
     scene: "search-omnibar",
     file: "search-omnibar.png",
@@ -47,8 +97,8 @@ const captures: Capture[] = [
     file: "concept-simple.png",
     ready: async (page) => {
       await waitForSearch(page, true);
-      await expect(page.locator("[data-testid='zen-space-section']")).toHaveCount(0);
-      await expect(page.locator("[data-testid='zen-essential-section']")).toHaveCount(0);
+      await expect(page.locator("[data-testid='zen-space-bar']")).toHaveCount(0);
+      await expect(page.locator("[data-testid='zen-essential-grid']")).toHaveCount(0);
     },
     clip: "omnibar",
   },
@@ -78,8 +128,8 @@ const captures: Capture[] = [
     file: "concept-enhanced.png",
     ready: async (page) => {
       await waitForSearch(page, true);
-      await expect(page.locator("[data-testid='zen-space-section']")).toHaveCount(0);
-      await expect(page.locator("[data-testid='zen-essential-section']")).toHaveCount(0);
+      await expect(page.locator("[data-testid='zen-space-bar']")).toHaveCount(0);
+      await expect(page.locator("[data-testid='zen-essential-grid']")).toHaveCount(0);
       await expect(page.locator("button[aria-label='Show active timers']")).toBeVisible();
     },
     clip: "omnibar",
@@ -162,7 +212,7 @@ const captures: Capture[] = [
       await page.getByTestId("zen-todo-clear").click();
       await expect(page.getByTestId("zen-todo-clear-menu")).toBeVisible();
     },
-    around: "[data-testid='zen-todo-column']",
+    around: "[data-testid='zen-todo-column'], [data-testid='zen-todo-clear-menu']",
   },
   {
     scene: "concept-simple",
@@ -202,8 +252,8 @@ const captures: Capture[] = [
     file: "hide-spaces-and-essentials.png",
     ready: async (page) => {
       await waitForSearch(page, true);
-      await expect(page.locator("[data-testid='zen-space-section']")).toHaveCount(0);
-      await expect(page.locator("[data-testid='zen-essential-section']")).toHaveCount(0);
+      await expect(page.locator("[data-testid='zen-space-bar']")).toHaveCount(0);
+      await expect(page.locator("[data-testid='zen-essential-grid']")).toHaveCount(0);
     },
     clip: "omnibar",
   },
@@ -232,7 +282,7 @@ const captures: Capture[] = [
       await waitForSearch(page, true);
       await expect(page.locator("[data-testid='zen-folder-section']").first()).toBeVisible();
     },
-    clip: "omnibar",
+    around: LIST_ROWS,
   },
   {
     scene: "timers-from-search",
@@ -381,13 +431,13 @@ const captures: Capture[] = [
     scene: "gap-ratio-gap",
     file: "gap-ratio-gap.png",
     ready: (page) => waitForSearch(page, true),
-    around: "[data-testid='zen-essential-section'], [data-testid='zen-tab-list']",
+    around: LIST_ROWS,
   },
   {
     scene: "gap-ratio-padding",
     file: "gap-ratio-padding.png",
     ready: (page) => waitForSearch(page, true),
-    around: "[data-testid='zen-essential-section'], [data-testid='zen-tab-list']",
+    around: LIST_ROWS,
   },
   {
     scene: "display-settings",

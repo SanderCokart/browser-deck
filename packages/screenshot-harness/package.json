@@ -11,6 +11,10 @@
     "./capture": {
       "types": "./capture.d.ts",
       "default": "./capture.js"
+    },
+    "./pointer": {
+      "types": "./pointer.d.ts",
+      "default": "./pointer.js"
     }
   },
   "dependencies": {

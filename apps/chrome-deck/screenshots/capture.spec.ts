@@ -44,6 +44,14 @@ async function highlight(target: Locator) {
   });
 }
 
+const SPACE_MENU = "[data-testid='zen-space-menu']";
+
+/** Right-clicks a space's icon in the side panel and picks from its menu. */
+async function spaceMenuItem(page: Page, space: string, item: string) {
+  await page.getByTestId("cd-space").and(page.getByLabel(space)).click({ button: "right" });
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
 const captures: Capture[] = [
   {
     // The hero: the Alt+F overlay over a page, tab strip and toolbar and all.
@@ -352,10 +360,111 @@ const captures: Capture[] = [
     file: "sidebar-space-menu.png",
     ready: (page) => waitForSidebar(page),
     after: async (page) => {
-      await page.locator("[data-testid='cd-space']").first().click({ button: "right" });
-      await expect(page.locator("[data-testid='cd-space-menu']")).toBeVisible();
+      // The last one: the menu opens to the right, over the icons after it.
+      await page.getByTestId("cd-space").last().click({ button: "right" });
+      await expect(page.locator(SPACE_MENU)).toBeVisible();
+      // It opens with Delete under the pointer, which would light that up.
+      await page.getByRole("menuitem", { name: "Change theme…" }).hover();
     },
-    locator: "[data-testid='cd-space-menu']",
+    around: `${SPACE_MENU}, [data-testid='cd-space']`,
+  },
+  {
+    // A space's own theme, on the panel beside a page.
+    scene: "sidebar-personal",
+    file: "space-theme.png",
+    ready: (page) => waitForSidebar(page),
+  },
+  {
+    scene: "search-personal",
+    file: "space-theme-search.png",
+    ready: (page) => waitForSearch(page, true),
+    clip: "omnibar",
+  },
+  {
+    scene: "sidebar-personal",
+    file: "space-theme-dialog.png",
+    ready: (page) => waitForSidebar(page),
+    after: async (page) => {
+      await spaceMenuItem(page, "Personal", "Change theme…");
+      await expect(page.getByTestId("zen-color-wheel")).toBeVisible();
+    },
+    locator: "[data-harness-sidebar]",
+  },
+  {
+    scene: "sidebar",
+    file: "space-icon-picker.png",
+    ready: (page) => waitForSidebar(page),
+    after: async (page) => {
+      await spaceMenuItem(page, "Work", "Change icon…");
+      await page.getByTestId("zen-icon-picker-search").fill("book");
+      await expect(page.getByTestId("zen-icon-lucide:book-open")).toBeVisible();
+    },
+    locator: "[data-harness-sidebar]",
+  },
+  {
+    scene: "search-omnibar",
+    file: "space-add.png",
+    ready: (page) => waitForSearch(page, true),
+    after: async (page) => {
+      await highlight(page.getByTestId("zen-space-add"));
+      await page.getByTestId("zen-space-add").click();
+      await page.getByRole("textbox", { name: "Name" }).fill("Side project");
+    },
+    clip: "omnibar",
+  },
+  {
+    scene: "sidebar",
+    file: "copy-links.png",
+    ready: (page) => waitForSidebar(page),
+    after: async (page) => {
+      for (const name of ["Staging dashboard", "Release checklist"]) {
+        await page.locator(".cd-row", { hasText: name }).click({ modifiers: ["Control"] });
+      }
+      await page.locator(".cd-row", { hasText: "Staging dashboard" }).click({ button: "right" });
+      await page.getByTestId("zen-copy-links-menu").hover();
+    },
+    around: ".cd-essentials, .cd-row, [data-testid='zen-tab-context-menu']",
+    margin: 6,
+  },
+  {
+    scene: "quick-action-icons",
+    file: "quick-action-icons.png",
+    ready: async (page) => {
+      await expect(page.getByTestId("zen-quick-action-custom-demo-tomorrow")).toBeVisible();
+    },
+    locator: "section:has([data-testid='zen-quick-action-add'])",
+  },
+  {
+    scene: "host-overrides",
+    file: "host-overrides.png",
+    ready: async (page) => {
+      await page.locator("[data-omnibar-stage='open']").waitFor();
+      await expect(page.getByText("Proxy running")).toBeVisible();
+    },
+    after: (page) => highlight(page.getByRole("button", { name: "Host overrides for this tab" })),
+    // The panel below the editor is empty.
+    around:
+      ".zs-search-lcd, button[aria-label='Open display settings'], footer:has-text('Paste hosts file')",
+  },
+  {
+    scene: "host-helper-setup",
+    file: "host-helper-setup.png",
+    ready: async (page) => {
+      await expect(page.getByRole("button", { name: "Copy command" })).toBeVisible();
+    },
+    after: async (page) => {
+      await page.getByText("What does this install?").click();
+      await expect(page.getByText("Read more and check it yourself")).toBeVisible();
+    },
+    clip: "card",
+  },
+  {
+    scene: "host-single-tab",
+    file: "host-single-tab.png",
+    ready: async (page) => {
+      await expect(page.getByRole("button", { name: "Trust certificate…" })).toBeVisible();
+    },
+    clip: "card",
   },
   {
     scene: "newtab",

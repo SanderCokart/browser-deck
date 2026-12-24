@@ -1,4 +1,5 @@
 import packageJson from "@/package.json";
+import { QUICK_ACTIONS_STORAGE_KEY } from "@browser-deck/deck/features/actions/model/quick-actions";
 import type { DisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
 import {
   SNAPSHOT_CHANGED_TYPE,
@@ -12,12 +13,13 @@ import {
   DEMO_HOST_GROUPS,
   DEMO_OTHER_TAB_HOST_OVERRIDES,
   DEMO_PROXY_REPORT,
+  DEMO_QUICK_ACTIONS,
   DEMO_SEEN_HOSTS,
-  DEMO_TABS,
   demoSnapshot,
   demoStorage,
   demoTodos,
 } from "@/screenshots/demo-data";
+import type { HarnessScene } from "@/screenshots/scenes";
 
 type StorageChangeListener = (
   changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
@@ -52,11 +54,14 @@ function pickStorage(
  */
 export function installBrowserMock(
   displaySettings: DisplaySettings,
-  { updateAvailable = false }: { updateAvailable?: boolean } = {},
+  { updateAvailable = false, space, quickActions = false }: Partial<HarnessScene> = {},
 ): void {
   const busy = new URLSearchParams(window.location.search).get("busy") === "1";
-  const snapshot: SearchSnapshot = demoSnapshot(Date.now(), { busy });
-  const store: Record<string, unknown> = demoStorage(displaySettings);
+  const snapshot: SearchSnapshot = demoSnapshot(Date.now(), { busy, space });
+  const store: Record<string, unknown> = {
+    ...demoStorage(displaySettings),
+    ...(quickActions ? { [QUICK_ACTIONS_STORAGE_KEY]: DEMO_QUICK_ACTIONS } : {}),
+  };
   let tabGroups = DEMO_HOST_GROUPS.map((group) => ({ ...group }));
   const otherTabOverrides = DEMO_OTHER_TAB_HOST_OVERRIDES.map((entry) => ({
     tabId: entry.tabId,
@@ -66,11 +71,44 @@ export function installBrowserMock(
   const storageListeners = new Set<StorageChangeListener>();
   const messageListeners = new Set<MessageListener>();
 
+  /** After the reply, as the background's broadcast comes. */
+  const changed = () =>
+    void setTimeout(() => {
+      for (const listener of messageListeners) listener({ type: SNAPSHOT_CHANGED_TYPE });
+    });
   const changeSpace = (id: string, change: Partial<SpaceInfo>) => {
     snapshot.spaces = snapshot.spaces.map((space) =>
       space.id === id ? { ...space, ...change } : space,
     );
-    for (const listener of messageListeners) listener({ type: SNAPSHOT_CHANGED_TYPE });
+    changed();
+  };
+  /** Puts tabs last in a section, in this order; Zen's folders only hold pins. */
+  const placeTabs = (ids: readonly string[], pinned: boolean, folderId?: string) => {
+    const folder = DEMO_FOLDERS.find((item) => item.id === folderId);
+    const placed = ids.flatMap((id): TabInfo[] => {
+      const tab = snapshot.tabs.find((item) => item.domId === id);
+      if (!tab) return [];
+      const { folderId: _id, folderName: _name, folderPath: _path, ...rest } = tab;
+      return [
+        {
+          ...rest,
+          essential: false,
+          pinned,
+          ...(folder
+            ? {
+                folderId: folder.id,
+                folderName: folder.name,
+                folderPath: [{ id: folder.id, name: folder.name }],
+              }
+            : {}),
+        },
+      ];
+    });
+    snapshot.tabs = [
+      ...snapshot.tabs.filter((tab) => !tab.domId || !ids.includes(tab.domId)),
+      ...placed,
+    ];
+    changed();
   };
 
   const reply = (message: ExtensionRequest): unknown => {
@@ -86,8 +124,8 @@ export function installBrowserMock(
       case "getTimers":
         return snapshot.timers;
       case "getTab":
-        if (message.tabId === undefined) return fallbackTab(0);
-        return snapshot.tabs.find((tab) => tab.id === message.tabId) ?? fallbackTab(message.tabId);
+        if (message.tabId === undefined) return snapshot.tabs[0]!;
+        return snapshot.tabs.find((tab) => tab.id === message.tabId) ?? snapshot.tabs[0]!;
       case "getHostOverrides":
         return (
           otherTabOverrides.find((entry) => entry.tabId === message.tabId)?.groups ?? tabGroups
@@ -117,13 +155,19 @@ export function installBrowserMock(
         }));
       case "getSeenHosts":
         return DEMO_SEEN_HOSTS;
-      case "setTimer":
-        return {
-          tabId: message.tabId,
+      case "setTimer": {
+        const timer = {
+          timerId: "demo-new",
+          tabId: message.tabId ?? 0,
           endAt: message.endAt ?? Date.now() + 30 * 60_000,
           originalLabel: "",
-          title: "",
+          title: snapshot.tabs.find((tab) => tab.id === message.tabId)?.title ?? "",
+          url: "",
         };
+        snapshot.timers = [...snapshot.timers.filter((item) => item.tabId !== timer.tabId), timer];
+        changed();
+        return timer;
+      }
       case "getTabZoom":
         return 1;
       case "getBridgeStatus":
@@ -173,11 +217,9 @@ export function installBrowserMock(
       case "moveTabsToNamedSpace":
       case "moveTabToFolder":
       case "reorderDeckTabs":
-      case "arrangeDeckTabs":
       case "toggleDeckFolder":
       case "placeDeckFolder":
       case "renameDeckTab":
-      case "moveDeckTabsToFolder":
       case "setDeckTabsPinned":
       case "closeDeckTabs":
       case "reopenClosedDeckTab":
@@ -202,6 +244,13 @@ export function installBrowserMock(
         return undefined;
       case "setDeckSpaceLook":
         changeSpace(message.id, { look: message.look });
+        return undefined;
+      case "arrangeDeckTabs":
+        placeTabs(message.pinned, true);
+        placeTabs(message.normal, false);
+        return undefined;
+      case "moveDeckTabsToFolder":
+        placeTabs(message.ids, true, message.folderId);
         return undefined;
       case "createDeckFolder":
         return { id: "folder" };
@@ -285,8 +334,4 @@ export function installBrowserMock(
       },
     },
   });
-}
-
-function fallbackTab(tabId: number): TabInfo {
-  return DEMO_TABS[0] ?? { id: tabId, title: "Tab", url: "", favIconUrl: "", windowId: 1 };
 }

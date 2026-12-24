@@ -8,6 +8,7 @@ import {
 import { applyPreset } from "@browser-deck/deck/features/settings/model/complexity";
 import type { OmnibarView } from "@browser-deck/deck/shared/messaging/protocol";
 import type { SearchLayout } from "@browser-deck/deck/features/search/ui/types";
+import type { DemoSpace } from "@/screenshots/demo-data";
 
 export type HarnessSurface = "search" | "settings" | "timer" | "hosts";
 
@@ -19,6 +20,12 @@ export interface HarnessScene {
   initialView?: OmnibarView;
   /** Answer the update check with a newer release than the installed one. */
   updateAvailable?: boolean;
+  /** The settings window next to the search, which follows every change. */
+  settingsBeside?: boolean;
+  /** The space on screen; Work, with the default theme, unless set. */
+  space?: DemoSpace;
+  /** Rows have the user's own keys too. */
+  quickActions?: boolean;
 }
 
 /**
@@ -101,7 +108,13 @@ const SCENES: Record<string, HarnessScene> = {
       panelColor: "#221c19",
     },
   },
-  "folder-groups": { id: "folder-groups", surface: "search", layout: "overlay" },
+  // Detection off, so every folder still has its tabs, the nested ones too.
+  "folder-groups": {
+    id: "folder-groups",
+    surface: "search",
+    layout: "overlay",
+    displaySettings: { detectForgeIssues: false },
+  },
   // Wide gaps so the ratio's split between gap and padding is easy to see.
   "gap-ratio-gap": {
     id: "gap-ratio-gap",
@@ -141,6 +154,20 @@ const SCENES: Record<string, HarnessScene> = {
     surface: "search",
     layout: "overlay",
     initialView: { kind: "hosts", tabId: 9 },
+  },
+  "search-personal": {
+    id: "search-personal",
+    surface: "search",
+    layout: "overlay",
+    space: "personal",
+  },
+  "quick-action-icons": { id: "quick-action-icons", surface: "settings", quickActions: true },
+  "search-beside-settings": {
+    id: "search-beside-settings",
+    surface: "search",
+    layout: "overlay",
+    displaySettings: { detectForgeIssues: false },
+    settingsBeside: true,
   },
   "display-settings": { id: "display-settings", surface: "settings" },
   "timer-popup": { id: "timer-popup", surface: "timer" },

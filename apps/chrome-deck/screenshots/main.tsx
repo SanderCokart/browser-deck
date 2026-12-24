@@ -1,6 +1,6 @@
 import { render } from "preact";
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   createSearchSessionCache,
   SearchApp,
@@ -13,9 +13,16 @@ import { DisplaySettingsApp } from "@browser-deck/deck/features/settings/ui/Disp
 import type { SearchLayout } from "@browser-deck/deck/features/search/ui/types";
 import { TimerPopup } from "@browser-deck/deck/features/timers/ui/TimerPopup";
 import type { OmnibarView } from "@browser-deck/deck/shared/messaging/protocol";
+import { HostOverridesPopup } from "@browser-deck/deck/features/hosts/ui/HostOverridesPopup";
+import { SpaceMenu } from "@browser-deck/deck/features/spaces/ui/SpaceMenu";
+import {
+  sendExtensionMessage,
+  subscribeToSnapshotChanged,
+} from "@browser-deck/deck/shared/messaging/client";
 import { TabSidebar } from "@/features/sidebar/ui/TabSidebar";
 import { CHROME_REQUIRED_SHORTCUTS } from "@/features/search/required-shortcuts";
 import { installBrowserMock } from "@/screenshots/browser-mock";
+import { DEMO_HOST_TAB, DEMO_SPACE_IDS } from "@/screenshots/demo-data";
 import { displaySettingsFor, sceneFromSearch } from "@/screenshots/scenes";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
@@ -24,18 +31,74 @@ import "@/features/sidebar/ui/sidebar.css";
 import "@/screenshots/harness.css";
 
 const scene = sceneFromSearch(window.location.search);
-installBrowserMock(displaySettingsFor(scene, window.location.search), {
-  missingShortcuts: scene.missingShortcuts,
-});
+installBrowserMock(displaySettingsFor(scene, window.location.search), scene);
 document.documentElement.dataset.harnessScene = scene.id;
 
 type FakeTab = { title: string; color: string; letter: string };
 
-const DEFAULT_TABS: FakeTab[] = [
-  { title: "Mail — Inbox", color: "#ea4335", letter: "M" },
-  { title: "Improve tab search", color: "#3b82f6", letter: "I" },
-  { title: "Architecture guide", color: "#22c55e", letter: "A" },
-];
+/** What Chrome shows while a space is on screen: its loaded tabs and the page. */
+interface FakePage {
+  tabs: FakeTab[];
+  title: string;
+  address: string;
+  intro: string;
+  section: string;
+}
+
+const MAIL_TAB: FakeTab = { title: "Mail — Inbox", color: "#ea4335", letter: "M" };
+const WORK_PAGE: FakePage = {
+  tabs: [
+    MAIL_TAB,
+    { title: "Improve tab search", color: "#3b82f6", letter: "I" },
+    { title: "Architecture guide", color: "#22c55e", letter: "A" },
+  ],
+  title: "Architecture guide",
+  address: "docs.example.com/zen-deck/architecture",
+  intro: "How the deck is put together, and where each piece lives.",
+  section: "The tab model",
+};
+const PAGES: Record<string, FakePage> = {
+  [DEMO_SPACE_IDS.personal]: {
+    tabs: [
+      MAIL_TAB,
+      { title: "Weekend hike: the coast path", color: "#22c55e", letter: "W" },
+      { title: "Train times to the coast", color: "#eab308", letter: "T" },
+    ],
+    title: "Weekend hike: the coast path",
+    address: "trails.example.com/coast-path",
+    intro: "Fourteen kilometers along the cliffs, with a café halfway.",
+    section: "Getting there",
+  },
+  [DEMO_SPACE_IDS.research]: {
+    tabs: [
+      MAIL_TAB,
+      { title: "How people keep their tabs: a survey", color: "#3b82f6", letter: "H" },
+      { title: "Interview notes", color: "#f97316", letter: "I" },
+    ],
+    title: "How people keep their tabs: a survey",
+    address: "papers.example.org/tab-survey",
+    intro: "Why tabs stay open, and what would let people close them.",
+    section: "Method",
+  },
+};
+
+/** The page of the space on screen, which changes when a recording switches space. */
+function useFakePage(): FakePage {
+  const [page, setPage] = useState(
+    (scene.space && PAGES[DEMO_SPACE_IDS[scene.space]]) ?? WORK_PAGE,
+  );
+  useEffect(
+    () =>
+      subscribeToSnapshotChanged(() => {
+        void sendExtensionMessage({ type: "getSpaces" }).then((spaces) => {
+          const active = spaces.find((space) => space.isActive);
+          setPage((active && PAGES[active.id]) ?? WORK_PAGE);
+        });
+      }),
+    [],
+  );
+  return page;
+}
 
 function LockIcon() {
   return (
@@ -91,16 +154,16 @@ function PuzzleGlyph() {
 }
 
 /** A fake page behind the surface, so a shot reads as Chrome, not a bare page. */
-function Article() {
+function Article({ page }: { page: FakePage }) {
   return (
     <div class="ccd-article" aria-hidden="true">
-      <h1 class="ccd-h1">Architecture guide</h1>
-      <p class="ccd-sub">How the deck is put together, and where each piece lives.</p>
+      <h1 class="ccd-h1">{page.title}</h1>
+      <p class="ccd-sub">{page.intro}</p>
       <div class="ccd-line" style={{ width: "100%" }} />
       <div class="ccd-line" style={{ width: "92%" }} />
       <div class="ccd-line" style={{ width: "97%" }} />
       <div class="ccd-line" style={{ width: "84%" }} />
-      <h2 class="ccd-h2">The tab model</h2>
+      <h2 class="ccd-h2">{page.section}</h2>
       <div class="ccd-line" style={{ width: "95%" }} />
       <div class="ccd-line" style={{ width: "88%" }} />
       <div class="ccd-code">
@@ -114,17 +177,23 @@ function Article() {
   );
 }
 
+/** Somewhere to paste, to show what Copy links gives. */
+function Notes() {
+  return (
+    <div class="ccd-article">
+      <h1 class="ccd-h1">Links for Sam</h1>
+      <textarea class="ccd-notes" aria-label="Notes" spellcheck={false} />
+    </div>
+  );
+}
+
 function FakeChrome({
   children,
-  tabs = DEFAULT_TABS,
-  activeTitle = "Architecture guide",
-  address = "docs.example.com/zen-deck/architecture",
+  page: { tabs, title: activeTitle, address } = WORK_PAGE,
   extensionActive = false,
 }: {
   children: ComponentChildren;
-  tabs?: FakeTab[];
-  activeTitle?: string;
-  address?: string;
+  page?: Pick<FakePage, "tabs" | "title" | "address">;
   extensionActive?: boolean;
 }) {
   return (
@@ -191,6 +260,7 @@ function OverlaySearch({
       reveal={1}
       settingsCapabilities={CHROME_SETTINGS_CAPABILITIES}
       searchInteraction={CHROME_SEARCH_INTERACTION}
+      spaceMenu={SpaceMenu}
       {...(scene.missingShortcuts ? { requiredShortcuts: CHROME_REQUIRED_SHORTCUTS } : {})}
       playOpenTransitionSound={false}
     />
@@ -198,6 +268,7 @@ function OverlaySearch({
 }
 
 function HarnessApp() {
+  const page = useFakePage();
   if (scene.surface === "settings") {
     // The same mount as entrypoints/settings (features/settings/ui/mount).
     return (
@@ -234,12 +305,28 @@ function HarnessApp() {
       </FakeChrome>
     );
   }
-  if (scene.surface === "sidebar") {
+  if (scene.surface === "hosts") {
     return (
-      <FakeChrome extensionActive>
-        <div class="ccd-page">
-          <Article />
+      <FakeChrome>
+        {/* The editor's window is 680px wide (hosts/background/popup); as high as it needs, so
+            the shot has all of it. */}
+        <div class="ccd-window" style={{ width: "680px" }} data-harness-card>
+          <HostOverridesPopup tabId={DEMO_HOST_TAB} onClose={() => undefined} />
         </div>
+      </FakeChrome>
+    );
+  }
+  if (scene.surface === "sidebar") {
+    const notes = scene.notes
+      ? {
+          tabs: [MAIL_TAB, { title: "Notes", color: "#a855f7", letter: "N" }],
+          title: "Notes",
+          address: "notes.example.com/links-for-sam",
+        }
+      : undefined;
+    return (
+      <FakeChrome page={notes ?? page} extensionActive>
+        <div class="ccd-page">{notes ? <Notes /> : <Article page={page} />}</div>
         <aside class="ccd-sidepanel" data-harness-sidebar>
           <TabSidebar />
         </aside>
@@ -251,9 +338,9 @@ function HarnessApp() {
   const search = <OverlaySearch layout={layout} initialView={scene.initialView} />;
   if (layout === "popup") {
     return (
-      <FakeChrome extensionActive>
+      <FakeChrome page={page} extensionActive>
         <div class="ccd-page">
-          <Article />
+          <Article page={page} />
           <div class="ccd-popup" data-harness-popup>
             {search}
           </div>
@@ -264,9 +351,11 @@ function HarnessApp() {
   if (layout === "newtab") {
     return (
       <FakeChrome
-        tabs={[{ title: "New Tab", color: "#5f6368", letter: "N" }]}
-        activeTitle="New Tab"
-        address="Search Google or type a URL"
+        page={{
+          tabs: [{ title: "New Tab", color: "#5f6368", letter: "N" }],
+          title: "New Tab",
+          address: "Search Google or type a URL",
+        }}
       >
         <div class="ccd-page">{search}</div>
       </FakeChrome>
@@ -274,9 +363,9 @@ function HarnessApp() {
   }
 
   return (
-    <FakeChrome>
+    <FakeChrome page={page}>
       <div class="ccd-page">
-        <Article />
+        <Article page={page} />
         <div class="ccd-overlaywrap">{search}</div>
       </div>
     </FakeChrome>

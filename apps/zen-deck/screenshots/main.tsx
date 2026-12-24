@@ -23,7 +23,7 @@ const scene = sceneFromSearch(window.location.search);
 const paintBench = new URLSearchParams(window.location.search).get("scene") === "paint-bench";
 installBrowserMock(
   paintBench ? paintBenchSettings() : displaySettingsFor(scene, window.location.search),
-  { updateAvailable: scene.updateAvailable },
+  scene,
 );
 document.documentElement.dataset.harnessScene = paintBench ? "paint-bench" : scene.id;
 if ((SPOTLIGHT_CONCEPT_SCENES as readonly string[]).includes(scene.id)) {
@@ -122,6 +122,22 @@ function HarnessApp() {
 
   if (scene.layout === "popup") {
     return <PopupFrame>{search}</PopupFrame>;
+  }
+
+  if (scene.settingsBeside) {
+    return (
+      <div class="flex h-full">
+        <div class="min-w-0 flex-1">
+          <FakeZenChrome>{search}</FakeZenChrome>
+        </div>
+        <div
+          class="w-[560px] shrink-0 overflow-y-auto border-l border-white/15"
+          data-harness-settings
+        >
+          <DisplaySettingsApp />
+        </div>
+      </div>
+    );
   }
 
   return <FakeZenChrome>{search}</FakeZenChrome>;

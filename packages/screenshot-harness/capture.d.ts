@@ -22,6 +22,8 @@ export type Capture<Clip extends string = string> = {
   locator?: string;
   /** Clips to the box around every element the selector matches, plus a margin. */
   around?: string;
+  /** The margin of `around`, in CSS pixels. Default 12. */
+  margin?: number;
 };
 
 export function defaultThemes(outputDir: string): CaptureTheme[];
