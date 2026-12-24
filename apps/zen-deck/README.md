@@ -25,11 +25,11 @@ Zen Deck is a control surface for [Zen Browser](https://zen-browser.app/): searc
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/search-omnibar.png">
-    <img src="docs/screenshots/search-omnibar.png" alt="Zen Deck's omnibar with spaces, essential tabs, folders, the issue navigator and todos" width="100%" />
+    <img src="docs/screenshots/search-omnibar.png" alt="Zen Deck's omnibar with essential tabs, pins, folders, the space bar, the issue navigator and todos" width="100%" />
   </picture>
 </p>
 
-Zen Deck has a twin. [Chrome Deck](../chrome-deck/README.md) brings the same deck to Chrome, and the two make up [Browser Deck](../../README.md). They render one shared search UI, and features travel both ways between them: search, commands, timers, todos, tags, the issue navigator, even the MCP servers (`zen_*` tools here, `chrome_*` in Chrome Deck). What Zen Deck keeps for itself rides on Zen's own APIs: native spaces and nested folders, renamed essentials, and per-tab host overrides.
+Zen Deck has a twin. [Chrome Deck](../chrome-deck/README.md) brings the same deck to Chrome, and the two make up [Browser Deck](../../README.md). They render one shared search UI, and features travel both ways between them: search, commands, timers, todos, tags, the issue navigator, even the MCP servers (`zen_*` tools here, `chrome_*` in Chrome Deck). What Zen Deck keeps for itself rides on Zen's own APIs: native spaces and nested folders, renamed essentials, and per-tab host overrides that need no helper program.
 
 ## Contents
 
@@ -40,6 +40,8 @@ Zen Deck has a twin. [Chrome Deck](../chrome-deck/README.md) brings the same dec
   - [Settings](#settings)
   - [Complexity presets](#complexity-presets)
   - [Omnibar](#omnibar)
+  - [Picking and dragging tabs](#picking-and-dragging-tabs)
+  - [Spaces](#spaces)
   - [Commands](#commands)
   - [Filters](#filters)
   - [Tags](#tags)
@@ -69,7 +71,7 @@ Zen Deck has a twin. [Chrome Deck](../chrome-deck/README.md) brings the same dec
 
 ### From a GitHub release (recommended)
 
-1. Download `zen-deck-vX.Y.Z-firefox.zip` from the latest [Zen Deck release](https://github.com/SanderCokart/browser-deck/releases/latest). Chrome Deck releases (`chrome-deck@X.Y.Z`) live on the same page; skip those. (The repository is being renamed to `SanderCokart/browser-deck`; GitHub redirects the old address.)
+1. Download `zen-deck-vX.Y.Z-firefox.zip` from the latest [Zen Deck release](https://github.com/SanderCokart/browser-deck/releases/latest). Chrome Deck releases (`chrome-deck@X.Y.Z`) live on the same page; skip those.
 2. Open `about:config` in Zen Browser.
 3. Set these preferences and restart Zen:
 
@@ -164,7 +166,7 @@ The **Complexity** slider at the top of Display options picks how much deck you 
 `Alt+F` opens the omnibar over the whole browser window, in the browser chrome. Here is what you get:
 
 - **Search** titles, URLs, and custom labels across every Zen space.
-- **Spaces and essential tabs** sit in grids above the list. Zen folders become their own sections.
+- **The tab list looks like Zen's own sidebar** while nothing is typed: essentials as tiles, the name of the space you are in, its pins and folders, a divider, its normal tabs, and your spaces as icons at the foot. It lists that space only; start typing and every space is searched.
 - **The current-tab strip** under the search field shows the tab you are on, with its status, timer, and todo controls. Click the strip to close the search: that tab is already on screen. The keys on the strip keep the search open.
 - **The current tab** has an accent ring wherever it appears: the tab list, the essentials and the issue navigator. When its folder or project is folded, it still peeks out.
 - **Tab keys** for close, rename, todo, copy link, timer, and host sit on the right of each row; you choose which ones, and add your own (see [Quick actions](#quick-actions)). They appear when you point at the row, and the timer and host readout steps aside for them.
@@ -197,6 +199,47 @@ The navigator's sort cycles number and recency in both directions. Its organize 
 |                          Sorting the navigator                           |                       Organizing issue tabs into folders                       |
 | :----------------------------------------------------------------------: | :----------------------------------------------------------------------------: |
 | ![Sorting the navigator by number and recency](docs/gifs/issue-sort.gif) | ![Filing issue and request tabs into Zen folders](docs/gifs/organize-tabs.gif) |
+
+### Picking and dragging tabs
+
+`Ctrl`-click picks a tab without opening it, and `Shift`-click picks everything from the last one you clicked. Right-click a picked tab and the menu acts on all of them:
+
+- **Copy links** puts one address per line on the clipboard.
+- **Close**, **Pin** or **Unpin**, **Reload** and **Duplicate**.
+- **Move to folder**, or **New folder…** to file them straight into a fresh one.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/copy-links.png">
+    <img src="docs/screenshots/copy-links.png" alt="Three picked tabs and the menu that acts on all of them, with Copy links" width="100%" />
+  </picture>
+</p>
+
+Drag a tab, or the whole pick, and an accent line shows where it will land:
+
+- **Above or below the divider** pins or unpins it, and puts it in that place.
+- **Onto a folder** files it there.
+- **Onto the tiles at the top** makes it an essential. Zen offers no way to put essentials in order, so it always goes last.
+- **Onto a space's icon** moves it to that space.
+
+<p align="center">
+  <img src="docs/gifs/tab-drag.gif" alt="Dragging a tab above the divider, then into a folder" width="100%" />
+</p>
+
+Zen moves its own tabs, so its sidebar shows the same result at once.
+
+### Spaces
+
+The icons at the foot of the list are your Zen spaces. Click one to go there. The **+** after the last one adds a space and takes you to it. Right-click a space for:
+
+- **Change theme…**: give the search its own colour while you are in that space. Pick it on the wheel, set the brightness, and add grain, grit, dots or lines in the strength and size you like. You see it live behind the dialog; nothing is kept until you press **Save**, and **Use default** goes back to your normal theme. The text turns light or dark to match.
+- **Rename…**: renames the space in Zen too.
+
+|                                    A space with its own theme                                     |                                     Choosing it                                      |
+| :-----------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: |
+| ![The omnibar in a space with a purple, grained theme](docs/screenshots/space-theme.png) | ![Picking a colour and a texture for a space](docs/gifs/space-theme.gif) |
+
+The theme colours Zen Deck only, never Zen's own window, and it is part of the settings backup. Changing a space's icon and deleting a space stay in Zen's own menu.
 
 ### Commands
 
@@ -269,6 +312,13 @@ Settings → **Quick actions** decides which keys sit on a tab row. Turn off the
   </picture>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/quick-action-icons.png">
+    <img src="docs/screenshots/quick-action-icons.png" alt="The icon picker with Icons, Emoji and Your images" width="720" />
+  </picture>
+</p>
+
 ### Todos without a tab
 
 Besides marking a tab as todo, type `@` then a sentence and press `Shift+Enter`: `@call Sam in 20m`. The time in the sentence becomes a timer, which can repeat (`@stretch every 30m`). These todos sit under the tab todos in the todo column. Drag to reorder, `Enter` to rename. They survive restarts, are backed up with your settings, and their timers fire even when the omnibar is closed.
@@ -336,7 +386,8 @@ Clicking Zen Deck's toolbar button opens **Display options** in its own window. 
 
 Right-click a tab to open its context menu. All of the extension's extra features are gathered there, and some of Zen's own browser features are built into it too:
 
-- **Close tab**, **Duplicate**, **Rename**, **Copy link**, and **Move to folder** or **Remove from folder**
+- **Close tab**, **Duplicate**, **Rename**, **Copy link**, and **Move to folder**, **New folder…** or **Remove from folder**
+- **Pin** or **Unpin**, and **Add to essentials** or remove it from them
 - The pinned URL actions for pinned and essential tabs
 - A status row
 - **Mark as todo**, **Timer**, and **Host overrides**
@@ -408,6 +459,8 @@ Besides the presets, the **When** field reads plain language. It has the keyboar
 
 Pin a tab’s hostnames to a fixed IP, like a per-tab hosts file. Open the editor from the ⇄ button beside the search field, from **Host overrides** in a result's menu, or by right-clicking any page: Zen's own context menu has **Host overrides** → **Manage host overrides…**, plus **Turn all off** to switch off every override for that tab.
 
+Zen Deck needs no helper program, registry key or certificate for this. Zen tells the extension which tab a request belongs to, so your traffic is only sent to the address you chose and is never decrypted. (Chrome cannot do that, which is why [Chrome Deck has a helper](../chrome-deck/README.md#host-overrides) for `https://`.)
+
 <p align="center">
   <img src="docs/screenshots/host-overrides-browser-menu.png" alt="Host overrides in Zen's page context menu" width="400" />
 </p>
@@ -441,7 +494,7 @@ The interface uses IBM Plex Mono and Inter, bundled with the extension, so the o
   </picture>
 </p>
 
-Hide the spaces grid, the essential-tabs grid, or both; hidden ones still turn up as soon as you search. **Truncate** shortens long tab and issue titles by default. Switch it off to wrap the full title onto several lines. Font size, density, and the gap sliders reshape the omnibar, and the omnibar keeps its size whatever the page zoom. On the omnibar, **Ctrl + mouse wheel** changes the font size one pixel per notch, the same as the Font size slider. Accent, frame, panels, and text each have their own reset.
+Hide the spaces, the essential tabs, or both; hidden ones still turn up as soon as you search. **Truncate** shortens long tab and issue titles by default. Switch it off to wrap the full title onto several lines. Font size, density, and the gap sliders reshape the omnibar, and the omnibar keeps its size whatever the page zoom. On the omnibar, **Ctrl + mouse wheel** changes the font size one pixel per notch, the same as the Font size slider. Accent, frame, panels, and text each have their own reset.
 
 The four colour keys start on AUTO. Light and dark each keep their own palette until you pick a colour:
 
@@ -456,7 +509,7 @@ The four colour keys start on AUTO. Light and dark each keep their own palette u
 | :------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------: |
 | ![Omnibar without spaces or essential tabs](docs/screenshots/hide-spaces-and-essentials.png) | ![Long titles wrapping onto several lines](docs/screenshots/display-truncation.png) |
 
-**Custom colors** tint the hardware tokens: the red accent, the chassis frame, the cards, and the ink. Pick a colour for each and the omnibar uses it in both light and dark. Each colour has a reset that returns it to AUTO. The example is a warm dark palette, bronze on brown, with the text left on AUTO.
+**Custom colors** tint the hardware tokens: the red accent, the chassis frame, the cards, and the ink. Pick a colour for each and the omnibar uses it in both light and dark. Each colour has a reset that returns it to AUTO. A space with [its own theme](#spaces) uses that for the frame and panels instead. The example is a warm dark palette, bronze on brown, with the text left on AUTO.
 
 |                                           Color keys                                           |                          On the omnibar                           |
 | :--------------------------------------------------------------------------------------------: | :---------------------------------------------------------------: |

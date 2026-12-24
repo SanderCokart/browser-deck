@@ -20,9 +20,10 @@
 </p>
 
 Browser Deck is the home of two twin browser extensions. They share one
-search UI, so they look and work alike: tab search across every space, `>`
-commands, filters, timers, todos, tags, an issue navigator for GitHub and
-GitLab, themes, and the clicks and chimes of a piece of hardware. Under that
+search UI, so they look and work alike: tab search across every space, a tab
+list laid out like Zen's sidebar, spaces with their own colours, `>` commands,
+filters, timers, todos, tags, an issue navigator for GitHub and GitLab, and
+the clicks and chimes of a piece of hardware. Under that
 shared deck, each twin is built for its own browser.
 
 <table>
@@ -40,13 +41,13 @@ shared deck, each twin is built for its own browser.
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="apps/zen-deck/docs/screenshots/dark/search-omnibar.png">
-        <img src="apps/zen-deck/docs/screenshots/search-omnibar.png" alt="Zen Deck's omnibar over Zen Browser, with spaces, essentials, tabs, the issue navigator and todos" width="100%" />
+        <img src="apps/zen-deck/docs/screenshots/search-omnibar.png" alt="Zen Deck's omnibar over Zen Browser, with essentials, pins, folders, the space bar, the issue navigator and todos" width="100%" />
       </picture>
     </td>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="apps/chrome-deck/docs/screenshots/dark/chrome-search.png">
-        <img src="apps/chrome-deck/docs/screenshots/chrome-search.png" alt="Chrome Deck's search over a page in Chrome, with spaces, essentials, tabs and the issue navigator" width="100%" />
+        <img src="apps/chrome-deck/docs/screenshots/chrome-search.png" alt="Chrome Deck's search over a page in Chrome, with essentials, tabs, the space bar and the issue navigator" width="100%" />
       </picture>
     </td>
   </tr>
@@ -55,7 +56,7 @@ shared deck, each twin is built for its own browser.
       A control surface for <a href="https://zen-browser.app/">Zen Browser</a>. It rides Zen's own
       spaces, folders and essentials through Zen's experiment APIs, and adds
       what Zen has no room for: per-tab host overrides, renamed essentials,
-      and an MCP bridge for AI agents.
+      a theme per space for the search, and an MCP bridge for AI agents.
     </td>
     <td width="50%" valign="top">
       Zen's way of working, rebuilt for Chrome. Chrome has no spaces,
@@ -87,7 +88,10 @@ shared deck, each twin is built for its own browser.
 
 |                                                                      | Zen Deck | Chrome Deck |
 | :------------------------------------------------------------------- | :------: | :---------: |
-| Tab search across every space, with spaces and essentials grids      |    ✓     |      ✓      |
+| Tab search across every space, laid out like Zen's sidebar           |    ✓     |      ✓      |
+| Dragging tabs, and one menu for several picked tabs                  |    ✓     |      ✓      |
+| A colour and texture for each space                                  |    ✓     |      ✓      |
+| Icon picker for quick actions: line icons, emoji, your own images    |    ✓     |      ✓      |
 | `>` commands (`>close`, `>group`, `>space`, `>dedupe` …) and filters |    ✓     |      ✓      |
 | Timers (plain language, repeating), todos, tabless `@` todos         |    ✓     |      ✓      |
 | Traffic-light status, tags, quick actions, renaming                  |    ✓     |      ✓      |
@@ -95,10 +99,12 @@ shared deck, each twin is built for its own browser.
 | Themes, gaps, the SPEC-01 interface sounds                           |    ✓     |      ✓      |
 | AI agents over MCP (`zen-deck-mcp.mjs` / `chrome-deck-mcp.mjs`)      |    ✓     |      ✓      |
 | Zen's native spaces, nested folders and sidebar                      |    ✓     |             |
-| Per-tab host overrides                                               |    ✓     |             |
+| Host overrides, for one tab or all                                   |    ✓     |      ✓      |
+| `https://` host overrides without a helper program                   |    ✓     |             |
 | In-place updates from inside the extension                           |    ✓     |             |
 | Deck-owned spaces, essentials and pins that unload instead of close  |          |      ✓      |
 | Side-panel tab list, New Tab page as the search                      |          |      ✓      |
+| Icons for spaces from the same picker                                |          |      ✓      |
 | Navigator grouped by issue, **Pin unpinned**, **Open all**           |          |      ✓      |
 
 Features travel both ways. Chrome Deck took the whole deck from Zen Deck.

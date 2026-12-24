@@ -40,12 +40,13 @@ tabs stay reachable, the active-tab picking model, and the navigator's
 section model. Its MCP server follows the design of Zen Deck's, adapted to
 Deck tab ids and an offscreen socket. A few behaviours stay Chrome Deck-only
 where Zen's native spaces already answer differently: by-issue grouping,
-**Pin unpinned** and **Open all**.
+**Pin unpinned** and **Open all**. The side panel's list went back as well:
+Zen Deck's search is laid out like it since 5.8.0.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/chrome-search.png">
-    <img src="docs/screenshots/chrome-search.png" alt="Chrome Deck's Alt+F search over a page in Chrome, with spaces, essentials, tabs and the issue navigator" width="100%" />
+    <img src="docs/screenshots/chrome-search.png" alt="Chrome Deck's Alt+F search over a page in Chrome, with essentials, tabs, the space bar and the issue navigator" width="100%" />
   </picture>
 </p>
 
@@ -213,7 +214,7 @@ screen.
 - **The tab list is the side panel's**: essentials as tiles, the space's name,
   its pins, a divider, the normal tabs, and the spaces as icons at the foot.
   Drag to pin, reorder, file into folders or make an essential, by the same
-  rules. While you type it lists the results instead, and searching finds
+  rules. A space with [its own theme](#spaces) colours the search too. While you type it lists the results instead, and searching finds
   tabs in every space.
 - **Issues and requests** from GitHub and GitLab open in a navigator beside
   the tabs (see [Issues and requests](#issues-and-requests)).
@@ -346,6 +347,10 @@ Unloaded tabs are dimmed but fully listed, timers still counting on them.
 
 Organising is by dragging, Zen-style:
 
+<p align="center">
+  <img src="docs/gifs/sidebar-drag.gif" alt="Dragging a tab above the divider, then into a folder" width="100%" />
+</p>
+
 - **Across the divider** pins or unpins. An accent line between two rows
   shows where the tab lands. Drop it on the space's name to make it the
   first pin. The divider is there while the space has unpinned tabs; its
@@ -384,8 +389,7 @@ Each row, folder head, space icon and empty stretch of panel has its own
 right-click menu (see [The tab menu](#the-tab-menu)). The background menu
 (right-click dead space) closes the sidebar, creates tabs and folders on
 whichever side of the divider you clicked, reloads, bookmarks or copies the
-links of the pick,
-selects all, and **Reopens** the last tab closed for good — Deck keeps its
+links of the pick, selects all, and **Reopens** the last tab closed for good — Deck keeps its
 own stack, unloaded tabs included, where Chrome's session restore never
 knew them.
 
@@ -452,23 +456,65 @@ remembers the tab on screen in each space (an essential counts for the
 space it was opened in): switch away and back and you land on it again,
 not on the space's most recent tab.
 
-The space bar along the bottom of the panel carries one control per space: a dot until the space has an icon,
-then that icon. Click to switch, the `+` after the last one to add one, and right-click for
-**Change icon…** (all of [Lucide](https://lucide.dev)'s line icons, every
-emoji, or a PNG, JPG, WebP or SVG of your own), **Change theme…** (the
-space's own color for the frame and panels, picked on a wheel, with a grain, grit, dot or line
-texture as strong and as large as you like; without one the theme's colors show),
-**Rename…** and
-**Delete space** (not offered for the last space; deleting closes the
-space's tabs and folders). `Alt+Shift+→`/`←` step between spaces.
-The search has the same icons and `+` under its tab list, with the same
-right-click menu, to switch space or to drop a tab on.
+The space bar along the bottom of the panel has one icon per space, or a dot
+until you pick one. Click to switch, or step with `Alt+Shift+→`/`←`. The `+`
+after the last one adds a space. The search has the same bar under its tab
+list, with the same menu, also to drop tabs on.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/space-add.png">
+    <img src="docs/screenshots/space-add.png" alt="The + after the last space, with the dialog that names the new one" width="720" />
+  </picture>
+</p>
+
+Right-click a space for:
+
+- **Change icon…**: search all 2,212 of [Lucide](https://lucide.dev)'s line
+  icons, take any emoji, or add a PNG, JPG, WebP or SVG of your own.
+- **Change theme…**: give the space its own colour (see below).
+- **Rename…**
+- **Delete space**: closes its tabs and folders. Not offered for the last
+  space.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/sidebar-space-menu.png">
-    <img src="docs/screenshots/sidebar-space-menu.png" alt="Right-clicking a space icon: Change icon, Rename, Delete space" width="420" />
+    <img src="docs/screenshots/sidebar-space-menu.png" alt="Right-clicking a space icon: Change icon, Change theme, Rename, Delete space" width="420" />
   </picture>
+</p>
+
+<p align="center">
+  <img src="docs/gifs/icon-picker.gif" alt="Searching the icon picker and choosing an icon for a space" width="100%" />
+</p>
+
+**Themes.** A space's own theme colours the frame and panels of the side panel
+and the search, so you see at a glance where you are. Pick a colour on the
+wheel, set its brightness, and add grain, grit, dots or lines in the strength
+and size you like. The text turns light or dark to match. The real panel shows
+every change while the dialog is open; nothing is kept until you press
+**Save**, and **Use default** goes back to your normal theme.
+
+<p align="center">
+  <img src="docs/gifs/space-theme.gif" alt="Choosing a colour and a texture for a space" width="100%" />
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/space-theme.png">
+    <img src="docs/screenshots/space-theme.png" alt="The side panel in a space with its own colour and grain" width="100%" />
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/space-theme-search.png">
+    <img src="docs/screenshots/space-theme-search.png" alt="The search in the same space" width="100%" />
+  </picture>
+</p>
+
+<p align="center">
+  <img src="docs/gifs/space-switch.gif" alt="Switching between spaces that each have their own theme" width="100%" />
 </p>
 
 Tabs and folders move between spaces by dragging them onto a space icon —
@@ -692,11 +738,18 @@ Hover or select a row and they appear at its right edge, stepping aside
 for the timer and status readouts. Add your own keys too — a fixed-length
 timer, a tag toggle or a status colour, each with an icon, a name and a
 tooltip you choose, or a key that opens the timer form, duplicates the tab
-or closes it.
-Custom keys are stored with your settings.
+or closes it. The icon comes from the same picker as the spaces' icons: line
+icons, emoji or your own images. Custom keys are stored with your settings.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/quick-actions.png"><img src="docs/screenshots/quick-actions.png" alt="A row's quick actions on hover" width="100%" /></picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/quick-action-icons.png">
+    <img src="docs/screenshots/quick-action-icons.png" alt="The icon picker with Icons, Emoji and Your images" width="720" />
+  </picture>
 </p>
 
 ### Renaming
@@ -733,6 +786,10 @@ panel — and one menu gathers everything about the tab:
 Right-clicking a picked row keeps the pick: the menu then acts on every
 picked tab at once (bulk Pin/Unpin, Close, Reload, Duplicate, Copy links,
 Bookmark, Move). **Copy links** puts one address per line on the clipboard.
+
+<p align="center">
+  <img src="docs/gifs/copy-links.gif" alt="Picking several tabs and copying their links" width="100%" />
+</p>
 
 **Duplicate** puts the copy next to its original, in the same folder; an
 essential's copy is a normal tab. One tab opens its copy, several copy in
