@@ -2,6 +2,8 @@ import { useState } from "preact/hooks";
 import { debugError } from "@browser-deck/core/debug";
 import { HOST_HELPER_REOPEN_KEY } from "../../../../shared/messaging/host-helper-protocol";
 import type { HostHelperSetup } from "../../../../shared/messaging/protocol";
+import { TextField } from "@browser-deck/ui/primitives/TextField";
+import { helperCommandAt } from "../../model/helper-command";
 import { linkButtonClass, primaryButtonClass } from "../lib/styles";
 
 export interface HelperSetupCardProps {
@@ -31,6 +33,10 @@ async function restartExtension(): Promise<void> {
 export function HelperSetupCard({ setup, onOpenWindow }: HelperSetupCardProps) {
   const [refused, setRefused] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [savedAt, setSavedAt] = useState("");
+  const command = savedAt.trim()
+    ? helperCommandAt(savedAt, setup.fileName, setup.extensionId)
+    : setup.command;
 
   const allowAndDownload = () => {
     // Asked here, not at install time: Chrome only allows it on a click, and most
@@ -52,7 +58,12 @@ export function HelperSetupCard({ setup, onOpenWindow }: HelperSetupCardProps) {
       aria-label="Set up HTTPS"
     >
       <p class="m-0">
-        {setup.outdated ? (
+        {setup.stillWorks ? (
+          <>
+            <strong>A newer helper is available.</strong> Your routes keep working with the
+            installed one. Update it when it suits you.
+          </>
+        ) : setup.outdated ? (
           <>
             <strong>Update the helper.</strong> The installed one is from another TabDeck version,
             so only <code>http://</code> routes for all tabs work.
@@ -84,22 +95,37 @@ export function HelperSetupCard({ setup, onOpenWindow }: HelperSetupCardProps) {
           </li>
           <li>
             Run this in a terminal (PowerShell on Windows). It needs Node.js 20 or newer.
-            <code class="block break-all select-all">{setup.command}</code>
+            <code class="block break-all select-all">{command}</code>
             <button
               type="button"
               class={linkButtonClass}
               onClick={() =>
                 void navigator.clipboard
-                  .writeText(setup.command)
+                  .writeText(command)
                   .then(() => setCopied(true))
                   .catch((error) => debugError("Could not copy the command:", error))
               }
             >
               {copied ? "Copied" : "Copy command"}
             </button>
+            <details class="mt-[var(--zen-space-2)]">
+              <summary class="text-zen-subtle cursor-pointer">Saved it somewhere else?</summary>
+              <TextField
+                class="mt-[var(--zen-space-2)]"
+                label="Where the file is"
+                type="text"
+                spellcheck={false}
+                placeholder={setup.fileName}
+                value={savedAt}
+                onInput={(event) => {
+                  setCopied(false);
+                  setSavedAt(event.currentTarget.value);
+                }}
+              />
+            </details>
           </li>
           <li>
-            {setup.needsRestart ? (
+            {setup.needsRestart || setup.stillWorks ? (
               <>
                 <button
                   type="button"

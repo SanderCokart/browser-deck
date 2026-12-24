@@ -11,6 +11,9 @@ import {
 const REPORT_TIMEOUT_MS = 5_000;
 /** Windows waits for the user to confirm a certificate. */
 const CONFIRM_TIMEOUT_MS = 5 * 60_000;
+/** Chrome stops an idle worker after 30 seconds, and its timers with it. An alarm wakes it. */
+const LONGEST_TIMER_MS = 25_000;
+const RETRY_ALARM = "host-helper-retry";
 const RETRY_MIN_MS = 1_000;
 const RETRY_MAX_MS = 60_000;
 /** A helper that ran this long did not crash on start, so its next loss is retried at once. */
@@ -50,6 +53,29 @@ async function connectToHelper(): Promise<NativePort | "missing" | "restart"> {
   return browser.runtime.connectNative(HOST_HELPER_NAME);
 }
 
+/** The retry an alarm will run, when the worker lived long enough to keep it. */
+let alarmRetry: (() => void) | undefined;
+
+function scheduleRetry(run: () => void, ms: number): void {
+  if (ms <= LONGEST_TIMER_MS) {
+    setTimeout(run, ms);
+    return;
+  }
+  alarmRetry = run;
+  void browser.alarms.create(RETRY_ALARM, { when: Date.now() + ms });
+}
+
+/** At worker start, so the alarm can wake it. A new worker applies the routes anyway. */
+export function registerHostHelperRetry(): void {
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === RETRY_ALARM) {
+      const run = alarmRetry;
+      alarmRetry = undefined;
+      run?.();
+    }
+  });
+}
+
 /** Chrome's reasons for a helper that is not set up, as opposed to one that broke. */
 function isNotInstalled(error: string): boolean {
   return /not found|is forbidden/i.test(error);
@@ -63,24 +89,27 @@ function isNotInstalled(error: string): boolean {
 export function createHostHelper({
   onLost,
   connect = connectToHelper,
+  schedule = scheduleRetry,
 }: {
   /** The running helper went away, so its port no longer answers. */
   onLost: () => void;
   connect?: typeof connectToHelper;
+  schedule?: typeof scheduleRetry;
 }): HostHelper {
   let port: NativePort | undefined;
   let nextId = 0;
   let retryMs = RETRY_MIN_MS;
-  let retry: ReturnType<typeof setTimeout> | undefined;
+  let retrying = false;
   const waiting = new Map<number, (state: HostHelperState) => void>();
 
   /** Asks for a new start later, waiting longer each time. */
   function retryLater(): void {
-    if (retry !== undefined) {
+    if (retrying) {
       return;
     }
-    retry = setTimeout(() => {
-      retry = undefined;
+    retrying = true;
+    schedule(() => {
+      retrying = false;
       onLost();
     }, retryMs);
     retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);

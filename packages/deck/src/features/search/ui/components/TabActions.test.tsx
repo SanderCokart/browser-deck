@@ -248,3 +248,52 @@ describe("TabActions custom keys", () => {
     root.remove();
   });
 });
+
+describe("TabActions on a tab with no live tab", () => {
+  const unloaded: TabInfo = { ...tab, id: null, domId: "deck-a", deckOwned: true };
+  const action = {
+    id: "x",
+    title: "Red",
+    tooltip: "",
+    iconId: "bookmark",
+    enabled: true,
+    command: { type: "setStatus" as const, light: "red" as const },
+  };
+
+  it("reloads it by its Deck id and runs custom actions", () => {
+    const sendMessage = vi.fn(async (_message: unknown) => null);
+    Object.assign(globalThis, { browser: { runtime: { sendMessage } } });
+    const run = vi.fn();
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const config = {
+      ...DEFAULT_QUICK_ACTIONS,
+      builtins: { ...DEFAULT_QUICK_ACTIONS.builtins, reload: true },
+      custom: [action],
+    };
+    render(
+      <QuickActionContext.Provider value={{ config, run }}>
+        <TabActions
+          tab={unloaded}
+          timerOpen={false}
+          isTodo={false}
+          statusMenuOpen={false}
+          always
+          actions={{ reload: true }}
+          {...noop}
+        />
+      </QuickActionContext.Provider>,
+      root,
+    );
+    root.querySelector<HTMLButtonElement>("[data-testid='zen-reload-button']")!.click();
+    root.querySelector<HTMLButtonElement>("[data-testid='zen-custom-action-x']")!.click();
+    expect(run).toHaveBeenCalledWith(unloaded, action);
+    render(null, root);
+    root.remove();
+    return vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith({
+        ...{ type: "reloadTabs", tabIds: [], deckTabIds: ["deck-a"] },
+      }),
+    );
+  });
+});

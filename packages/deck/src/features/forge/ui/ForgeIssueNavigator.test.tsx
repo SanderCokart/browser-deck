@@ -180,3 +180,40 @@ describe("ForgeIssueNavigator groupByIssue", () => {
     expect(bare.querySelector("[data-testid='zen-forge-grouping-toggle']")).toBeNull();
   });
 });
+
+describe("the whole issue row", () => {
+  const url = "https://github.com/shadcn-ui/ui/issues/13280";
+
+  it("opens the tab from the tags line, but not from a tag's own key", () => {
+    const onActivate = vi.fn();
+    const item = entry(1, url, "nvmrc");
+    const tags = tagContext();
+    const root = mount([item], tags, { onActivate });
+    root.querySelector<HTMLElement>("[data-testid='zen-tag-chips']")!.click();
+    expect(onActivate).toHaveBeenCalledExactlyOnceWith(item);
+    root.querySelector<HTMLElement>("[data-testid='zen-issue-activate']")!.click();
+    expect(onActivate).toHaveBeenCalledTimes(2);
+    root.querySelector<HTMLElement>("[data-testid='zen-tag-chip-remove']")!.click();
+    expect(tags.removeFromTab).toHaveBeenCalled();
+    expect(onActivate).toHaveBeenCalledTimes(2);
+  });
+
+  it("picks instead of opening while the click picks", () => {
+    const onActivate = vi.fn();
+    const root = mount([entry(1, url, "nvmrc")], tagContext(), {
+      onActivate,
+      onListClick: () => false,
+    });
+    root.querySelector<HTMLElement>("[data-testid='zen-tag-chips']")!.click();
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it("dims a tab that is not loaded, and none where the browser does not say", () => {
+    const item = entry(1, url, "nvmrc");
+    const dimmed = (loaded?: boolean) =>
+      mount([{ ...item, tab: { ...item.tab, loaded } }], null).querySelector("[data-unloaded]");
+    expect(dimmed(false)).toBeTruthy();
+    expect(dimmed(true)).toBeNull();
+    expect(dimmed()).toBeNull();
+  });
+});

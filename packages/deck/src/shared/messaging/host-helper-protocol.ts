@@ -24,6 +24,12 @@ export const HOST_HELPER_REOPEN_KEY = "reopenHostOverrides";
 export const HOST_HELPER_PROTOCOL_VERSION = 2;
 
 /**
+ * Raise this when the helper itself changed and the messages did not. The
+ * installed one keeps working, and the editor offers the new one.
+ */
+export const HOST_HELPER_RELEASE = 1;
+
+/**
  * The header that names the tab a request comes from. The extension puts it on
  * the requests of tabs with their own routes, and the helper takes it off again
  * before anything leaves this computer.
@@ -74,6 +80,8 @@ export const hostHelperReportSchema = v.object({
   proxies: v.array(hostProxyStatusSchema),
   error: v.optional(v.string()),
   certificates: v.optional(hostCertificatesSchema),
+  /** The helper's `HOST_HELPER_RELEASE`; the first ones did not say. */
+  release: v.optional(v.number()),
 });
 
 export type HostHelperRoutes = v.InferOutput<typeof hostHelperRoutesSchema>;

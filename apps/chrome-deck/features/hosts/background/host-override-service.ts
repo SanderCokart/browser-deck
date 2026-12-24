@@ -15,6 +15,8 @@ import {
 } from "@browser-deck/deck/shared/messaging/protocol";
 import type { HostOverrideGroup, TabHostOverrides } from "@browser-deck/deck/shared/types";
 import type { TabRef, TabValues } from "@/features/deck/background/tab-values";
+import { HOST_HELPER_RELEASE } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
+import type { HelperSetupReason } from "../model/helper-setup";
 import { buildHostOverridePac } from "../model/pac";
 import { chromeProxySetting, type ProxySetting } from "./chrome-proxy";
 import type { HelperRoutes, HostHelper, HostHelperState } from "./host-helper";
@@ -36,14 +38,18 @@ const closedSchema = v.fallback(
 
 const OTHER_EXTENSION =
   "Another extension controls Chrome's proxy, so these routes are not used. Turn that extension off.";
+const SWITCHED_OFF =
+  "Host overrides are turned off in Settings, so these routes are not used. Turn them on there.";
 const NOT_CONTROLLABLE =
   "Chrome's proxy is set by your organisation or a command-line flag, so these routes are not used.";
 
 export interface HostOverrideServiceDeps {
   helper: HostHelper;
   /** What the editor tells the user to do to set the helper up. */
-  helperSetup(reason: "missing" | "outdated" | "restart"): HostHelperSetup;
+  helperSetup(reason: HelperSetupReason): HostHelperSetup;
   onChanged(): void;
+  /** The "Host overrides" switch in Settings. Off keeps the routes and uses none. */
+  isEnabled(): Promise<boolean>;
   /** Each Deck tab's own routes, kept while it is unloaded. */
   tabValues: TabValues<HostOverrideGroup[]>;
   proxy?: ProxySetting;
@@ -122,6 +128,7 @@ export function createHostOverrideService({
   helper,
   helperSetup,
   onChanged,
+  isEnabled,
   tabValues,
   proxy = chromeProxySetting(),
   read = async (key) => (await browser.storage.local.get(key))[key],
@@ -146,7 +153,12 @@ export function createHostOverrideService({
     return parsed.success ? parsed.output : [];
   }
 
+  /** The routes to use: none while the feature is off. */
   async function savedRoutes(): Promise<SavedRoutes> {
+    return (await isEnabled()) ? enabledRoutes() : { groups: [], tabs: [] };
+  }
+
+  async function enabledRoutes(): Promise<SavedRoutes> {
     const [groups, rows] = await Promise.all([getOverrides(), tabValues.entries()]);
     return {
       groups: enabledOnly(groups),
@@ -292,6 +304,9 @@ export function createHostOverrideService({
    */
   async function beforeTabLoads(deckTabId: string): Promise<(() => Promise<void>) | undefined> {
     await restoreClosed(deckTabId);
+    if (!(await isEnabled())) {
+      return undefined;
+    }
     const own = enabledOnly(await getTabOverrides(deckTabId));
     return own.length > 0 ? applyTabChanges : undefined;
   }
@@ -325,8 +340,17 @@ export function createHostOverrideService({
     return state.kind === "running" ? state.report.error : undefined;
   }
 
+  /** What the user has to do about the helper, if anything. */
+  function setupReason(state: HostHelperState): HelperSetupReason | undefined {
+    if (state.kind === "running") {
+      return (state.report.release ?? 0) < HOST_HELPER_RELEASE ? "update" : undefined;
+    }
+    return state.kind === "failed" ? undefined : state.kind;
+  }
+
   async function report(state: HostHelperState): Promise<HostProxyReport> {
     const problem = await findProblem(state);
+    const setup = setupReason(state);
     return {
       logPath: "",
       proxies: state.kind === "running" ? state.report.proxies : [],
@@ -335,9 +359,7 @@ export function createHostOverrideService({
       ...(state.kind === "running" && state.report.certificates
         ? { certificates: state.report.certificates }
         : {}),
-      ...(state.kind === "running" || state.kind === "failed"
-        ? {}
-        : { helperSetup: helperSetup(state.kind) }),
+      ...(setup ? { helperSetup: helperSetup(setup) } : {}),
     };
   }
 
@@ -354,10 +376,13 @@ export function createHostOverrideService({
       // The helper is off, but what it had the system trust is still there.
       const trusted = v.safeParse(v.array(v.string()), await read(TRUSTED_KEY));
       const unused = trusted.success ? trusted.output : [];
+      const all = await enabledRoutes();
       return {
         logPath: "",
         proxies: [],
         decryptsTabRoutes: true,
+        // Reached with the feature on, there are none.
+        ...(all.groups.length > 0 || all.tabs.length > 0 ? { problem: SWITCHED_OFF } : {}),
         ...(unused.length > 0
           ? { certificates: { supported: true, installed: [], missing: [], unused } }
           : {}),

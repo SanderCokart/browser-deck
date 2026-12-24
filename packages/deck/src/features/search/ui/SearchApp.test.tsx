@@ -3829,6 +3829,7 @@ describe("SearchApp", () => {
       "New tab",
       "New folder",
       "Reload selected tabs",
+      "Copy selected links",
       "Bookmark selected tabs",
       "Select all tabs",
       "Reopen closed tab",

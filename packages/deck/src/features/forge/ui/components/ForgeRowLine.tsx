@@ -1,7 +1,7 @@
 import { forgeEntryDisplayTitle } from "../../../search/model/ranking";
 import { forgeRowParts, type ForgeIssueEntry } from "../../model/forge-label";
 import { formatForgeEntryDate, formatShortAge } from "../../../search/ui/lib/format";
-import { entryTextClass } from "../../../search/ui/lib/styles";
+import { entryTextClass, UNLOADED_CLASS } from "../../../search/ui/lib/styles";
 import { NowTag } from "../../../search/ui/components/NowTag";
 import { TimerCountdown } from "../../../timers/ui/TimerCountdown";
 import { formatTabDisplayTitle, type TabInfo, type TabTimer } from "../../../../shared/types";
@@ -78,7 +78,13 @@ export function ForgeRowLine({
   const entryDate = entry ? formatForgeEntryDate(entry) : undefined;
   const lastOpenedAt = tab.lastOpenedAt;
   return (
-    <div class="zs-row-line flex min-h-[var(--zen-row-height)] min-w-0 items-center pl-[var(--zen-row-pad)]">
+    <div
+      class={cn(
+        "zs-row-line flex min-h-[var(--zen-row-height)] min-w-0 items-center pl-[var(--zen-row-pad)]",
+        tab.loaded === false && UNLOADED_CLASS,
+      )}
+      data-unloaded={tab.loaded === false ? "" : undefined}
+    >
       <button
         type="button"
         data-testid="zen-issue-activate"

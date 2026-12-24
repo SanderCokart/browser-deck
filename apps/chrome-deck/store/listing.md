@@ -87,6 +87,7 @@ TabDeck is a tab manager: it organises the user's tabs into spaces, pinned tabs 
 | `notifications`   | Tells the user that a tab timer or reminder they set has finished.                                                                                                                                                                                             |
 | `offscreen`       | Plays the tab search's open and close sound, and holds the optional local MCP connection (127.0.0.1) while the user has it turned on.                                                                                                                          |
 | `proxy`           | Host overrides, off by default: sends only the hostnames the user lists to the IP address they chose, for testing a site on a staging server. Set only while the user has a route on. |
+| `bookmarks` | Saves a tab, or the tabs the user picked, in a bookmarks folder they name, when they choose "Bookmark tab". TabDeck looks through the bookmarks bar only to find that folder. |
 | `webNavigation` | "Reuse tab": tells whether a new tab was opened by a link from another app or on a page, so the user is taken to the tab that already shows that page instead of a duplicate. Nothing about the navigation is kept. |
 | `declarativeNetRequestWithHostAccess` | Host overrides of a single tab, off by default: adds a random token to that tab's requests to the hostnames the user listed, so the user's own helper program knows which tab they are from and can pick its server. The helper removes the token. Also blocks those requests in that tab while the helper cannot route them. Session rules only; no other request is touched. |
 | `nativeMessaging` (optional) | Asked for only when the user sets up host overrides for HTTPS. Talks to a helper program they install on their own computer, which opens the connection to the IP address they chose. For routes of all tabs it does not decrypt anything. For a route of a single tab it decrypts HTTPS to the listed hostnames on the user's computer, after the user read what that means and trusted a certificate for them in TabDeck and in Windows. Nothing of that traffic is saved, logged or sent anywhere but the site's own server. |
@@ -123,5 +124,5 @@ Free, all regions, public.
 No login needed. Note for the reviewer:
 
 ```text
-No account or setup needed. Click the toolbar icon or press Alt+S to open the side panel; the New Tab page shows the tab search. Alt+F opens the search over a web page once the shortcut is set at chrome://extensions/shortcuts.
+No account or setup needed. Press Alt+S, or right-click the toolbar icon and choose "Open TabDeck side panel", to open the side panel. Clicking the toolbar icon opens the settings; the New Tab page shows the tab search. Alt+F opens the search over a web page once the shortcut is set at chrome://extensions/shortcuts.
 ```

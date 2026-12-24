@@ -12,7 +12,11 @@ import {
   deckSwitchSpace,
   onDeckChanged,
 } from "@/features/deck-state/background/register";
-import { handleDeckRequest, NOT_HANDLED } from "@/features/deck-state/background/ui-requests";
+import {
+  type DeckRequestDeps,
+  handleDeckRequest,
+  NOT_HANDLED,
+} from "@/features/deck-state/background/ui-requests";
 import { isChromeBridgeConnected } from "@/features/bridge/background/chrome-bridge";
 import { isDeckNewTabTab } from "@/features/search/deck-new-tab";
 import {
@@ -129,7 +133,7 @@ async function handle(
 ): Promise<unknown> {
   // Deck owns the tabs: the tab list comes from Deck state (plan phase 3).
   const { windowId } = await chromeWindowForSender(sender);
-  const deckAnswer = await handleDeckRequest(message, windowId, {
+  const deckDeps: DeckRequestDeps = {
     read: deckRead,
     dispatch: deckDispatch,
     compose: (tabs) => searchSnapshot.compose(tabs),
@@ -137,7 +141,8 @@ async function handle(
       const [active] = await browser.tabs.query({ active: true, windowId: id });
       return isDeckNewTabTab(active) ? active?.id : undefined;
     },
-  });
+  };
+  const deckAnswer = await handleDeckRequest(message, windowId, deckDeps);
   if (deckAnswer !== NOT_HANDLED) return deckAnswer;
   switch (message.type) {
     case "getSnapshot":
@@ -193,6 +198,13 @@ async function handle(
       );
       if (message.close === true) {
         await Promise.all(message.tabIds.map((tabId) => handlers.closeTab(tabId)));
+        if (message.deckTabIds?.length) {
+          await handleDeckRequest(
+            { type: "closeDeckTabs", ids: message.deckTabIds },
+            windowId,
+            deckDeps,
+          );
+        }
       }
       notifySnapshotChanged();
       return undefined;

@@ -1,6 +1,7 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { readMessages, writeMessage } from "./native-messages";
+import { HOST_HELPER_RELEASE } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
 import { CertificateStore } from "./certificate-store";
 import { serve } from "./serve";
 
@@ -61,6 +62,7 @@ describe("serve", () => {
       id: 7,
       port: proxy.port,
       proxies: [{ ip: "127.0.0.1", port: proxy.port }],
+      release: HOST_HELPER_RELEASE,
       certificates: { supported: false, installed: [], missing: ["app.example.test"] },
     });
 

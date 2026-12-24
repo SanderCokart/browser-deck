@@ -2,6 +2,7 @@ import type { Readable, Writable } from "node:stream";
 import * as v from "valibot";
 import {
   HOST_HELPER_PROTOCOL_VERSION,
+  HOST_HELPER_RELEASE,
   hostHelperMessageSchema,
   type HostHelperMessage,
   type HostHelperReport,
@@ -72,6 +73,7 @@ export function serve(
           protocolVersion: HOST_HELPER_PROTOCOL_VERSION,
           ...state,
           ...(error ? { error } : {}),
+          release: HOST_HELPER_RELEASE,
           certificates: certificates.status(names),
         };
         writeMessage(output, report);

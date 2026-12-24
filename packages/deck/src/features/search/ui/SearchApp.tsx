@@ -93,12 +93,15 @@ import type { OmnibarView } from "../../../shared/messaging/protocol";
 import {
   isActivatableTab,
   isEssentialTab,
+  isLoadedTab,
   isPinnedTab,
   itemKey,
   MAX_DECK_ESSENTIALS,
   splitTabKeys,
   tabBrowserId,
   tabKey,
+  tabKeys,
+  tabLinks,
   tabRef,
   type TabKey,
   tabBrowserIds,
@@ -459,16 +462,16 @@ export function SearchApp({
   );
 
   /** The tab the omnibar or popup was opened over, which the header buttons act on. */
-  const currentTabId = useMemo(() => {
+  const currentTabKey = useMemo(() => {
     const current = tabs.find((tab) => tab.active === true);
-    return current ? tabBrowserId(current) : undefined;
+    return current ? tabKey(current) : undefined;
   }, [tabs]);
 
   // In the overlay the host overrides toggle like the timers; the toolbar
   // popup opens them in their own window and has no pressed state.
   // With no focused tab the view lists every tab's routes, and the button
   // still toggles it.
-  const hostsOpen = swapsViews && view?.kind === "hosts" && view.tabId === currentTabId;
+  const hostsOpen = swapsViews && view?.kind === "hosts" && view.tabId === currentTabKey;
   const openHostOverrides = useCallback(
     (tabId: TabKey | undefined) => {
       if (swapsViews) {
@@ -695,7 +698,7 @@ export function SearchApp({
 
   const runCustomQuickAction = useCallback(
     (tab: TabInfo, action: CustomQuickAction) => {
-      const tabId = tabBrowserId(tab);
+      const tabId = tabKey(tab);
       if (tabId === undefined) return;
       const effect = resolveQuickAction(action.command);
       switch (effect.type) {
@@ -790,7 +793,7 @@ export function SearchApp({
     mergeTodosIntoForge &&
     (timers.size > 0 || tablessTimers.timers.length > 0);
   const compactUpcomingTimers = showCompactTimers
-    ? listSoonestTimers([...timers.values()].filter((timer) => itemKey(timer) !== currentTabId))
+    ? listSoonestTimers([...timers.values()].filter((timer) => itemKey(timer) !== currentTabKey))
     : [];
   // Below 2400, todos share the issues pane so they do not eat a third of the
   // overlay. At 2400px and up they get a column when overlayTodoColumn is on.
@@ -1499,7 +1502,7 @@ export function SearchApp({
                     onClick={() => {
                       // Without a focused tab it opens on every tab's routes.
                       if (hostsOpen) closeView();
-                      else openHostOverrides(currentTabId);
+                      else openHostOverrides(currentTabKey);
                     }}
                   >
                     <span aria-hidden="true" class="text-[length:var(--zen-text-base)]">
@@ -1532,11 +1535,11 @@ export function SearchApp({
                     <CurrentTabStrip
                       tab={results.currentTab}
                       forgeEntry={results.currentTabForgeEntry}
-                      timer={timers.get(currentTabId ?? -1)}
-                      isTodo={todos.has(currentTabId ?? -1)}
-                      light={currentTabId === undefined ? undefined : statuses.get(currentTabId)}
+                      timer={timers.get(currentTabKey ?? -1)}
+                      isTodo={todos.has(currentTabKey ?? -1)}
+                      light={currentTabKey === undefined ? undefined : statuses.get(currentTabKey)}
                       statusMenuOpen={
-                        currentTabId !== undefined && statusMenu?.tabId === currentTabId
+                        currentTabKey !== undefined && statusMenu?.tabId === currentTabKey
                       }
                       truncate={
                         results.currentTabForgeEntry
@@ -2052,6 +2055,10 @@ export function SearchApp({
                       void copyText(url);
                     }
                   }}
+                  onCopyLinks={(picked) => {
+                    setContextMenu(null);
+                    void copyText(tabLinks(picked));
+                  }}
                   onOpenTimer={(tabId) => {
                     setContextMenu(null);
                     openTimer(tabId);
@@ -2331,6 +2338,21 @@ export function SearchApp({
                   >
                     Reload selected tabs
                   </button>
+                  {displaySettings.copyLink && (
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-list-copy-links-menu"
+                      disabled={tabLinks(listPickedTabs) === ""}
+                      onClick={() => {
+                        setListMenu(null);
+                        void copyText(tabLinks(listPickedTabs));
+                      }}
+                    >
+                      Copy selected links
+                    </button>
+                  )}
                   <button
                     type="button"
                     class="zs-hardware-menu-item w-full"
@@ -2424,17 +2446,18 @@ export function SearchApp({
                         role="menuitem"
                         data-testid="zen-folder-unload-menu"
                         disabled={
-                          !tabs.some((tab) => tab.folderId === folderMenu.id && tab.id != null)
+                          !tabs.some((tab) => tab.folderId === folderMenu.id && isLoadedTab(tab))
                         }
                         onClick={() => {
-                          const tabIds = tabs.flatMap((tab) =>
-                            tab.folderId === folderMenu.id && tab.id != null ? [tab.id] : [],
+                          const keys = tabKeys(
+                            tabs.filter((tab) => tab.folderId === folderMenu.id && isLoadedTab(tab)),
                           );
                           setFolderMenu(null);
-                          if (tabIds.length === 0) return;
-                          void sendExtensionMessage({ type: "sleepTabs", tabIds }).catch((error) =>
-                            debugError("Could not unload tabs:", error),
-                          );
+                          if (keys.length === 0) return;
+                          void sendExtensionMessage({
+                            type: "sleepTabs",
+                            ...splitTabKeys(keys),
+                          }).catch((error) => debugError("Could not unload tabs:", error));
                         }}
                       >
                         Unload all tabs

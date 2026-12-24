@@ -4,7 +4,11 @@ import {
   type HostHelperRoutes,
 } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
 import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
-import { createHostHelper, type HelperRoutes } from "./host-helper";
+import {
+  createHostHelper,
+  registerHostHelperRetry,
+  type HelperRoutes,
+} from "./host-helper";
 
 const group: HostOverrideGroup = {
   ...{ id: "s", ip: "10.0.0.12", description: "", hostnames: ["app.acme.dev"], enabled: true },
@@ -115,6 +119,44 @@ describe("createHostHelper", () => {
     await expect(state).resolves.toMatchObject({ kind: "failed" });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(onLost).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a long wait to an alarm, which a stopped worker does not lose", async () => {
+    const waits: number[] = [];
+    const helper = createHostHelper({
+      onLost: vi.fn(),
+      connect: vi.fn(async () => fakePort().port as never),
+      schedule: (run, ms) => {
+        waits.push(ms);
+        run();
+      },
+    });
+    for (let index = 0; index < 7; index += 1) {
+      const state = helper.sync(routes);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await state;
+    }
+    expect(waits).toEqual([1, 2, 4, 8, 16, 32, 60].map((seconds) => seconds * 1_000));
+
+    const listeners: ((alarm: { name: string }) => void)[] = [];
+    const create = vi.fn(async () => undefined);
+    Object.assign(globalThis, {
+      browser: {
+        alarms: { create, onAlarm: { addListener: (fn: never) => listeners.push(fn) } },
+      },
+    });
+    registerHostHelperRetry();
+    const { helper: real, onLost } = helperWith(...Array.from({ length: 6 }, () => fakePort()));
+    for (let index = 0; index < 6; index += 1) {
+      const state = real.sync(routes);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await state;
+      if (index < 5) await vi.advanceTimersByTimeAsync(16_000);
+    }
+    expect(create).toHaveBeenCalledOnce();
+    const before = onLost.mock.calls.length;
+    listeners[0]!({ name: "host-helper-retry" });
+    expect(onLost).toHaveBeenCalledTimes(before + 1);
   });
 
   it("waits for the user to answer the certificate question", async () => {

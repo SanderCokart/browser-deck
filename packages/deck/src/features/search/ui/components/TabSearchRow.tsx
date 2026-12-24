@@ -3,7 +3,7 @@ import { stripTimerPrefix } from "../../../timers/model/timer";
 import { TimerCountdown } from "../../../timers/ui/TimerCountdown";
 import { TimerForm } from "../../../timers/ui/TimerForm";
 import { hostname } from "../lib/format";
-import { entryTextClass } from "../lib/styles";
+import { entryTextClass, UNLOADED_CLASS } from "../lib/styles";
 import { TabActions } from "./TabActions";
 import type { DisplaySettings } from "../../../settings/model/display-settings";
 import { tabActionFlags } from "../../../settings/model/complexity";
@@ -63,7 +63,7 @@ export const TabSearchRow = memo(function TabSearchRow({
 
   return (
     <div
-      class={cn("flex min-w-0 flex-1 flex-col", tab.loaded === false && "opacity-60")}
+      class={cn("flex min-w-0 flex-1 flex-col", tab.loaded === false && UNLOADED_CLASS)}
       data-unloaded={tab.loaded === false ? "" : undefined}
     >
       <div class="zs-row-line flex min-h-[var(--zen-row-height)] min-w-0 items-center gap-[var(--zen-space-3)]">

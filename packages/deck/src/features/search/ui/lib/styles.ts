@@ -19,3 +19,6 @@ export const miniKeyClass =
 export function entryTextClass(truncate: boolean): string {
   return truncate ? "truncate" : "break-words";
 }
+
+/** A tab that is listed but not loaded. Only Chrome Deck says so (`TabInfo.loaded`). */
+export const UNLOADED_CLASS = "opacity-60";

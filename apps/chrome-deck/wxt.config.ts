@@ -42,6 +42,8 @@ export default defineConfig({
       "clipboardWrite",
       // `>group` puts tabs in a Chrome tab group, the Chrome stand-in for a folder (item 1.8).
       "tabGroups",
+      // Bookmark tab, in the search and the side panel.
+      "bookmarks",
       // Tab timers (item 1.2) and custom todo timers (item 2.3).
       // Chrome drops sub-minute delays.
       "alarms",
@@ -79,6 +81,11 @@ export default defineConfig({
     reloadCommand: false,
   },
   hooks: {
+    // WXT makes `popup.html` the button's popup by its name. The button opens
+    // Settings instead; see features/search/toolbar-popup.ts.
+    "build:manifestGenerated": (_wxt, manifest) => {
+      delete manifest.action?.default_popup;
+    },
     "build:publicAssets": async (_wxt, files) => {
       files.push({ relativeDest: HOST_HELPER_FILE, contents: await buildHostHelper() });
       for (const { file, weights } of FONT_FILES) {

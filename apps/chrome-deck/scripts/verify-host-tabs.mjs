@@ -254,6 +254,13 @@ try {
     if (answer?.error) throw new Error(answer.error);
     return answer;
   };
+  // Off by default; the routes are only used while it is on.
+  const feature = (hosts) =>
+    editor.evaluate(async (on) => {
+      const { displaySettings } = await globalThis.chrome.storage.local.get("displaySettings");
+      await globalThis.chrome.storage.local.set({ displaySettings: { ...displaySettings, hosts: on } });
+    }, hosts);
+  await feature(true);
   const links = () =>
     editor.evaluate(async () => {
       const { deckSession, ...rest } = await globalThis.chrome.storage.session.get(null);
@@ -422,6 +429,36 @@ try {
     await chromeTabGone();
     const window = await editor.evaluate(async () => (await globalThis.chrome.windows.getCurrent()).id);
     await reopen({ type: "reopenClosedDeckTab", senderWindowId: window });
+  });
+
+  await check("switching the feature off stops every route, and on brings them back", async () => {
+    const control = () =>
+      editor.evaluate(
+        async () => (await globalThis.chrome.proxy.settings.get({})).levelOfControl,
+      );
+    const becomes = (expected) =>
+      until(async () => {
+        const value = await control();
+        return { ok: value === expected, value };
+      }, expected);
+    await feature(false);
+    await becomes("controllable_by_this_extension");
+    await editor.getByText("turned off in Settings").waitFor({ timeout: 5_000 });
+    await feature(true);
+    await becomes("controlled_by_this_extension");
+  });
+
+  await check("opening the editor again replaces its window", async () => {
+    const open = async () => {
+      await send({ type: "openHostOverridesPopup" });
+      return editor.evaluate(
+        async (url) =>
+          (await globalThis.chrome.tabs.query({ url, windowType: "popup" })).map((tab) => tab.windowId),
+        `${origin}/host-overrides-popup.html*`,
+      );
+    };
+    const [first, second] = [await open(), await open()];
+    expect([first.length, second.length, first[0] === second[0]], [1, 1, false], "windows");
   });
 
   await check("removing the last routes gives Chrome everything back", async () => {

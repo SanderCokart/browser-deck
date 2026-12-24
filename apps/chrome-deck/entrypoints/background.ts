@@ -9,7 +9,7 @@ import {
   broadcastSnapshotChanges,
   registerDeckMessageRouter,
 } from "@/features/deck/background/message-router";
-import { forgetSettingsPopupWindow, openSettingsPopup } from "@/features/settings/background/popup";
+import { openSettingsPopup } from "@/features/settings/background/popup";
 import { forgetTimerPopupWindow, openTimerPopup } from "@/features/timers/background/popup";
 import { registerTablessTimers } from "@/features/timers/background/tabless-timers";
 import { wipeExtensionData } from "@/features/settings/background/wipe";
@@ -35,13 +35,13 @@ import {
   deckOpenTab,
   deckRenameActiveTab,
 } from "@/features/deck-state/background/register";
+import { openSearchPopup } from "@/features/search/toolbar-popup";
 import { skipOmnibarToolbarPopup } from "@/features/search/deck-new-tab";
 import {
   overlayHostIsOpen,
   playOverlayWhooshFromCommand,
   registerOverlayWhoosh,
 } from "@/features/search/overlay-whoosh";
-import { forgetHostOverridesPopupWindow } from "@/features/hosts/background/popup";
 import { registerHostOverrides } from "@/features/hosts/background/register";
 import { registerChromeBridge } from "@/features/bridge/background/chrome-bridge";
 import { COMMAND } from "@/features/shortcuts/commands";
@@ -66,7 +66,7 @@ async function toggleOmnibar() {
       files: ["/content-scripts/overlay.js"],
     });
   } catch {
-    await browser.action.openPopup().catch((error: unknown) => {
+    await openSearchPopup(tab?.id).catch((error: unknown) => {
       console.warn("[chrome-deck] could not open the search", error);
     });
   }
@@ -103,7 +103,8 @@ export default defineBackground(() => {
   registerForgeAutoLabels();
   registerTargetBranchCollection();
   registerForgeLabelCollection();
-  // Toolbar click stays the 800×600 popup; the side panel is a separate surface.
+  // As in Zen Deck. The button has no popup, or Chrome would not report the click.
+  browser.action.onClicked.addListener(() => void openSettingsPopup());
   void chromeSidePanel().setPanelBehavior({ openPanelOnActionClick: false });
   registerSidePanelLifecycle();
   registerDeckState();
@@ -111,9 +112,7 @@ export default defineBackground(() => {
   registerHostOverrides();
 
   browser.windows.onRemoved.addListener((windowId) => {
-    forgetSettingsPopupWindow(windowId);
     forgetTimerPopupWindow(windowId);
-    forgetHostOverridesPopupWindow(windowId);
   });
 
   browser.commands.onCommand.addListener((command) => {

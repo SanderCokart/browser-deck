@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { UNLOADED_CLASS } from "../../search/ui/lib/styles";
 import { TooltipButton } from "../../search/ui/components/TooltipButton";
 import { resolveTabTags, TAG_COLOR_SWATCH, type TagDefinition } from "../model/tags";
 import { useTagContext } from "./TagContext";
@@ -102,7 +103,11 @@ export function TagChips({
   if (assigned.length === 0 && !leading && !trailing) return null;
   return (
     <span
-      class={cn("flex min-w-0 flex-wrap items-center gap-[var(--zen-space-1)]", className)}
+      class={cn(
+        "flex min-w-0 flex-wrap items-center gap-[var(--zen-space-1)]",
+        tab.loaded === false && UNLOADED_CLASS,
+        className,
+      )}
       data-testid="zen-tag-chips"
     >
       {leading}

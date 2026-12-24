@@ -1,12 +1,16 @@
 import { formatError } from "@browser-deck/deck/shared/log";
-import { isUsableTabId, tabRef, type TabKey } from "@browser-deck/deck/shared/types";
+import { tabRef, type TabKey } from "@browser-deck/deck/shared/types";
 
-let hostsPopupWindowId: number | undefined;
-
-export function forgetHostOverridesPopupWindow(windowId: number): void {
-  if (windowId === hostsPopupWindowId) {
-    hostsPopupWindowId = undefined;
-  }
+/** Asked from Chrome each time: the worker forgets what it opened when it sleeps. */
+async function closeOpenEditors(page: string): Promise<void> {
+  const open = await browser.tabs.query({ url: `${page}*`, windowType: "popup" });
+  await Promise.all(
+    open.flatMap((tab) =>
+      tab.windowId === undefined
+        ? []
+        : [browser.windows.remove(tab.windowId).catch(() => undefined)],
+    ),
+  );
 }
 
 /**
@@ -14,25 +18,20 @@ export function forgetHostOverridesPopupWindow(windowId: number): void {
  * the toolbar popup and New Tab; the overlay shows the editor in place.
  */
 export async function openHostOverridesPopup(tab?: TabKey): Promise<void> {
-  if (isUsableTabId(hostsPopupWindowId)) {
-    await browser.windows.remove(hostsPopupWindowId).catch(() => undefined);
-    hostsPopupWindowId = undefined;
-  }
+  const page = browser.runtime.getURL("/host-overrides-popup.html");
   const query =
     tab === undefined
       ? ""
       : `?${new URLSearchParams(Object.entries(tabRef(tab)).map(([name, id]) => [name, String(id)])).toString()}`;
   try {
-    const popupWindow = await browser.windows.create({
-      url: `${browser.runtime.getURL("/host-overrides-popup.html")}${query}`,
+    await closeOpenEditors(page);
+    await browser.windows.create({
+      url: `${page}${query}`,
       type: "popup",
       width: 680,
       height: 780,
       focused: true,
     });
-    if (isUsableTabId(popupWindow?.id)) {
-      hostsPopupWindowId = popupWindow.id;
-    }
   } catch (error) {
     console.error("[chrome-deck] Could not open the host override popup:", formatError(error));
   }

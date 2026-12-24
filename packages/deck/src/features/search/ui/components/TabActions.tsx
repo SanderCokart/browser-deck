@@ -20,6 +20,7 @@ import {
   type TabInfo,
   type TabTimer,
   type TrafficLight,
+  splitTabKeys,
   tabKey,
   type TabKey,
 } from "../../../../shared/types";
@@ -85,11 +86,11 @@ export function TabActions({
   const showTagsFeature = tagContext !== null && tags;
   const quick = useQuickActionContext();
   const tabId = tabBrowserId(tab);
-  /** Todos and timers also work on a Chrome Deck tab with no live tab. */
+  /** Every action but close also works on a Chrome Deck tab with no live tab. */
   const key = tabKey(tab);
   const showOpen = onOpenTab !== undefined;
   const showClose = onCloseTab !== undefined && !(tabId === undefined && isPinnedTab(tab));
-  if (tabId === undefined && !showOpen && !showClose) {
+  if (key === undefined && !showOpen && !showClose) {
     return null;
   }
   const flags = {
@@ -216,15 +217,15 @@ export function TabActions({
       {showTags && (
         <TagButton tab={tab} class={miniKeyClass} iconClass="size-[var(--zen-icon-sm)]" />
       )}
-      {showReload && tabId !== undefined && (
+      {showReload && key !== undefined && (
         <TooltipButton
           label="Reload"
           data-testid="zen-reload-button"
           class={miniKeyClass}
           onClick={(event) => {
             event.stopPropagation();
-            void sendExtensionMessage({ type: "reloadTabs", tabIds: [tabId] }).catch((error) =>
-              debugError("Could not reload tab:", error),
+            void sendExtensionMessage({ type: "reloadTabs", ...splitTabKeys([key]) }).catch(
+              (error) => debugError("Could not reload tab:", error),
             );
           }}
         >
@@ -234,11 +235,11 @@ export function TabActions({
         </TooltipButton>
       )}
       {quick &&
-        tabId !== undefined &&
+        key !== undefined &&
         customActions.map((action) => {
           const tagOn =
             action.command.type === "toggleTag" &&
-            (tagContext?.tabTags.get(tabId)?.includes(action.command.tagId) ?? false);
+            (tagContext?.tabTags.get(key)?.includes(action.command.tagId) ?? false);
           return (
             <TooltipButton
               key={action.id}

@@ -85,6 +85,16 @@ export function itemKey(item: { tabId: number; domId?: string | undefined }): Ta
   return item.domId ?? item.tabId;
 }
 
+/** Whether there is a live tab to unload. Chrome Deck gives one in another window no `id` here. */
+export function isLoadedTab(tab: TabInfo): boolean {
+  return tab.id != null || tab.loaded === true;
+}
+
+/** The addresses of picked tabs, one per line, to paste as a list. */
+export function tabLinks(tabs: readonly TabInfo[]): string {
+  return tabs.flatMap((tab) => (tab.url ? [tab.url] : [])).join("\n");
+}
+
 /** The message fields that name the tab behind a key. */
 export function tabRef(key: TabKey): { tabId: number } | { deckTabId: string } {
   return typeof key === "number" ? { tabId: key } : { deckTabId: key };

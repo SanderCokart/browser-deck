@@ -16,7 +16,7 @@ const staging: HostOverrideGroup = {
 };
 const running: HostHelperState = {
   kind: "running",
-  report: { type: "report", id: 1, protocolVersion: 2, port: 4000, proxies: [] },
+  report: { type: "report", id: 1, protocolVersion: 2, release: 1, port: 4000, proxies: [] },
 };
 const off = { ...staging, enabled: false };
 
@@ -24,6 +24,7 @@ const off = { ...staging, enabled: false };
 const LINKS = new Map([["d1", 11]]);
 
 let stored: unknown;
+let featureOn = true;
 let local: Map<string, unknown>;
 let rules: Browser.declarativeNetRequest.Rule[];
 let tabStore: Record<string, unknown>;
@@ -57,8 +58,9 @@ function service() {
       calls.push("rules");
       rules = next;
     },
-    helperSetup: (reason) => hostHelperSetup({ id: "x", url: "u" }, reason),
+    helperSetup: (reason) => hostHelperSetup({ id: "x", url: "u", windows: true }, reason),
     onChanged,
+    isEnabled: async () => featureOn,
     proxy: {
       set: async (next) => {
         calls.push("pac");
@@ -79,6 +81,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
   stored = undefined;
+  featureOn = true;
   local = new Map();
   rules = [];
   tabStore = {};
@@ -132,6 +135,35 @@ describe("host override service", () => {
     expect(pac).toContain("127.0.0.1:4000");
   });
 
+  it("offers a newer helper while the installed one keeps routing", async () => {
+    state = {
+      kind: "running",
+      report: { type: "report", id: 1, protocolVersion: 2, port: 4000, proxies: [] },
+    };
+    const hosts = service();
+    await hosts.setOverrides([staging]);
+    const status = await hosts.getStatus();
+    expect(status.helperSetup).toMatchObject({ outdated: true, stillWorks: true });
+    expect(pac).toContain("4000");
+  });
+
+  it("uses no route while the feature is off, and says so", async () => {
+    const hosts = service();
+    await hosts.setOverrides([staging]);
+    await hosts.setTabOverrides(11, [staging]);
+    featureOn = false;
+    await hosts.apply();
+    expect(pac).toBeUndefined();
+    expect(rules).toEqual([]);
+    expect(sync).toHaveBeenLastCalledWith(undefined);
+    expect((await hosts.getStatus()).problem).toMatch(/turned off in Settings/);
+    await expect(hosts.beforeTabLoads("d1")).resolves.toBeUndefined();
+    expect(stored).toEqual([staging]);
+    featureOn = true;
+    await hosts.apply();
+    expect(pac).toContain("app.acme.dev");
+  });
+
   it("explains what stands in the way", async () => {
     stored = [staging];
     const hosts = service();
@@ -139,7 +171,7 @@ describe("host override service", () => {
     expect((await hosts.getStatus()).problem).toMatch(/helper stopped.*has exited/);
     state = {
       kind: "running",
-      report: { type: "report", id: 1, protocolVersion: 2, proxies: [], error: "No port." },
+      report: { type: "report", id: 1, protocolVersion: 2, release: 1, proxies: [], error: "No port." },
     };
     expect((await hosts.getStatus()).problem).toBe("No port.");
     control = "controlled_by_other_extensions";
@@ -176,7 +208,7 @@ describe("routes of one tab", () => {
   const withCertificates = (installed: string[], missing: string[]): HostHelperState => ({
     kind: "running",
     report: {
-      ...{ type: "report", id: 1, protocolVersion: 2, port: 4000, proxies: [] },
+      ...{ type: "report", id: 1, protocolVersion: 2, release: 1, port: 4000, proxies: [] },
       certificates: { supported: true, installed, missing, unused: [] },
     },
   });

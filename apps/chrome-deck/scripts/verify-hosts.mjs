@@ -166,6 +166,10 @@ try {
   const send = (message) =>
     editor.evaluate(async (msg) => globalThis.chrome.runtime.sendMessage(msg), message);
   const status = () => send({ type: "getHostProxyStatus" });
+  // Off by default; the routes are only used while it is on.
+  await editor.evaluate(() =>
+    globalThis.chrome.storage.local.set({ displaySettings: { hosts: true } }),
+  );
   const shot = async (name) => {
     if (process.env.VERIFY_SHOTS) {
       await editor.screenshot({ path: path.join(process.env.VERIFY_SHOTS, `${name}.png`) });

@@ -26,7 +26,7 @@ import {
 import { tabBrowserId, tabBrowserIds } from "@browser-deck/deck/shared/types";
 import { folderFromChromeGroup } from "./tab-groups";
 
-export type SnapshotLabel = { tabId?: number; value: string };
+export type SnapshotLabel = { tabId?: number; deckId?: string; value: string };
 
 export type SnapshotLists = {
   /** `deckTabIds`: Deck tabs with no live tab here, answered with `domId`. */
@@ -66,9 +66,15 @@ export function withCustomLabels(tabs: TabInfo[], labels: SnapshotLabel[]): TabI
   const byId = new Map(
     labels.flatMap((row) => (row.tabId != null ? [[row.tabId, row.value] as const] : [])),
   );
+  const byDeckId = new Map(
+    labels.flatMap((row) => (row.deckId != null ? [[row.deckId, row.value] as const] : [])),
+  );
   return tabs.map((tab) => {
     // A Deck pin's own name wins over a per-Chrome-tab label.
-    const customLabel = tab.customLabel ?? (tab.id != null ? byId.get(tab.id) : undefined);
+    const customLabel =
+      tab.customLabel ??
+      (tab.id != null ? byId.get(tab.id) : undefined) ??
+      (tab.deckOwned === true && tab.domId ? byDeckId.get(tab.domId) : undefined);
     return customLabel ? { ...tab, customLabel } : tab;
   });
 }

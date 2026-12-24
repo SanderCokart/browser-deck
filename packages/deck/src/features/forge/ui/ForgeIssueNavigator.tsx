@@ -18,6 +18,7 @@ import type { ForgeKindCounts, ForgeKindFilter } from "../model/forge-filter";
 import { ForgeRowLine } from "./components/ForgeRowLine";
 import { PrefixHint } from "../../search/ui/components/PrefixHint";
 import { TabActions } from "../../search/ui/components/TabActions";
+import { isTodoRowAction } from "../../todos/ui/hooks/useRowDrag";
 import { TagChips } from "../../tags/ui/TagButton";
 import type { DisplaySettings } from "../../settings/model/display-settings";
 import { tabActionFlags } from "../../settings/model/complexity";
@@ -265,11 +266,19 @@ export function ForgeIssueNavigator({
         const timerOpen = tabId !== undefined && timerTabId === tabId;
         const light = tabId === undefined ? undefined : statuses.get(tabId);
         const isTodo = todos.has(tabId ?? -1);
+        const activate = (event: MouseEvent) => {
+          if (onListClick && !onListClick(entry, event)) {
+            event.preventDefault();
+            onSelect(entryIndex);
+            return;
+          }
+          onActivate(entry);
+        };
         return (
           <div
             key={`${entry.ref.url}:${entry.tab.id ?? entry.tab.domId ?? entry.title}`}
             class={cn(
-              "zs-row flex w-full max-w-full min-w-0 flex-col rounded-[var(--zen-radius)]",
+              "zs-row flex w-full max-w-full min-w-0 cursor-pointer flex-col rounded-[var(--zen-radius)] select-none",
               "[--zen-row-pad-y:var(--zen-issue-pad)]",
               statusRowClass(light, selected || picked),
               picked && "ring-1 ring-[var(--zs-hair)] ring-inset",
@@ -284,6 +293,10 @@ export function ForgeIssueNavigator({
             data-gap-pad=""
             ref={scrollIntoViewWhen(selected)}
             onContextMenu={(event) => onContextMenu(entry.tab, event)}
+            // The title is a button of its own; this is the space around it and the tags.
+            onClick={(event) => {
+              if (!isTodoRowAction(event.target)) activate(event);
+            }}
           >
             <ForgeRowLine
               tab={entry.tab}
@@ -294,14 +307,7 @@ export function ForgeIssueNavigator({
               showTimer={displaySettings?.timers !== false}
               todoDot={isTodo}
               unpinned={onPinUnpinnedForgeEntries !== undefined && !isPinnedTab(entry.tab)}
-              onActivate={(event) => {
-                if (onListClick && !onListClick(entry, event)) {
-                  event.preventDefault();
-                  onSelect(entryIndex);
-                  return;
-                }
-                onActivate(entry);
-              }}
+              onActivate={activate}
               onFocus={() => onSelect(entryIndex)}
               onFilterRef={onFilterRef}
             />
@@ -330,7 +336,10 @@ export function ForgeIssueNavigator({
               actions={displaySettings ? tabActionFlags(displaySettings) : undefined}
             />
             {timerOpen && displaySettings?.timers !== false && tabId !== undefined && (
-              <div class="px-[var(--zen-row-pad)] pb-[var(--zen-space-2)]">
+              <div
+                class="cursor-auto px-[var(--zen-row-pad)] pb-[var(--zen-space-2)]"
+                onClick={(event) => event.stopPropagation()}
+              >
                 <TimerForm
                   compact
                   timer={timer}

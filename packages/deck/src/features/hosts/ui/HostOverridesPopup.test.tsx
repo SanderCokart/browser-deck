@@ -29,6 +29,7 @@ const setup = {
   downloadUrl: "chrome-extension://x/helper.mjs",
   fileName: "helper.mjs",
   command: "node helper.mjs install x",
+  extensionId: "x",
 };
 let report: HostProxyReport;
 let tabRoutes: TabHostOverrides[];
@@ -116,6 +117,27 @@ describe("the HTTPS helper setup", () => {
     click("Connect");
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(browser.storage.local.set).toHaveBeenCalledWith({ reopenHostOverrides: true });
+  });
+
+  it("offers an update for a helper that still works", async () => {
+    report = {
+      ...{
+        logPath: "",
+        proxies: [{ ip: "10.0.0.12", port: 1, routed: 0, connected: 0, open: 0, lastError: "" }],
+      },
+      helperSetup: { ...setup, outdated: true, stillWorks: true },
+    };
+    const { root } = mount();
+    await vi.waitFor(() => expect(root.textContent).toContain("A newer helper is available."));
+    expect(root.textContent).toContain("Proxy running");
+    const field = root.querySelector<HTMLInputElement>("details input")!;
+    field.value = "F:\\Downloads";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(root.querySelector("code.block")!.textContent).toBe(
+        'node "F:\\Downloads\\helper.mjs" install x',
+      ),
+    );
   });
 
   it("moves to its own window from the overlay", async () => {

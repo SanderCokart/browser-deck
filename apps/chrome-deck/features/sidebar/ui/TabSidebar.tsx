@@ -23,6 +23,7 @@ import {
   targetListContextMenu,
   type ListSelection,
 } from "@browser-deck/deck/features/search/model/list-multi-select";
+import { useDisplaySettings } from "@browser-deck/deck/features/search/ui/hooks/useDisplaySettings";
 import { bookmarkTabs } from "@browser-deck/deck/features/search/model/bookmark-tabs";
 import {
   dropPlan,
@@ -35,10 +36,13 @@ import { EmojiPicker } from "./EmojiPicker";
 import { chromeFaviconUrl } from "@/features/deck-state/background/snapshot";
 import { TimerCountdown } from "@browser-deck/deck/features/timers/ui/TimerCountdown";
 import {
+  isLoadedTab,
   isPinnedTab,
   itemKey,
   splitTabKeys,
   tabKey,
+  tabKeys,
+  tabLinks,
   tabRef,
   type TabKey,
   type TabTimer,
@@ -90,6 +94,7 @@ function rowKey(tab: TabInfo): TabKey | undefined {
 
 export function TabSidebar() {
   const theme = useResolvedTheme("system");
+  const { displaySettings } = useDisplaySettings();
   const [tabs, setTabs] = useState<TabInfo[]>([]);
   /** Live countdowns on the rows, as Zen shows them in its tab labels. */
   const [timers, setTimers] = useState<Map<TabKey, TabTimer>>(new Map());
@@ -376,6 +381,10 @@ export function TabSidebar() {
       .getCurrent()
       .then((window) => browser.tabs.create({ windowId: window.id, active: true }))
       .catch(warn("could not open a New Tab"));
+  };
+
+  const copyLinks = (picked: readonly TabInfo[]) => {
+    void navigator.clipboard.writeText(tabLinks(picked)).catch(warn("could not copy the links"));
   };
 
   /** Bookmark asks for a folder name first, like New folder does. */
@@ -972,7 +981,7 @@ export function TabSidebar() {
             todos: true,
             timers: true,
             statusColors: true,
-            hosts: true,
+            hosts: displaySettings.hosts,
             rename: true,
             reload: true,
             deckFolders: true,
@@ -1038,6 +1047,10 @@ export function TabSidebar() {
             const url = menu.tab.url;
             setMenu(null);
             void navigator.clipboard.writeText(url).catch(warn("could not copy the link"));
+          }}
+          onCopyLinks={(picked) => {
+            setMenu(null);
+            copyLinks(picked);
           }}
           pickedTabs={menu.pickedTabs}
           onCloseTab={() => {
@@ -1200,9 +1213,9 @@ export function TabSidebar() {
             });
           }}
           onUnloadAll={(picked) => {
-            const tabIds = picked.flatMap((tab) => (tab.id != null ? [tab.id] : []));
-            if (tabIds.length === 0) return;
-            void sendExtensionMessage({ type: "sleepTabs", tabIds }).catch(
+            const keys = tabKeys(picked.filter(isLoadedTab));
+            if (keys.length === 0) return;
+            void sendExtensionMessage({ type: "sleepTabs", ...splitTabKeys(keys) }).catch(
               warn("could not unload the folder's tabs"),
             );
           }}
@@ -1221,7 +1234,7 @@ export function TabSidebar() {
         <SidebarMenu
           menu={menu}
           canReload={selectedTabs.some((tab) => tab.id != null || Boolean(tab.domId))}
-          canBookmark={selectedTabs.some((tab) => Boolean(tab.url))}
+          hasLinks={tabLinks(selectedTabs) !== ""}
           onDone={() => setMenu(null)}
           onCloseSidebar={() => window.close()}
           onNewTab={newTab}
@@ -1229,6 +1242,7 @@ export function TabSidebar() {
           onReload={() => {
             void sendExtensionMessage(reloadRequest(selectedTabs)).catch(warn("could not reload"));
           }}
+          onCopyLinks={() => copyLinks(selectedTabs)}
           onBookmark={() => openBookmarkPrompt(selectedTabs)}
           onSelectAll={selectAllTabs}
           onReopen={() => void reopenClosedTab().catch(warn("could not reopen the closed tab"))}
@@ -1386,24 +1400,27 @@ function sameTarget(a: DropTarget | null, b: DropTarget): boolean {
 function SidebarMenu({
   menu,
   canReload,
-  canBookmark,
+  hasLinks,
   onDone,
   onCloseSidebar,
   onNewTab,
   onNewFolder,
   onReload,
+  onCopyLinks,
   onBookmark,
   onSelectAll,
   onReopen,
 }: {
   menu: Extract<Menu, { kind: "sidebar" }>;
   canReload: boolean;
-  canBookmark: boolean;
+  /** Whether a selected tab has an address to copy or bookmark. */
+  hasLinks: boolean;
   onDone: () => void;
   onCloseSidebar: () => void;
   onNewTab: () => void;
   onNewFolder: () => void;
   onReload: () => void;
+  onCopyLinks: () => void;
   onBookmark: () => void;
   onSelectAll: () => void;
   onReopen: () => void;
@@ -1446,8 +1463,17 @@ function SidebarMenu({
         Reload selected tabs
       </MenuButton>
       <MenuButton
+        icon={
+          <path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        }
+        disabled={!hasLinks}
+        onClick={act(onCopyLinks)}
+      >
+        Copy selected links
+      </MenuButton>
+      <MenuButton
         icon={<path d="M6 3h12v18l-6-4.5L6 21z" />}
-        disabled={!canBookmark}
+        disabled={!hasLinks}
         onClick={act(onBookmark)}
       >
         Bookmark selected tabs
@@ -1524,7 +1550,7 @@ function FolderMenu({
       </MenuButton>
       <MenuButton
         icon={<path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3" />}
-        disabled={!tabs.some((tab) => tab.id != null)}
+        disabled={!tabs.some(isLoadedTab)}
         onClick={act(() => onUnloadAll(tabs))}
       >
         Unload all tabs

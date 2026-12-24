@@ -3,8 +3,15 @@
 Investigated 2026-12-24 on `feature/chrome-host-overrides` at `2fb9265`.
 No product code was changed for it. Only the per-tab prototype ran in a browser (results in A).
 
-**Since then (2026-12-24):** option 1 is built: per-tab routes, tagging, certificates,
-the menu, and B1, B2, C1 and C4. The rest of B and C is still open. Overview: `.agents/handoff.md`.
+**Since then (2026-12-24):** everything below is fixed, except MCP host overrides,
+which stay unsupported. The text is kept as it was found. Two corrections:
+
+- **C10 was not real.** _Ran:_ Chromium 156 opened about 150 connections to one proxy
+  port, not 32, so nothing was changed.
+- **C7** is fixed in Chrome Deck only. Zen Deck still routes with the feature off.
+
+Bookmark tab works again: its permission is back, which 1.0.0 also had. Overview:
+`.agents/handoff.md`.
 
 **Labels.** _Source_ = read in the linked docs or Chromium source. _Code_ = read in
 this repo. _Ran_ = tried on this Windows PC. _Assumed_ = needs the prototype.

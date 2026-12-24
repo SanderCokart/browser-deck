@@ -1,7 +1,4 @@
-import { isUsableTabId } from "@browser-deck/deck/shared/types";
 import { formatError } from "@browser-deck/deck/shared/log";
-
-let settingsPopupWindowId: number | undefined;
 
 /**
  * Wide enough for the page at its full width, with both module columns: the
@@ -11,39 +8,33 @@ let settingsPopupWindowId: number | undefined;
 const SETTINGS_POPUP_WIDTH = 940;
 const SETTINGS_POPUP_HEIGHT = 820;
 
-export function forgetSettingsPopupWindow(windowId: number): void {
-  if (windowId === settingsPopupWindowId) {
-    settingsPopupWindowId = undefined;
-  }
+/** Asked from Chrome each time: the worker forgets what it opened when it sleeps. */
+async function openWindowId(page: string): Promise<number | undefined> {
+  const [tab] = await browser.tabs.query({ url: `${page}*`, windowType: "popup" });
+  return tab?.windowId;
 }
 
 export async function openSettingsPopup(): Promise<void> {
-  if (isUsableTabId(settingsPopupWindowId)) {
-    try {
-      await browser.windows.update(settingsPopupWindowId, {
+  // settings.html, not options.html: Chrome's options_ui would otherwise
+  // open a tiny embedded dialog instead of this sized popup window.
+  const page = browser.runtime.getURL("/settings.html");
+  try {
+    const open = await openWindowId(page);
+    if (open !== undefined) {
+      await browser.windows.update(open, {
         focused: true,
         width: SETTINGS_POPUP_WIDTH,
         height: SETTINGS_POPUP_HEIGHT,
       });
       return;
-    } catch {
-      settingsPopupWindowId = undefined;
     }
-  }
-
-  try {
-    // settings.html, not options.html: Chrome's options_ui would otherwise
-    // open a tiny embedded dialog instead of this sized popup window.
-    const popupWindow = await browser.windows.create({
-      url: browser.runtime.getURL("/settings.html"),
+    await browser.windows.create({
+      url: page,
       type: "popup",
       focused: true,
       width: SETTINGS_POPUP_WIDTH,
       height: SETTINGS_POPUP_HEIGHT,
     });
-    if (isUsableTabId(popupWindow?.id)) {
-      settingsPopupWindowId = popupWindow.id;
-    }
   } catch (error) {
     console.error("[chrome-deck] Could not open settings popup:", formatError(error));
   }

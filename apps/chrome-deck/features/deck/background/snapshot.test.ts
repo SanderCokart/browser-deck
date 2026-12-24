@@ -197,3 +197,12 @@ describe("createSnapshotComposer", () => {
     await expect(snapshot.getTodos([4])).resolves.toEqual([{ tabId: 4, status: "todo" }]);
   });
 });
+
+it("keeps the name of a Deck tab that is not live in this window", () => {
+  const unloaded = { ...toTabInfo({ windowId: 1, url: "https://x.test/" }), domId: "d1" };
+  const labels = [{ deckId: "d1", value: "ISSUE-7" }];
+  expect(withCustomLabels([{ ...unloaded, deckOwned: true }], labels)[0]?.customLabel).toBe(
+    "ISSUE-7",
+  );
+  expect(withCustomLabels([unloaded], labels)[0]?.customLabel).toBeUndefined();
+});

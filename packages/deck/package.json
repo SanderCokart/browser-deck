@@ -25,6 +25,7 @@
     "./features/forge/ui/components/ForgeRowLine": "./src/features/forge/ui/components/ForgeRowLine.tsx",
     "./features/forge/ui/components/OrganizeForgeMenu": "./src/features/forge/ui/components/OrganizeForgeMenu.tsx",
     "./features/forge/ui/useForgeCollapse": "./src/features/forge/ui/useForgeCollapse.ts",
+    "./features/hosts/model/helper-command": "./src/features/hosts/model/helper-command.ts",
     "./features/hosts/model/host-override": "./src/features/hosts/model/host-override.ts",
     "./features/hosts/model/hosts-file": "./src/features/hosts/model/hosts-file.ts",
     "./features/hosts/model/other-tabs": "./src/features/hosts/model/other-tabs.ts",

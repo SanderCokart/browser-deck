@@ -556,6 +556,7 @@ describe("TabContextMenu", () => {
     });
     const deckTab: TabInfo = { ...tab, domId: "deck-1" };
     const other: TabInfo = { ...tab, id: 2, title: "Second", domId: "deck-2" };
+    const onCopyLinks = vi.fn();
     const onReloadTabs = vi.fn();
     const onBookmarkTabs = vi.fn();
     const onMoveTabsToFolder = vi.fn();
@@ -570,7 +571,7 @@ describe("TabContextMenu", () => {
         isTodo={false}
         actions={{
           todos: false,
-          copyLink: false,
+          copyLink: true,
           timers: false,
           statusColors: false,
           hosts: false,
@@ -578,6 +579,7 @@ describe("TabContextMenu", () => {
         pickedTabs={[deckTab, other]}
         onRename={vi.fn()}
         onCopyLink={vi.fn()}
+        onCopyLinks={onCopyLinks}
         onOpenTimer={vi.fn()}
         onOpenHostOverrides={vi.fn()}
         onSetTodo={vi.fn()}
@@ -599,6 +601,10 @@ describe("TabContextMenu", () => {
     const menu = root.querySelector("[data-testid='zen-tab-context-menu']")!;
     (menu.querySelector("[data-testid='zen-reload-tabs-menu']") as HTMLButtonElement).click();
     expect(onReloadTabs).toHaveBeenCalledWith([deckTab, other]);
+    const copy = menu.querySelector<HTMLButtonElement>("[data-testid='zen-copy-links-menu']")!;
+    expect(copy.textContent).toContain("Copy 2 links");
+    copy.click();
+    expect(onCopyLinks).toHaveBeenCalledWith([deckTab, other]);
     (menu.querySelector("[data-testid='zen-bookmark-tabs-menu']") as HTMLButtonElement).click();
     expect(onBookmarkTabs).toHaveBeenCalledWith([deckTab, other]);
     [...menu.querySelectorAll("[role='menuitem']")]

@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-23 — replaces earlier entries; git history is the log.
+Updated 2026-12-24 — replaces earlier entries; git history is the log.
 Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
 
 ## State
@@ -18,6 +18,10 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   and `v5.6.1` into the monorepo. Checked live: 5.6.0 and 5.6.1 update
   rules both pick 5.7.0; `releases/latest/download/zen-deck-mcp.mjs` serves
   5.7.0's server.
+- **`feature/monorepo` is ahead of `main`** (pushed 2026-12-24): the 1.0.1 store
+  work, host overrides, Reuse tab, the bug sweep, copying several links,
+  dimmed unloaded issue rows, and the toolbar button that opens Settings.
+  The user tests this branch before it goes to `main`.
 - **`main` is the monorepo now** (fast-forwarded from `50e71da`). Keep
   `main` and `feature/monorepo` in step until the branch is retired.
 - **README release links:** GitHub's release search also matches notes,
@@ -60,15 +64,20 @@ bridge protocol is unchanged (1).
   source. `verify:host-tabs` covers the rest with checks off and passes.
 - Certificates are Windows only: macOS and Linux need their own
   `SystemTrust` in `apps/chrome-host-helper/src/system-trust.ts`.
-- Other open bugs found: `.agents/chrome-host-overrides-findings.md` (B3-B8,
-  C2, C3, C5-C10). The user wants them fixed in one sweep.
+- **Bug sweep done (2026-12-24):** B3-B8, C2, C3, C5-C9 and Bookmark tab from
+  `.agents/chrome-host-overrides-findings.md`. C10 was not real. Not swept:
+  MCP host overrides, and `verify:hosts` on Windows (it would write to the
+  registry).
+- Raise `HOST_HELPER_RELEASE` when the helper changes and its messages do not.
+- Turning the `hosts` setting off stops the routes in Chrome Deck. In Zen Deck
+  it still only hides them.
 - Bump `HOST_HELPER_PROTOCOL_VERSION` when a message changes: the editor then
   asks users to install the new helper.
 - Not in release notes yet: it is a feature, so decide 1.0.1 or 1.1.0.
 - README screenshots do not show the ⇄ button yet (`CHROME_BASE` in
   `screenshots/scenes.ts` keeps `hosts` off).
-- Next: the user tries one-tab routes on Windows, then the bug sweep, macOS,
-  then the notes. The tracked `chrome-deck/` beta build was not refreshed: run
+- Next: the user confirms the certificate on Windows, then macOS, then the
+  notes. The tracked `chrome-deck/` beta build was not refreshed: run
   `pnpm build:chrome-beta`.
 
 ## Reuse tab in Chrome Deck (2026-12-24)

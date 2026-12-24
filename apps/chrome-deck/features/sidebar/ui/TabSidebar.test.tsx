@@ -94,6 +94,10 @@ async function mount(tabs: TabInfo[], timers: unknown[] = []) {
           removeListener: vi.fn(),
         },
       },
+      storage: {
+        local: { get: async () => ({ displaySettings: { hosts: true } }) },
+        onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
+      },
       windows: {
         getCurrent: async () => ({ id: 1 }),
       },
@@ -840,6 +844,7 @@ describe("TabSidebar", () => {
       "New tab",
       "New folder",
       "Reload selected tabs",
+      "Copy selected links",
       "Bookmark selected tabs",
       "Select all tabs",
       "Reopen closed tab",
@@ -874,6 +879,12 @@ describe("TabSidebar", () => {
     await openSidebarMenu(root);
     await act(async () => menuItem(root, "Reload selected tabs").click());
     expect(sent).toContainEqual(expect.objectContaining({ type: "reloadTabs", tabIds: [7, 8] }));
+
+    const writeText = vi.fn(async (_text: string) => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    await openSidebarMenu(root);
+    await act(async () => menuItem(root, "Copy selected links").click());
+    expect(writeText).toHaveBeenCalledWith("https://x.test/n1\nhttps://x.test/n2");
 
     await openSidebarMenu(root);
     await act(async () => menuItem(root, "Bookmark selected tabs").click());
@@ -1050,6 +1061,24 @@ describe("TabSidebar", () => {
     expect(sent).toContainEqual(
       expect.objectContaining({ type: "moveDeckTabsToFolder", ids: ["n1", "n2"], folderId: "f-new" }),
     );
+  });
+
+  it("folder menu: unloads tabs that are open in another window too", async () => {
+    const { root, sent } = await mount([
+      row("pf1", { pinned: true, folderId: "f1", loaded: true, deckOwned: true }),
+      row("pf2", { pinned: true, folderId: "f1", loaded: false, deckOwned: true }),
+    ]);
+    await act(async () => {
+      root
+        .querySelector<HTMLElement>(".cd-folder-head")!
+        .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    const unload = [...root.querySelectorAll<HTMLButtonElement>("[role='menuitem']")].find(
+      (el) => el.textContent?.trim() === "Unload all tabs",
+    )!;
+    expect(unload.disabled).toBe(false);
+    await act(async () => unload.click());
+    expect(sent).toContainEqual({ type: "sleepTabs", tabIds: [], deckTabIds: ["pf1"] });
   });
 
   it("folder menu: select all in folder, unload all tabs, delete all tabs", async () => {

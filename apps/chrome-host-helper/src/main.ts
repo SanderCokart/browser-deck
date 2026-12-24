@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,8 +14,13 @@ const USAGE = `TabDeck host helper: lets host overrides cover HTTPS sites.
   node <this file> install <extension id>   set it up for your user account
   node <this file> uninstall                remove it again
 
-Chrome starts it by itself while a host override is on. For a browser started
-with its own --user-data-dir, add --user-data-dir=<folder>.`;
+Chrome starts it by itself while a host override is on.${
+  // On Windows every browser looks in the registry, whatever its folder.
+  process.platform === "win32"
+    ? ""
+    : ` For a browser started
+with its own --user-data-dir, add --user-data-dir=<folder>.`
+}`;
 
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
@@ -26,7 +32,8 @@ async function main(): Promise<void> {
     platform: process.platform,
     home: homedir(),
     env: process.env,
-    node: process.execPath,
+    // Version managers such as fnm run it through a link that is gone after the terminal closes.
+    node: realpathSync(process.execPath),
     userDataDir: values["user-data-dir"],
   };
   const certificates = new CertificateStore(

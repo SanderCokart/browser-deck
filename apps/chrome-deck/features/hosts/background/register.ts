@@ -1,3 +1,4 @@
+import { readDisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
 import { formatError } from "@browser-deck/deck/shared/log";
 import { HOST_HELPER_REOPEN_KEY } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
 import {
@@ -11,12 +12,13 @@ import {
   setDeckTabHooks,
 } from "@/features/deck-state/background/register";
 import { HOST_HELPER_FILE, hostHelperSetup } from "../model/helper-setup";
-import { createHostHelper } from "./host-helper";
+import { createHostHelper, registerHostHelperRetry } from "./host-helper";
 import { createHostOverrideService } from "./host-override-service";
 import { openHostOverridesPopup } from "./popup";
 
 export const hostOverrides = createHostOverrideService({
   helper: createHostHelper({ onLost: applyHostOverrides }),
+  isEnabled: async () => (await readDisplaySettings()).hosts,
   tabValues: tabValueHub.of("hostOverrides", hostOverrideListSchema),
   helperSetup: (reason) =>
     hostHelperSetup(
@@ -24,6 +26,7 @@ export const hostOverrides = createHostOverrideService({
         id: browser.runtime.id,
         // WXT's typed paths do not know files that a build hook adds.
         url: new URL(HOST_HELPER_FILE, browser.runtime.getURL("/")).href,
+        windows: navigator.userAgent.includes("Windows"),
       },
       reason,
     ),
@@ -79,6 +82,14 @@ function checkRoutedTabs(): void {
 
 /** Applies the saved routes at worker start, and with Chrome so the helper starts along. */
 export function registerHostOverrides(): void {
+  registerHostHelperRetry();
+  browser.storage.onChanged.addListener((changes, area) => {
+    const change = area === "local" ? changes.displaySettings : undefined;
+    const isOn = (value: unknown) => (value as { hosts?: unknown } | undefined)?.hosts === true;
+    if (change && isOn(change.oldValue) !== isOn(change.newValue)) {
+      applyHostOverrides();
+    }
+  });
   browser.runtime.onStartup.addListener(() => {
     void reloadRestoredTabs().catch((error: unknown) => {
       console.error("[chrome-deck] Could not reload routed tabs:", formatError(error));

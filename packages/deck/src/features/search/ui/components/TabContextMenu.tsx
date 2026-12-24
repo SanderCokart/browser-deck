@@ -73,6 +73,8 @@ export interface TabContextMenuProps {
   actions?: TabContextMenuActions;
   onRename: () => void;
   onCopyLink: () => void;
+  /** Copies the addresses of a picked set, one per line. */
+  onCopyLinks?: (tabs: readonly TabInfo[]) => void;
   onOpenTimer: (tabId: TabKey) => void;
   /** Set when the tab has a timer: shows Remove timer. */
   onClearTimer?: (tabId: TabKey) => void;
@@ -123,6 +125,15 @@ const itemClass = "zs-hardware-menu-item w-full";
 /** A status color in the menu's row of buttons, with no written label. */
 const statusButtonClass = "zs-hardware-menu-item flex-1";
 
+function CopyLinkIcon() {
+  return (
+    <MenuIcon>
+      <path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </MenuIcon>
+  );
+}
+
 function MenuIcon({ children }: { children: ComponentChildren }) {
   return (
     <svg class="zen-icon size-[var(--zen-icon-md)] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -145,6 +156,7 @@ export function TabContextMenu({
   actions = {},
   onRename,
   onCopyLink,
+  onCopyLinks,
   onOpenTimer,
   onClearTimer,
   onOpenHostOverrides,
@@ -201,7 +213,7 @@ export function TabContextMenu({
   /** Bulk sets for the pick-wide items: only tabs those actions can touch. */
   const toReload =
     bulk?.filter((item) => tabBrowserId(item) !== undefined || Boolean(item.domId)) ?? [];
-  const toBookmark = bulk?.filter((item) => Boolean(item.url)) ?? [];
+  const withLink = bulk?.filter((item) => Boolean(item.url)) ?? [];
   const bulkCanMove =
     bulk !== undefined &&
     onMoveTabsToFolder !== undefined &&
@@ -353,18 +365,30 @@ export function TabContextMenu({
           Reload {pluralize(toReload.length, "tab")}
         </button>
       )}
-      {bulk && onBookmarkTabs && toBookmark.length > 0 && (
+      {bulk && onCopyLinks && showCopy && withLink.length > 0 && (
+        <button
+          type="button"
+          class={itemClass}
+          role="menuitem"
+          data-testid="zen-copy-links-menu"
+          onClick={() => onCopyLinks(withLink)}
+        >
+          <CopyLinkIcon />
+          Copy {pluralize(withLink.length, "link")}
+        </button>
+      )}
+      {bulk && onBookmarkTabs && withLink.length > 0 && (
         <button
           type="button"
           class={itemClass}
           role="menuitem"
           data-testid="zen-bookmark-tabs-menu"
-          onClick={() => onBookmarkTabs(toBookmark)}
+          onClick={() => onBookmarkTabs(withLink)}
         >
           <MenuIcon>
             <path d="M6 3h12v18l-6-4.5L6 21z" />
           </MenuIcon>
-          Bookmark {pluralize(toBookmark.length, "tab")}
+          Bookmark {pluralize(withLink.length, "tab")}
         </button>
       )}
       {!bulk && <div class="zs-hardware-menu-separator" role="separator" />}
@@ -416,10 +440,7 @@ export function TabContextMenu({
           data-testid="zen-copy-link-menu"
           onClick={onCopyLink}
         >
-          <MenuIcon>
-            <path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-          </MenuIcon>
+          <CopyLinkIcon />
           Copy link
         </button>
       )}

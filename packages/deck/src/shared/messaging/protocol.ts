@@ -188,12 +188,16 @@ export const hostProxyStatusSchema = v.object({
 export const hostHelperSetupSchema = v.object({
   /** An older helper is installed and has to be replaced. */
   outdated: v.boolean(),
+  /** That older helper still routes everything, so replacing it can wait. */
+  stillWorks: v.optional(v.boolean()),
   /** The permission is granted, but the running extension only gets to use it after a restart. */
   needsRestart: v.boolean(),
   downloadUrl: v.string(),
   fileName: v.string(),
   /** Installs the downloaded file; works in PowerShell and in a macOS or Linux shell. */
   command: v.string(),
+  /** The extension the helper is installed for, to build the command for another folder. */
+  extensionId: v.string(),
 });
 
 /**

@@ -135,9 +135,9 @@ is planned.
    Deck 1.0.0: the commands were renamed to fix their order, and Chrome
    keeps keys by command, so every shortcut is blank after the update,
    suggested ones included. Set them all once more.
-3. **Pin the toolbar icon** (optional, recommended): on `chrome://` pages and
-   the Web Store, where the overlay cannot be injected, `Alt+F` falls back to
-   the toolbar popup hanging from this icon.
+3. **Pin the toolbar icon** (optional, recommended): clicking it opens
+   Settings. On `chrome://` pages and the Web Store, where the overlay cannot
+   be injected, `Alt+F` opens the search under this icon.
 
 4. **Leave Chrome's tabs behind.** See
    [Make Deck your tab list](#make-deck-your-tab-list) below.
@@ -377,7 +377,8 @@ space shows that space's pick and keeps the other one's unseen:
 Each row, folder head, space icon and empty stretch of panel has its own
 right-click menu (see [The tab menu](#the-tab-menu)). The background menu
 (right-click dead space) closes the sidebar, creates tabs and folders on
-whichever side of the divider you clicked, reloads or bookmarks the pick,
+whichever side of the divider you clicked, reloads, bookmarks or copies the
+links of the pick,
 selects all, and **Reopens** the last tab closed for good — Deck keeps its
 own stack, unloaded tabs included, where Chrome's session restore never
 knew them.
@@ -717,7 +718,8 @@ panel — and one menu gathers everything about the tab:
   URL** and **Replace pinned URL with current**
 
 Right-clicking a picked row keeps the pick: the menu then acts on every
-picked tab at once (bulk Pin/Unpin, Close, Reload, Bookmark, Move).
+picked tab at once (bulk Pin/Unpin, Close, Reload, Copy links, Bookmark,
+Move). **Copy links** puts one address per line on the clipboard.
 
 <p align="center">
   <picture>
@@ -775,8 +777,8 @@ Where Chrome blocks extension pages from being injected — `chrome://`
 pages, the Web Store, the stock New Tab page when Deck's override is not in
 play — the same search opens as the toolbar popup, anchored to the pinned
 toolbar icon. Chrome caps action popups at 800×600, so it is the compact
-form of the search (tabs only, no issue columns); clicking the toolbar
-button opens it there too. Incognito gets the popup as well, once the
+form of the search (tabs only, no issue columns). Only `Alt+F` opens it:
+clicking the toolbar button opens [Settings](#settings). Incognito gets the popup as well, once the
 extension is allowed in incognito windows.
 
 <p align="center">
@@ -786,8 +788,7 @@ extension is allowed in incognito windows.
 ### Settings
 
 Every option in this guide lives in Settings. Open it by clicking the
-gear at the right of the search field, from the toolbar button's popup, or
-in `chrome://extensions` → Chrome Deck → **Options**. Changes apply as you
+toolbar button or the gear at the right of the search field, or in `chrome://extensions` → Chrome Deck → **Options**. Changes apply as you
 make them, with no save button.
 
 <p align="center">
@@ -932,13 +933,16 @@ opens the connection. The editor walks you through it while a route is on:
 
 1. **Allow and download**: Chrome asks to let TabDeck talk to the helper.
 2. Run the shown command in a terminal (PowerShell on Windows). It needs
-   [Node.js](https://nodejs.org) 20 or newer, but no admin rights.
+   [Node.js](https://nodejs.org) 20 or newer, but no admin rights. If you
+   saved the file outside your Downloads folder, fill in where it is and the
+   command changes with it.
 3. **Connect**: TabDeck restarts once and the editor says **Proxy running**.
 
 From then on Chrome starts the helper by itself while a route is on and stops
 it when the last one is off or Chrome quits. It has nothing to do with AI
 agents. To remove it, run the downloaded file with `uninstall` instead of
-`install <id>`.
+`install <id>`. When a TabDeck update brings a newer helper, the editor offers
+it; your routes keep working with the old one until you install it.
 
 **One tab or all tabs.** A route is for **Only this tab** or for all tabs, so
 one tab can show staging while another shows production. A tab keeps its own
@@ -972,6 +976,8 @@ Good to know:
 - **Some dev servers need the helper for `http://` too.** Without it, a server
   is asked for the whole address, which nginx handles but Vite does
   not: its scripts do not load. WebSockets need the helper as well.
+- **Turning Host overrides off in Settings stops every route.** They are kept
+  and work again once you turn it back on.
 - **While a route is on, Deck decides Chrome's proxy.** Hosts you did not
   route connect directly, so a company or system proxy is skipped until every
   route is off. If another extension controls the proxy, the editor says so.
