@@ -35,6 +35,17 @@ describe("the side panel's order in the search", () => {
     ]);
   });
 
+  it("lists a folder's own tabs before its sub-folder's, as they are drawn", () => {
+    const outer = { id: "A", name: "A" };
+    const nested: SearchItem[] = [
+      tab("deep", { pinned: true, folderId: "B", folderPath: [outer, { id: "B", name: "B" }] }),
+      tab("other", { pinned: true, ...inFolder("C") }),
+      tab("own", { pinned: true, folderId: "A", folderPath: [outer] }),
+    ];
+    expect(names(inSectionOrder(nested, true))).toEqual(["own", "deep", "other"]);
+    expect(names(inSectionOrder(nested, true, false))).toEqual(["deep", "own", "other"]);
+  });
+
   it("splits the groups into the same sections", () => {
     const sections = tabSections(groupSearchItems(inSectionOrder(items, true)));
     const ids = (tabs: readonly TabInfo[]) => tabs.map((entry) => entry.domId);

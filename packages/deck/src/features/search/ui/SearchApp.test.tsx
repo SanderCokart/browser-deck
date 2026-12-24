@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSearchSessionCache, SearchApp } from "./SearchApp";
+import { BasicSpaceMenu } from "../../spaces/ui/BasicSpaceMenu";
 import { SpaceMenu } from "../../spaces/ui/SpaceMenu";
 import { DEFAULT_DISPLAY_SETTINGS } from "../../settings/model/display-settings";
 import {
@@ -769,7 +770,7 @@ describe("SearchApp", () => {
     root.remove();
   });
 
-  it("keeps spaces and essential tabs above the current folder tab", async () => {
+  it("keeps essential tabs above the current folder tab, and the spaces at the foot", async () => {
     const mixedTabs = [
       {
         ...tabs[0],
@@ -790,17 +791,13 @@ describe("SearchApp", () => {
     await vi.waitFor(() => expect(root.textContent).toContain("Projects"));
     const sectionOrder = [...root.querySelectorAll("[data-testid]")].flatMap((node) => {
       const testId = node.getAttribute("data-testid");
-      return testId === "zen-space-section" ||
-        testId === "zen-essential-section" ||
+      return testId === "zen-space-bar" ||
+        testId === "zen-essential-grid" ||
         testId === "zen-folder-section"
         ? [testId]
         : [];
     });
-    expect(sectionOrder).toEqual([
-      "zen-space-section",
-      "zen-essential-section",
-      "zen-folder-section",
-    ]);
+    expect(sectionOrder).toEqual(["zen-essential-grid", "zen-folder-section", "zen-space-bar"]);
     expect(root.querySelector("[data-selected='true']")?.textContent).toContain("First tab");
 
     render(null, root);
@@ -824,8 +821,8 @@ describe("SearchApp", () => {
     await vi.waitFor(() => expect(root.textContent).toContain("Regular tab"));
     expect(root.textContent).not.toContain("Pinned mail");
     expect(root.textContent).not.toContain("Work");
-    expect(root.querySelector("[data-testid='zen-space-section']")).toBeNull();
-    expect(root.querySelector("[data-testid='zen-essential-section']")).toBeNull();
+    expect(root.querySelector("[data-testid='zen-space-bar']")).toBeNull();
+    expect(root.querySelector("[data-testid='zen-essential-grid']")).toBeNull();
 
     const input = root.querySelector<HTMLInputElement>("[data-testid='zen-search-input']")!;
     input.value = "Pinned";
@@ -845,17 +842,16 @@ describe("SearchApp", () => {
       { id: "space-a", name: "Work", isActive: false },
     ]);
 
-    await vi.waitFor(() => expect(root.textContent).toContain("Pinned mail"));
-    expect(root.textContent).toContain("Regular tab");
+    await vi.waitFor(() => expect(root.textContent).toContain("Regular tab"));
     expect(root.textContent).not.toContain("Work");
-    expect(root.querySelector("[data-testid='zen-essential-section']")).toBeTruthy();
-    expect(root.querySelector("[data-testid='zen-space-section']")).toBeNull();
+    expect(root.querySelector("[data-essential][title='Pinned mail']")).toBeTruthy();
+    expect(root.querySelector("[data-testid='zen-space-bar']")).toBeNull();
 
     render(null, root);
     root.remove();
   });
 
-  it("keeps the host off essential tiles so the title can use the row", async () => {
+  it("shows an essential as a tile with its name as the tooltip", async () => {
     const mixedTabs = [
       {
         ...tabs[0],
@@ -873,14 +869,12 @@ describe("SearchApp", () => {
     ];
     const { root } = mountSearchApp(vi.fn(), mixedTabs, "overlay");
 
-    await vi.waitFor(() => expect(root.textContent).toContain("Substack"));
+    await vi.waitFor(() => expect(root.textContent).toContain("Regular tab"));
     const grid = root.querySelector("[data-testid='zen-essential-grid']");
-    expect(grid?.classList.contains("zs-essential-grid")).toBe(true);
-    const tile = grid?.querySelector("[data-testid='zen-search-item']");
+    const tile = grid?.querySelector<HTMLElement>("[data-testid='zen-search-item']");
     expect(tile?.getAttribute("data-essential")).toBe("true");
-    expect(tile?.textContent).toContain("Substack");
-    expect(tile?.textContent).not.toContain("Work");
-    expect(tile?.textContent).not.toContain("substack.com");
+    expect(tile?.title).toBe("Substack");
+    expect(tile?.textContent).toBe("S");
 
     render(null, root);
     root.remove();
@@ -898,11 +892,7 @@ describe("SearchApp", () => {
     await vi.waitFor(() => expect(root.textContent).toContain("Projects"));
     const section = root.querySelector("[data-testid='zen-folder-section']");
     expect(section?.textContent).toContain("First tab");
-    const badge = section?.querySelector("[data-testid='zen-pin-badge']");
-    expect(badge).toBeTruthy();
-    expect(badge?.getAttribute("width")).toBe("16");
-    expect(badge?.getAttribute("height")).toBe("16");
-    expect(root.querySelector("[data-testid='zen-essential-section']")).toBeNull();
+    expect(root.querySelector("[data-testid='zen-pinned-list']")).toBeNull();
     render(null, root);
     root.remove();
   });
@@ -1131,12 +1121,11 @@ describe("SearchApp", () => {
       tabs.map((tab) => ({ ...tab, essential: true })),
       "overlay",
     );
-    await vi.waitFor(() => expect(root.textContent).toContain("Second tab"));
-    const [current, other] = root.querySelectorAll<HTMLElement>("[data-essential]");
+    await vi.waitFor(() => expect(root.querySelectorAll("[data-essential]")).toHaveLength(2));
+    const [current] = root.querySelectorAll<HTMLElement>("[data-essential]");
     expect(current!.dataset.current).toBe("true");
     // A shadow class of its own would hide the ring.
     expect(current!.className).not.toMatch(/shadow-|ring-/);
-    expect(other!.className).toMatch(/shadow-/);
   });
 
   it("marks the current tab in the tab list, and no other row", async () => {
@@ -1426,6 +1415,110 @@ describe("SearchApp", () => {
     root.remove();
   });
 
+  describe("Zen's own tabs in the side panel's layout", () => {
+    const row = (id: number, domId: string, extra: Partial<TabInfo> = {}): Partial<TabInfo> => ({
+      ...{ id, domId, title: `Tab ${domId}`, url: `https://${domId}.example/`, windowId: 1 },
+      ...{ favIconUrl: "", workspaceId: "work", workspaceName: "Work" },
+      ...extra,
+    });
+    const product = { id: "product", name: "Product" };
+    const infra = { id: "infra", name: "Infra" };
+    const zenTabs = [
+      row(1, "mail", { essential: true, pinned: true, workspaceId: "", workspaceName: "" }),
+      row(2, "deep", { pinned: true, folderId: "infra", folderPath: [product, infra] }),
+      row(3, "plan", { pinned: true, folderId: "product", folderPath: [product] }),
+      row(4, "pin", { pinned: true }),
+      row(5, "news", { active: true }),
+      row(6, "docs"),
+      row(7, "home", { workspaceId: "home", workspaceName: "Home" }),
+    ];
+    const zenSpaces = [
+      { id: "work", name: "Work", isActive: true },
+      { id: "home", name: "Home", isActive: false },
+    ];
+    const listed = (root: HTMLElement) =>
+      [...root.querySelectorAll<HTMLElement>("[data-testid='zen-search-item']")].map(
+        (item) => item.dataset.deckId ?? item.dataset.spaceId,
+      );
+    const find = (root: HTMLElement, id: string) =>
+      root.querySelector<HTMLElement>(`[data-deck-id='${id}']`)!;
+    const press = (element: HTMLElement, key: PointerEventInit) =>
+      element.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, ...key }));
+    const openMenu = (element: HTMLElement) =>
+      element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    async function mountZen(displaySettings?: Record<string, unknown>) {
+      const mounted = mountSearchApp(vi.fn(), zenTabs, "overlay", displaySettings, zenSpaces);
+      await vi.waitFor(() => expect(mounted.root.textContent).toContain("Tab news"));
+      return mounted;
+    }
+
+    it("lists the active space only, and every space while searching", async () => {
+      const { root } = await mountZen();
+      const order = ["mail", "pin", "plan", "deep", "news", "docs", "work", "home"];
+      expect(listed(root)).toEqual(order);
+      expect(root.querySelector("[data-space-name]")?.textContent).toContain("Work");
+      expect(find(root, "docs").textContent).toContain("docs.example");
+
+      // The arrow keys follow the drawing, sub-folders included.
+      const input = root.querySelector<HTMLInputElement>("[data-testid='zen-search-input']")!;
+      const selected = () => root.querySelector<HTMLElement>("[data-selected]")?.dataset.deckId;
+      for (const expected of ["deep", "plan", "pin"]) {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+        await vi.waitFor(() => expect(selected()).toBe(expected));
+      }
+
+      input.value = "tab home";
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(listed(root)[0]).toBe("home"));
+      expect(find(root, "home").textContent).toContain("Home");
+      render(null, root);
+      root.remove();
+    });
+
+    it("copies the links of a picked set and closes it, and a pick opens no tab", async () => {
+      const { root, sendMessage, writeText } = await mountZen();
+      press(find(root, "docs"), { shiftKey: true });
+      await vi.waitFor(() => expect(root.querySelectorAll("[data-picked]")).toHaveLength(2));
+      press(find(root, "pin"), { ctrlKey: true });
+      await vi.waitFor(() => expect(root.querySelectorAll("[data-picked]")).toHaveLength(3));
+      expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "switchTab" }));
+
+      const choose = async (testId: string) => {
+        openMenu(find(root, "docs"));
+        const item = await vi.waitFor(() => {
+          const button = root.querySelector<HTMLButtonElement>(`[data-testid='${testId}']`);
+          expect(button).toBeTruthy();
+          return button!;
+        });
+        expect(root.querySelector("[data-testid='zen-bookmark-tabs-menu']")).toBeNull();
+        item.click();
+      };
+      await choose("zen-copy-links-menu");
+      expect(writeText).toHaveBeenCalledWith(
+        "https://pin.example/\nhttps://news.example/\nhttps://docs.example/",
+      );
+      await choose("zen-close-tabs-menu");
+      for (const tabId of [4, 5, 6]) {
+        expect(sendMessage).toHaveBeenCalledWith({ type: "closeTab", tabId });
+      }
+      render(null, root);
+      root.remove();
+    });
+
+    it("leaves Copy links out with Copy link off", async () => {
+      const { root } = await mountZen({ copyLink: false });
+      press(find(root, "docs"), { ctrlKey: true });
+      await vi.waitFor(() => expect(root.querySelectorAll("[data-picked]")).toHaveLength(2));
+      openMenu(find(root, "docs"));
+      await vi.waitFor(() =>
+        expect(root.querySelector("[data-testid='zen-close-tabs-menu']")).toBeTruthy(),
+      );
+      expect(root.querySelector("[data-testid='zen-copy-links-menu']")).toBeNull();
+      render(null, root);
+      root.remove();
+    });
+  });
+
   it("offers a space's menu where the app hands one in", async () => {
     const { root, sendMessage } = mountSearchApp(vi.fn(), tabs, "overlay", undefined, [
       { id: "space-a", name: "Work", isActive: true },
@@ -1433,9 +1526,7 @@ describe("SearchApp", () => {
     ]);
     const rightClickSpace = async () => {
       const space = await vi.waitFor(() => {
-        const row = [...root.querySelectorAll("[data-testid='zen-search-item']")].find((item) =>
-          item.textContent?.includes("Work"),
-        );
+        const row = root.querySelector("[data-space-id='space-a']");
         expect(row).toBeTruthy();
         return row!;
       });
@@ -1454,9 +1545,10 @@ describe("SearchApp", () => {
     await rightClickSpace();
     await new Promise((resolve) => setTimeout(resolve));
     expect(root.querySelector("[role='menu']")).toBeNull();
-    expect(root.querySelector("[data-testid='zen-space-add']")).toBeNull();
+    expect(root.querySelectorAll("[data-testid='zen-space-add']")).toHaveLength(1);
 
     render(<SearchApp onClose={vi.fn()} layout="overlay" spaceMenu={SpaceMenu} />, root);
+    expect(root.querySelectorAll("[data-testid='zen-space-add']")).toHaveLength(1);
     await rightClickSpace();
     await choose("Rename…");
     const field = await vi.waitFor(() => {
@@ -1493,6 +1585,61 @@ describe("SearchApp", () => {
     await vi.waitFor(() =>
       expect(root.querySelector("[data-testid='zen-icon-picker-search']")).toBeTruthy(),
     );
+    render(null, root);
+    root.remove();
+  });
+
+  it("offers only a space's theme and name in the basic menu", async () => {
+    const { root, sendMessage } = mountSearchApp(vi.fn(), tabs, "overlay", undefined, [
+      { id: "space-a", name: "Work", isActive: true },
+      { id: "space-b", name: "Home", isActive: false },
+    ]);
+    const show = (reveal: number) =>
+      render(
+        <SearchApp onClose={vi.fn()} layout="overlay" reveal={reveal} spaceMenu={BasicSpaceMenu} />,
+        root,
+      );
+    const items = () => [...root.querySelectorAll<HTMLElement>("[role='menuitem']")];
+    const pickColor = async (value: string) => {
+      const row = await vi.waitFor(() => {
+        const found = root.querySelector("[data-space-id='space-a']");
+        expect(found).toBeTruthy();
+        return found!;
+      });
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+      await vi.waitFor(() =>
+        expect(items().map((item) => item.textContent)).toEqual(["Change theme…", "Rename…"]),
+      );
+      items()[0]!.click();
+      const field = await vi.waitFor(() => {
+        const input = root.querySelector<HTMLInputElement>("[role='dialog'] .zs-dialog-field");
+        expect(input).toBeTruthy();
+        return input!;
+      });
+      field.value = value;
+      field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(chassis()).toBe(value));
+    };
+    const chassis = () =>
+      root.querySelector<HTMLElement>("[data-zen-ui]")!.style.getPropertyValue("--zs-chassis");
+
+    show(1);
+    await pickColor("#5b3fa6");
+    // Hidden with the dialog open, then shown again: the colour was never saved.
+    show(2);
+    await vi.waitFor(() => expect(chassis()).toBe(""));
+    expect(root.querySelector("[role='dialog']")).toBeNull();
+
+    await pickColor("#ffe0b0");
+    root.querySelector<HTMLFormElement>("form[role='dialog']")!.requestSubmit();
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith({
+        type: "setDeckSpaceLook",
+        id: "space-a",
+        look: { color: "#ffe0b0", texture: "none", strength: 40, scale: 100 },
+      }),
+    );
+    expect(chassis()).toBe("#ffe0b0");
     render(null, root);
     root.remove();
   });
@@ -3742,10 +3889,13 @@ describe("SearchApp", () => {
     root.remove();
   });
 
-  it("shows a pin badge on a Deck-pinned tab", async () => {
-    const { root } = mountSearchApp(vi.fn(), [{ ...tabs[0], pinned: true }]);
+  it("lists a pinned tab above the divider, without a pin badge", async () => {
+    const { root } = mountSearchApp(vi.fn(), [{ ...tabs[0], pinned: true }, tabs[1]!]);
     await vi.waitFor(() => expect(root.textContent).toContain("First tab"));
-    expect(root.querySelector("[data-testid='zen-pin-badge']")).toBeTruthy();
+    const list = (testId: string) => root.querySelector(`[data-testid='${testId}']`)?.textContent;
+    expect(list("zen-pinned-list")).toContain("First tab");
+    expect(list("zen-tab-list")).toContain("Second tab");
+    expect(root.querySelector("[data-testid='zen-pin-badge']")).toBeNull();
     render(null, root);
     root.remove();
   });
@@ -6194,10 +6344,8 @@ describe("SearchApp tab folders", () => {
 
     const button = () =>
       root.querySelector<HTMLButtonElement>("[data-testid='zen-collapse-tabs']")!;
-    const head = () => button().closest(".zs-head")!;
+    const head = () => button().closest(".zs-space-name")!;
     expect(button().textContent).toBe("Collapse all");
-    expect(button().previousElementSibling?.classList.contains("zs-head-rule")).toBe(true);
-    expect(button().nextElementSibling?.classList.contains("zs-head-rule")).toBe(true);
     expect(head().querySelector("[data-testid='zen-tab-count']")?.textContent).toBe("4");
 
     button().click();
@@ -6258,7 +6406,6 @@ describe("SearchApp tab folders", () => {
     const { root, set, unmount } = mountOverlay({ snapshotTabs: folderTabs() });
     await vi.waitFor(() => expect(rows(root)).toHaveLength(4));
     expect(header(root, "Docs").getAttribute("aria-expanded")).toBe("true");
-    expect(header(root, "Docs").querySelector(".zs-tree-toggle")).not.toBeNull();
     expect(header(root, "Infra").getAttribute("aria-expanded")).toBe("true");
 
     header(root, "Docs").click();
@@ -6278,6 +6425,27 @@ describe("SearchApp tab folders", () => {
     header(root, "Docs").click();
     await vi.waitFor(() => expect(rows(root)).toHaveLength(4));
     expect(set).toHaveBeenLastCalledWith({ tabFolderCollapsed: [] });
+    unmount();
+  });
+
+  it("keeps the state of folders in spaces that are not listed", async () => {
+    const { root, set, unmount } = mountOverlay({
+      snapshotTabs: folderTabs(),
+      stored: { tabFolderCollapsed: ["folder:elsewhere"] },
+    });
+    await vi.waitFor(() => expect(rows(root)).toHaveLength(4));
+    const button = root.querySelector<HTMLButtonElement>("[data-testid='zen-collapse-tabs']")!;
+    button.click();
+    await vi.waitFor(() =>
+      expect(set).toHaveBeenLastCalledWith({
+        tabFolderCollapsed: ["folder:elsewhere", "folder:docs", "folder:infra"],
+      }),
+    );
+    await vi.waitFor(() => expect(button.textContent).toBe("Expand all"));
+    button.click();
+    await vi.waitFor(() =>
+      expect(set).toHaveBeenLastCalledWith({ tabFolderCollapsed: ["folder:elsewhere"] }),
+    );
     unmount();
   });
 

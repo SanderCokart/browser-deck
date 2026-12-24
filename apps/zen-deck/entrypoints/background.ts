@@ -35,6 +35,7 @@ import { createTabSwitcher } from "@/features/zen/tabs-switch";
 import { createTimerService } from "@/features/timers/background/timer-service";
 import { createZenWorkspaceAdapter } from "@/features/zen/adapter";
 import { enableEmptyTabHome } from "@/features/zen/empty-tab-home";
+import { runListRequest } from "@/features/zen/list-requests";
 import { organizeForgeIssueTabs } from "@/features/forge/background/forge-tab-organize-service";
 import { logZenDebugInfo, warmUpZenTabsApi } from "@/features/zen/debug";
 import { isAllowedTimerEnd } from "@browser-deck/deck/features/timers/model/timer";
@@ -44,6 +45,7 @@ import {
   recordTabLastOpened,
   registerTabLastOpenedTracking,
 } from "@/features/zen/tab-last-opened";
+import { readSpaceLooks, saveSpaceLook } from "@/features/zen/space-looks";
 import { registerBrowserExternalTabReuse } from "@/features/intercept/background/external-tab";
 import { registerBrowserPageLinkReuse } from "@/features/intercept/background/page-link";
 import { startBridgeClient } from "@/features/bridge/background/bridge-client";
@@ -138,6 +140,7 @@ export default defineBackground(() => {
       readLastOpened: readTabLastOpened,
       readTargetBranches: targetBranchService.read,
       readForgeLabels: forgeLabelService.read,
+      readSpaceLooks,
     }),
   );
   const notify = () => {
@@ -308,7 +311,19 @@ export default defineBackground(() => {
         await recordTabLastOpened(tabId);
       }
     },
-    switchSpace: switchToSpace,
+    switchSpace: async (spaceId, anchorTabId) => {
+      await switchToSpace(spaceId, anchorTabId);
+      // A space without tabs activates none, so no tab event drops the old snapshot.
+      notify();
+    },
+    renameSpace: async (spaceId, name) => {
+      await workspace.renameSpace(spaceId, name);
+      notify();
+    },
+    setSpaceLook: async (spaceId, look) => {
+      await saveSpaceLook(spaceId, look);
+      notify();
+    },
     getTab: getTabInfo,
     getSnapshot,
     getTodos,
@@ -426,6 +441,14 @@ export default defineBackground(() => {
     moveTabsToNamedSpace: async (tabIds, name, anchorTabId) => {
       await workspace.moveTabsToNamedSpace(tabIds, name, anchorTabId);
       notify();
+    },
+    changeTabList: async (request, anchorTabId) => {
+      try {
+        await runListRequest(workspace, request, anchorTabId);
+      } finally {
+        // Also after a failure half way: the list must show what did move.
+        notify();
+      }
     },
     getFolders: async (anchorTabId) => {
       try {

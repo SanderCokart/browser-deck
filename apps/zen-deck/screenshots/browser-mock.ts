@@ -1,10 +1,11 @@
 import packageJson from "@/package.json";
 import type { DisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
-import type {
-  ExtensionRequest,
-  SearchSnapshot,
+import {
+  SNAPSHOT_CHANGED_TYPE,
+  type ExtensionRequest,
+  type SearchSnapshot,
 } from "@browser-deck/deck/shared/messaging/protocol";
-import type { HostOverrideGroup, TabInfo } from "@browser-deck/deck/shared/types";
+import type { HostOverrideGroup, SpaceInfo, TabInfo } from "@browser-deck/deck/shared/types";
 import {
   DEMO_FOLDERS,
   DEMO_GLOBAL_HOST_GROUPS,
@@ -64,6 +65,13 @@ export function installBrowserMock(
   let globalGroups = DEMO_GLOBAL_HOST_GROUPS.map((group) => ({ ...group }));
   const storageListeners = new Set<StorageChangeListener>();
   const messageListeners = new Set<MessageListener>();
+
+  const changeSpace = (id: string, change: Partial<SpaceInfo>) => {
+    snapshot.spaces = snapshot.spaces.map((space) =>
+      space.id === id ? { ...space, ...change } : space,
+    );
+    for (const listener of messageListeners) listener({ type: SNAPSHOT_CHANGED_TYPE });
+  };
 
   const reply = (message: ExtensionRequest): unknown => {
     switch (message.type) {
@@ -178,10 +186,8 @@ export function installBrowserMock(
       case "moveDeckTabsToSpace":
       case "setDeckTabsEssential":
       case "createDeckSpace":
-      case "renameDeckSpace":
       case "deleteDeckSpace":
       case "setDeckSpaceIcon":
-      case "setDeckSpaceLook":
       case "placeDeckEssential":
       case "renameDeckFolder":
       case "deleteDeckFolder":
@@ -190,6 +196,12 @@ export function installBrowserMock(
       case "replacePinnedUrlWithCurrent":
       case "openUrl":
       case "linkOpensNewTab":
+        return undefined;
+      case "renameDeckSpace":
+        changeSpace(message.id, { name: message.name });
+        return undefined;
+      case "setDeckSpaceLook":
+        changeSpace(message.id, { look: message.look });
         return undefined;
       case "createDeckFolder":
         return { id: "folder" };

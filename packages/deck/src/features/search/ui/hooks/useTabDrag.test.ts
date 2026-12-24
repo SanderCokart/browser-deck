@@ -54,6 +54,11 @@ describe("tabDropTargetAt", () => {
     expect(essential(50, "a")).toEqual({ kind: "essentials", beforeId: "b" });
   });
 
+  it("always goes last where essentials have no order", () => {
+    const last = { ...limits("n"), essentialsLast: true };
+    expect(tabDropTargetAt(deckList(), at(50, 120), last)).toEqual({ kind: "essentials" });
+  });
+
   it("stays put over the open slot, and takes a drop above the list", () => {
     const list = deckList();
     expect(tabDropTargetAt(list, at(50, 90), limits("n"))).toEqual({ kind: "essentials" });

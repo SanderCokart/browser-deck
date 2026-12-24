@@ -17,6 +17,14 @@ const storedSchema = v.object({
   cert: v.string(),
 });
 
+/** What `status` and `uninstall` say about a certificate. */
+export interface CertificateSummary {
+  hostnames: string[];
+  thumbprint: string;
+  expires: number;
+  trusted: boolean;
+}
+
 interface Entry extends Certificate {
   thumbprint: string;
   expires: number;
@@ -154,6 +162,32 @@ export class CertificateStore {
       rmSync(this.#keyFile(entry), { force: true });
       this.#entries.splice(this.#entries.indexOf(entry), 1);
     }
+  }
+
+  list(): CertificateSummary[] {
+    return this.#entries.map(({ hostnames, thumbprint, expires, trusted }) => ({
+      hostnames,
+      thumbprint,
+      expires,
+      trusted,
+    }));
+  }
+
+  /**
+   * For the uninstaller: removes every certificate and every key, also of a
+   * certificate the user keeps, which nobody can use without its key. Returns
+   * those the system still trusts.
+   */
+  async removeAll(): Promise<CertificateSummary[]> {
+    await this.refresh();
+    for (const entry of this.#entries.filter(({ trusted }) => trusted)) {
+      await this.#trust?.remove(entry.thumbprint);
+    }
+    await this.refresh();
+    const left = this.list().filter(({ trusted }) => trusted);
+    rmSync(this.#dir, { recursive: true, force: true });
+    this.#entries.length = 0;
+    return left;
   }
 
   #keyFile(entry: Entry): string {

@@ -231,7 +231,15 @@ export type SearchInteraction = {
   reorderTabs: boolean;
   openTabAction: boolean;
   preserveTabOrder: boolean;
+  /** Rows are Deck's own tabs: closing, forge grouping and `>` commands go by Deck id. */
   deckBulkTabActions: boolean;
+  /** A picked set shares the tab menu: copy links, close, pin, reload, duplicate, folders. */
+  bulkTabActions: boolean;
+  /**
+   * A Shift-click also opens the clicked tab under the search. Off in Zen,
+   * where a tab switch hides the search and the pick with it.
+   */
+  pickOpensTab: boolean;
   manageDeckFolders: boolean;
   /** Context-menu rename. Chrome keeps the name in Deck's own state, not the strip. */
   renameTabs: boolean;
@@ -240,6 +248,15 @@ export type SearchInteraction = {
    * space's pins, a divider, normal tabs, and the spaces as icons at the foot.
    */
   sidebarLayout?: boolean;
+  /**
+   * The app lists the tabs of every space (Zen), so with nothing typed
+   * `sidebarLayout` leaves out those of the other spaces.
+   */
+  browseActiveSpace?: boolean;
+  /** Essentials cannot be put in order: a dropped tab always goes last (Zen). */
+  essentialsLast?: boolean;
+  /** The space bar has a button for a new space, with or without a space menu. */
+  addSpaces?: boolean;
   /** Right-clicking the tab list's empty space opens the list background menu. */
   listBackgroundMenu?: boolean;
   /** Shown at the top of the first-run setup card. */
@@ -248,12 +265,18 @@ export type SearchInteraction = {
 
 export const ZEN_SEARCH_INTERACTION: SearchInteraction = {
   clickOpensTab: true,
-  reorderTabs: false,
+  reorderTabs: true,
   openTabAction: false,
   preserveTabOrder: false,
   deckBulkTabActions: false,
+  bulkTabActions: true,
+  pickOpensTab: false,
   manageDeckFolders: false,
   renameTabs: true,
+  sidebarLayout: true,
+  browseActiveSpace: true,
+  essentialsLast: true,
+  addSpaces: true,
 };
 
 /**
@@ -267,6 +290,8 @@ export const CHROME_SEARCH_INTERACTION: SearchInteraction = {
   openTabAction: false,
   preserveTabOrder: true,
   deckBulkTabActions: true,
+  bulkTabActions: true,
+  pickOpensTab: true,
   manageDeckFolders: true,
   renameTabs: true,
   sidebarLayout: true,
