@@ -1301,7 +1301,7 @@ export function SearchApp({
     };
   })();
   // Escape always closes the whole search, whatever view, menu or form is
-  // open. Embedded panels leave Escape to this handler.
+  // open, but for the few below. Embedded panels leave Escape to this handler.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -1312,6 +1312,9 @@ export function SearchApp({
         closeTagMenu();
         return;
       }
+      // The theme dialog listens on the window too, and drops the unsaved look.
+      const page = navigation.inputRef.current?.getRootNode() as ParentNode | undefined;
+      if (page?.querySelector("[data-testid='zen-space-look']")) return;
       if (event.target instanceof Element) {
         if (event.target.closest("[data-testid='zen-custom-todo-row']")) return;
         // The host override editors close themselves on Escape.
@@ -1321,7 +1324,7 @@ export function SearchApp({
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [closeTagMenu, requestClose, tagMenuOpen]);
+  }, [closeTagMenu, navigation.inputRef, requestClose, tagMenuOpen]);
 
   const timersOpen = swapsViews ? view?.kind === "timers" : showTimers;
   const toggleTimers = () => {

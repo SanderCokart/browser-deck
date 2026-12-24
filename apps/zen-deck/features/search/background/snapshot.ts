@@ -10,6 +10,7 @@ import { debugLog } from "@browser-deck/core/debug";
 import { LOG_PREFIX } from "@browser-deck/deck/shared/log";
 import { SNAPSHOT_CHANGED_TYPE } from "@browser-deck/deck/shared/messaging/protocol";
 import { mergeTabLastOpened, TAB_LAST_OPENED_STORAGE_KEY } from "@/features/zen/tab-last-opened";
+import { getZenTabsApi } from "@/features/zen/api";
 import { mergeSpaceLooks } from "@/features/zen/space-looks";
 import type { SpaceLook } from "@browser-deck/deck/features/spaces/model/space-look";
 import {
@@ -203,6 +204,9 @@ export function registerSnapshotChangeNotifications(
   browser.tabs.onUpdated.addListener(onTabUpdated);
   browser.tabs.onActivated.addListener(notify);
   browser.tabs.onMoved.addListener(notify);
+  // Switching to a space without a tab to select fires none of the above.
+  const { onSpacesChanged } = getZenTabsApi() ?? {};
+  onSpacesChanged?.addListener(notify);
 
   return () => {
     if (timeout !== undefined) {
@@ -214,5 +218,6 @@ export function registerSnapshotChangeNotifications(
     browser.tabs.onUpdated.removeListener(onTabUpdated);
     browser.tabs.onActivated.removeListener(notify);
     browser.tabs.onMoved.removeListener(notify);
+    onSpacesChanged?.removeListener(notify);
   };
 }

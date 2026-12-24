@@ -1,4 +1,4 @@
-/* global ExtensionAPI, ChromeUtils, Cu, Services, console */
+/* global ExtensionAPI, ExtensionCommon, ChromeUtils, Cu, Services, console */
 
 const DEBUG = false;
 
@@ -357,6 +357,7 @@ this.zenTabs = class extends ExtensionAPI {
 
     // WebExtensions tabs do not expose Firefox's fromExternal load flag, which
     // is how a mail client (or any other app) opens Zen as the default browser.
+    const SPACE_TAG = "zen-workspace";
     const EXTERNAL_HOOK_KEY = "__zenTabSearchExternalHook";
     const EXTERNAL_URL_KEY = "__zenTabSearchExternalUrl";
     const pendingExternalTabs = new Map();
@@ -497,6 +498,55 @@ this.zenTabs = class extends ExtensionAPI {
           error: formatError(error),
         });
       }
+    }
+
+    /**
+     * Calls `onChange` when a window shows another space, or its spaces change.
+     * Zen sends no event for a switch, and with no tab to select there Firefox
+     * reports none either, so watch the attribute that marks the open space.
+     */
+    function watchSpaces(onChange) {
+      const stops = new Map();
+      const watch = (win) => {
+        const strip = win.document?.getElementById("tabbrowser-arrowscrollbox");
+        if (!win.gZenWorkspaces || !strip || stops.has(win)) {
+          return;
+        }
+        const observer = new win.MutationObserver((records) => {
+          if (records.some(({ target }) => target === strip || target.localName === SPACE_TAG)) {
+            onChange();
+          }
+        });
+        observer.observe(strip, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["active"],
+        });
+        // A rename or a new icon.
+        win.addEventListener("ZenWorkspaceDataChanged", onChange);
+        const stop = () => {
+          observer.disconnect();
+          win.removeEventListener("ZenWorkspaceDataChanged", onChange);
+          stops.delete(win);
+        };
+        win.addEventListener("unload", stop, { once: true });
+        stops.set(win, stop);
+      };
+      const windowObserver = {
+        observe(win) {
+          win.addEventListener("load", () => watch(win), { once: true });
+        },
+      };
+      const services = getServices();
+      enumerateMediatorWindows().forEach(watch);
+      services.obs.addObserver(windowObserver, "domwindowopened");
+      return () => {
+        services.obs.removeObserver(windowObserver, "domwindowopened");
+        for (const stop of [...stops.values()]) {
+          stop();
+        }
+      };
     }
 
     function unwrapFavicon(url) {
@@ -867,6 +917,20 @@ this.zenTabs = class extends ExtensionAPI {
       return nativeTabsFor(tabIds, required).filter(
         (tab) => tab.getAttribute("zen-essential") !== "true",
       );
+    }
+
+    /** Takes a tab out of its folder, and out of the folders around that one. */
+    function leaveFolders(tab) {
+      const { gBrowser } = chromeWindowForNativeTab(tab);
+      // ungroupTab puts it just behind the folder, which can be in another folder.
+      let folder = tab.group;
+      while (folder?.isZenFolder) {
+        gBrowser.ungroupTab(tab);
+        if (tab.group === folder) {
+          throw new Error("Zen kept the tab in its folder.");
+        }
+        folder = tab.group;
+      }
     }
 
     function windowForTabs(tabs) {
@@ -1432,929 +1496,941 @@ this.zenTabs = class extends ExtensionAPI {
     }
 
     return {
-      zenTabs: exposeErrors({
-        async consumeExternalTab(tabId) {
-          pruneExternalTabs();
-          if (!Number.isInteger(tabId) || tabId < 0) {
-            return "";
-          }
-
-          const pending = pendingExternalTabs.get(tabId);
-          if (pending?.url) {
-            pendingExternalTabs.delete(tabId);
-            return pending.url;
-          }
-
-          const nativeTab = getNativeTabByExtId(tabId);
-          const url = nativeTab?.[EXTERNAL_URL_KEY];
-          if (typeof url === "string" && url) {
-            nativeTab[EXTERNAL_URL_KEY] = "";
-            return url;
-          }
-
-          return "";
-        },
-
-        async getDebugInfo(anchorTabId = -1) {
-          return buildDebugInfo(anchorTabId);
-        },
-
-        async toggleOmnibarOverlay(pageUrl, deferHide = false) {
-          const win = omnibarWindow();
-          if (!win) {
-            throw new Error("No browser window to show the omnibar in.");
-          }
-          const current = omnibarOverlays.get(win);
-          if (current?.shown && current.container.isConnected) {
-            if (deferHide) {
-              return { state: "shown", overlayId: current.id };
-            }
-            hideOmnibarOverlay(win, current);
-            return { state: "hidden", overlayId: current.id };
-          }
-          for (const [otherWin, entry] of omnibarOverlays) {
-            hideOmnibarOverlay(otherWin, entry);
-          }
-          // Not shown yet. The page stays mounted while hidden, so the caller
-          // only has to reveal it.
-          const created = !current?.container.isConnected;
-          const entry = ensureOmnibarOverlay(win, pageUrl, true);
-          return {
-            state: "ready",
-            overlayId: entry.id,
-            created,
-            anchorTabId: omnibarAnchorTabId(win),
-          };
-        },
-
-        async showOmnibarOverlay(overlayId) {
-          for (const entry of omnibarOverlays.values()) {
-            if (entry.id === overlayId && entry.container.isConnected) {
-              showOmnibarOverlay(entry);
-              return true;
-            }
-          }
-          return false;
-        },
-
-        async preloadOmnibarOverlay(pageUrl) {
-          const win = omnibarWindow();
-          if (!win) {
-            return false;
-          }
-          ensureOmnibarOverlay(win, pageUrl, false);
-          return true;
-        },
-
-        async enableEmptyTabHome(pageUrl) {
-          let count = 0;
-          for (const win of enumerateMediatorWindows()) {
-            if (!isBrowserWindow(win) || isPopupWindow(win)) {
-              continue;
-            }
-            const existing = emptyTabHomes.get(win);
-            if (existing?.container.isConnected) {
-              syncEmptyTabHome(win, existing);
-            } else {
-              createEmptyTabHome(win, pageUrl);
-            }
-            count += 1;
-          }
-          return count;
-        },
-
-        async hideOmnibarOverlay() {
-          let hidden = false;
-          for (const [win, entry] of omnibarOverlays) {
-            hidden = hideOmnibarOverlay(win, entry) || hidden;
-          }
-          return hidden;
-        },
-
-        async getCustomLabels(tabIds = []) {
-          const labels = {};
-
-          for (const tabId of tabIds) {
-            try {
-              const wrapper = tabManager.get(tabId);
-              if (!wrapper) {
-                continue;
-              }
-
-              const customLabel = wrapper.nativeTab?.zenStaticLabel;
-              if (typeof customLabel === "string" && customLabel) {
-                labels[tabId] = customLabel;
-              }
-            } catch {
-              // skip inaccessible tabs
-            }
-          }
-
-          for (const win of enumerateZenBrowserWindows()) {
-            for (const tab of win.gBrowser.tabs) {
-              const customLabel = tab.zenStaticLabel;
-              if (typeof customLabel !== "string" || !customLabel) {
-                continue;
-              }
-
-              const wrapper = tabManager.getWrapper(tab);
-              if (wrapper) {
-                labels[wrapper.id] = customLabel;
-              }
-            }
-          }
-
-          return labels;
-        },
-
-        async getSpaces(anchorTabId = -1) {
-          try {
-            const zenWorkspaces = await getZenWorkspaces(anchorTabId);
-            if (!zenWorkspaces) {
-              throw new Error(
-                `Zen browser window not found (anchorTabId=${anchorTabId}). Is this running in Zen Browser?`,
-              );
-            }
-
-            const activeSpaceId = String(zenWorkspaces.activeWorkspace || "");
-            return zenWorkspaces
-              .getWorkspaces()
-              .map((space) => ({
-                id: String(space.uuid || ""),
-                name: String(space.name || "Untitled"),
-                icon: formatSpaceIcon(space.icon, space.name),
-                color: typeof space.color === "string" ? space.color : undefined,
-                isActive: String(space.uuid || "") === activeSpaceId,
-              }))
-              .filter((space) => space.id);
-          } catch (error) {
-            const details = formatError(error);
-            debugLog("getSpaces failed", () => ({
-              anchorTabId,
-              error: details,
-              debug: buildDebugInfo(anchorTabId),
-            }));
-            throw new Error(`getSpaces failed: ${details}`);
-          }
-        },
-
-        async getAllTabs(anchorTabId = -1) {
-          try {
-            const win = getWin(anchorTabId);
-            const zenWorkspaces = await getZenWorkspaces(anchorTabId);
-            if (!win || !zenWorkspaces) {
-              throw new Error(
-                `Zen browser window not found (anchorTabId=${anchorTabId}). Is this running in Zen Browser?`,
-              );
-            }
-
-            const spaceNames = getWorkspaceNameMap(zenWorkspaces);
-            return collectTabs(win, zenWorkspaces).map((tab) => mapNativeTab(tab, win, spaceNames));
-          } catch (error) {
-            const details = formatError(error);
-            debugLog("getAllTabs failed", () => ({
-              anchorTabId,
-              error: details,
-              debug: buildDebugInfo(anchorTabId),
-            }));
-            throw new Error(`getAllTabs failed: ${details}`);
-          }
-        },
-
-        async getSelectedTabs(anchorTabId = -1) {
-          try {
-            const win = getWin(anchorTabId);
-            const zenWorkspaces = await getZenWorkspaces(anchorTabId);
-            if (!win?.gBrowser || !zenWorkspaces) {
-              return [];
-            }
-
-            const spaceNames = getWorkspaceNameMap(zenWorkspaces);
-            return collectSelectedNativeTabs(win, zenWorkspaces).map((tab) =>
-              mapNativeTab(tab, win, spaceNames),
-            );
-          } catch (error) {
-            const details = formatError(error);
-            debugLog("getSelectedTabs failed", () => ({
-              anchorTabId,
-              error: details,
-              debug: buildDebugInfo(anchorTabId),
-            }));
-            throw new Error(`getSelectedTabs failed: ${details}`);
-          }
-        },
-
-        async switchSpace(spaceId, anchorTabId = -1) {
-          try {
-            const zenWorkspaces = await getZenWorkspaces(anchorTabId);
-            if (!zenWorkspaces || typeof spaceId !== "string" || !spaceId) {
-              return false;
-            }
-
-            await zenWorkspaces.changeWorkspaceWithID(spaceId);
-            return true;
-          } catch (error) {
-            throw new Error(`switchSpace failed: ${formatError(error)}`);
-          }
-        },
-
-        async changeLabel(anchorTabId = -1, selection = "all") {
-          try {
-            let tab = null;
-            if (Number.isInteger(anchorTabId) && anchorTabId >= 0) {
-              tab = getNativeTabByExtId(anchorTabId);
-            }
-            const foundById = Boolean(tab);
-            const win = chromeWindowForNativeTab(tab) || getWin(anchorTabId);
-            if (!win?.gBrowser) {
-              debugLog("changeLabel: no browser window", { anchorTabId, foundById });
-              return false;
-            }
-            if (!tab) {
-              tab = win.gBrowser.selectedTab;
-            }
-            if (!tab || (typeof win.gBrowser.isTab === "function" && !win.gBrowser.isTab(tab))) {
-              debugLog("changeLabel: no usable tab", { anchorTabId, foundById, hasTab: !!tab });
-              return false;
-            }
-
-            const renameState = () => {
-              const field = win.document.getElementById("tab-label-input");
-              return {
-                renaming: win.document.documentElement.hasAttribute("zen-renaming-tab"),
-                hasInput: !!field,
-                selection,
-                selectionStart: field?.selectionStart ?? null,
-                selectionEnd: field?.selectionEnd ?? null,
-                length: field?.value.length ?? null,
-                focused: !!field && win.document.activeElement === field,
-              };
-            };
-            debugLog("changeLabel: target", () => ({
-              anchorTabId,
-              foundById,
-              isSelectedTab: tab === win.gBrowser.selectedTab,
-              label: tab.label,
-              pinned: !!tab.pinned,
-              essential: tab.hasAttribute?.("zen-essential") ?? false,
-              hidden: !!tab.hidden,
-              windowFocused: win.document.hasFocus?.() ?? null,
-              // Zen's window-level state: compact mode, sidebar expanded, …
-              zenWindowAttributes: [...win.document.documentElement.attributes]
-                .map((attribute) => attribute.name)
-                .filter((name) => name.startsWith("zen-")),
-              before: renameState(),
-            }));
-
-            const startRename = getRenameStarter(win);
-            if (!startRename) {
-              debugLog("changeLabel: no Zen rename API", {
-                anchorTabId,
-                hasTabRenamer: !!win.gZenTabRenamer,
-                hasVerticalTabsManager: !!win.gZenVerticalTabsManager,
-              });
-              return false;
-            }
-            // Zen's renamer silently does nothing when either of these is off.
-            debugLog("changeLabel: preconditions", () => ({
-              api: startRename.api,
-              renameTabsPref: readBoolPref("zen.tabs.rename-tabs"),
-              sidebarExpandedPref: win.gZenVerticalTabsManager?._prefsSidebarExpanded ?? null,
-            }));
-
-            try {
-              win.focus();
-            } catch {
-              // Window focus is best-effort so the rename input can receive keys.
-            }
-
-            if (win.TabContextMenu) {
-              win.TabContextMenu.contextTab = tab;
-            }
-
-            startRename({ target: tab });
-
-            // Zen selects the whole label; a label just filled in automatically
-            // is more likely to be extended, so that one starts with the caret first.
-            const input = win.document.getElementById("tab-label-input");
-            if (input) {
-              const wanted = selection === "start" ? 0 : input.value.length;
-              const apply = () => {
-                // Only while the field still shows Zen's own whole-label selection,
-                // so a caret the user already moved is left alone.
-                const untouched =
-                  input.isConnected &&
-                  ((input.selectionStart === 0 && input.selectionEnd === input.value.length) ||
-                    (input.selectionStart === 0 && input.selectionEnd === wanted));
-                if (untouched) {
-                  input.setSelectionRange(0, wanted, "backward");
-                  input.scrollLeft = 0;
-                }
-              };
-              apply();
-              // Focus can land, and the compact-mode sidebar slide in, after this
-              // call returns; either may reselect the label, so apply once more
-              // when the field gets focus and after the next frame.
-              input.addEventListener("focus", apply, { once: true });
-              win.requestAnimationFrame(() => win.requestAnimationFrame(apply));
-            }
-
-            const after = renameState();
-            debugLog("changeLabel: after starting the rename", after);
-            if (DEBUG) {
-              // A rename that starts late reports false here; this shows whether it did.
-              win.setTimeout(() => debugLog("changeLabel: 250ms later", renameState()), 250);
-            }
-            return after.renaming || after.hasInput;
-          } catch (error) {
-            throw new Error(`changeLabel failed: ${formatError(error)}`);
-          }
-        },
-
-        async setLabel(label, anchorTabId = -1, silent = false) {
-          try {
-            const newName = typeof label === "string" ? label.replace(/\s+/g, " ").trim() : "";
-
-            let tab = null;
-            if (Number.isInteger(anchorTabId) && anchorTabId >= 0) {
-              tab = getNativeTabByExtId(anchorTabId);
-            }
-            const win = chromeWindowForNativeTab(tab) || getWin(anchorTabId);
-            if (!win?.gBrowser) {
-              return false;
-            }
-            if (!tab) {
-              tab = win.gBrowser.selectedTab;
-            }
-            if (!tab || (typeof win.gBrowser.isTab === "function" && !win.gBrowser.isTab(tab))) {
-              return false;
-            }
-
-            tab.zenStaticLabel = newName;
-            if (newName && typeof win.gBrowser._setTabLabel === "function") {
-              win.gBrowser._setTabLabel(tab, newName, { _zenChangeLabelFlag: true });
-            } else if (typeof win.gBrowser.setTabTitle === "function") {
-              win.gBrowser.setTabTitle(tab);
-            }
-
-            if (newName && !silent) {
-              try {
-                win.gZenUIManager?.showToast?.("zen-tabs-renamed");
-              } catch {
-                // Toast is optional.
-              }
-            }
-
-            return true;
-          } catch (error) {
-            throw new Error(`setLabel failed: ${formatError(error)}`);
-          }
-        },
-
-        // The anchor is part of the experiment method shape; this call finds the tab by id.
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        async activateTab(tabId, anchorTabId = -1) {
-          try {
+      zenTabs: {
+        onSpacesChanged: new ExtensionCommon.EventManager({
+          context,
+          name: "zenTabs.onSpacesChanged",
+          register: (fire) => watchSpaces(() => void fire.async()),
+        }).api(),
+        ...exposeErrors({
+          async consumeExternalTab(tabId) {
+            pruneExternalTabs();
             if (!Number.isInteger(tabId) || tabId < 0) {
-              return false;
+              return "";
+            }
+
+            const pending = pendingExternalTabs.get(tabId);
+            if (pending?.url) {
+              pendingExternalTabs.delete(tabId);
+              return pending.url;
             }
 
             const nativeTab = getNativeTabByExtId(tabId);
-            if (!nativeTab) {
-              return false;
+            const url = nativeTab?.[EXTERNAL_URL_KEY];
+            if (typeof url === "string" && url) {
+              nativeTab[EXTERNAL_URL_KEY] = "";
+              return url;
             }
 
-            return activateNativeTab(nativeTab);
-          } catch (error) {
-            throw new Error(`activateTab failed: ${formatError(error)}`);
-          }
-        },
+            return "";
+          },
 
-        async selectEmptyTab(anchorTabId = -1) {
-          try {
-            const win = getWin(anchorTabId);
-            if (!win?.gBrowser || !win.document) {
-              return false;
-            }
+          async getDebugInfo(anchorTabId = -1) {
+            return buildDebugInfo(anchorTabId);
+          },
 
-            const native =
-              Number.isInteger(anchorTabId) && anchorTabId >= 0
-                ? getNativeTabByExtId(anchorTabId)
-                : win.gBrowser.selectedTab;
-            const workspaceId =
-              native?.getAttribute?.("zen-workspace-id") ||
-              win.gZenWorkspaces?.activeWorkspace ||
-              "";
-            const empties = [...win.document.querySelectorAll(".tabbrowser-tab[zen-empty-tab]")];
-            const empty =
-              empties.find(
-                (tab) => !workspaceId || tab.getAttribute("zen-workspace-id") === workspaceId,
-              ) || empties[0];
-            if (!empty) {
-              return false;
+          async toggleOmnibarOverlay(pageUrl, deferHide = false) {
+            const win = omnibarWindow();
+            if (!win) {
+              throw new Error("No browser window to show the omnibar in.");
             }
+            const current = omnibarOverlays.get(win);
+            if (current?.shown && current.container.isConnected) {
+              if (deferHide) {
+                return { state: "shown", overlayId: current.id };
+              }
+              hideOmnibarOverlay(win, current);
+              return { state: "hidden", overlayId: current.id };
+            }
+            for (const [otherWin, entry] of omnibarOverlays) {
+              hideOmnibarOverlay(otherWin, entry);
+            }
+            // Not shown yet. The page stays mounted while hidden, so the caller
+            // only has to reveal it.
+            const created = !current?.container.isConnected;
+            const entry = ensureOmnibarOverlay(win, pageUrl, true);
+            return {
+              state: "ready",
+              overlayId: entry.id,
+              created,
+              anchorTabId: omnibarAnchorTabId(win),
+            };
+          },
 
-            try {
-              win.focus();
-            } catch {
-              // The tab's window should come to the front when it is not focused.
-            }
-            win.gBrowser.selectedTab = empty;
-            return true;
-          } catch (error) {
-            throw new Error(`selectEmptyTab failed: ${formatError(error)}`);
-          }
-        },
-
-        async activateTabByDomId(domId, anchorTabId = -1) {
-          try {
-            const nativeTab = getNativeTabByDomId(domId, anchorTabId);
-            if (!nativeTab) {
-              return false;
-            }
-
-            return activateNativeTab(nativeTab);
-          } catch (error) {
-            throw new Error(`activateTabByDomId failed: ${formatError(error)}`);
-          }
-        },
-
-        async listFolders(anchorTabId = -1) {
-          try {
-            const win = getWin(anchorTabId);
-            const zenWorkspaces = await getZenWorkspaces(anchorTabId);
-            if (!win?.document || !zenWorkspaces) {
-              throw new Error(`Zen browser window not found (anchorTabId=${anchorTabId}).`);
-            }
-
-            const spaceNames = getWorkspaceNameMap(zenWorkspaces);
-            return [...win.document.querySelectorAll("zen-folder")].map((folder) =>
-              folderSummary(folder, spaceNames),
-            );
-          } catch (error) {
-            throw new Error(`listFolders failed: ${formatError(error)}`);
-          }
-        },
-
-        async createFolder(name, spaceId = "", tabIds = [], parentId = "", anchorTabId = -1) {
-          try {
-            let win;
-            let parent = null;
-            if (parentId) {
-              const found = findFolder(parentId);
-              win = found.win;
-              parent = found.folder;
-            } else {
-              win = getWin(anchorTabId);
-            }
-            const zenWorkspaces = await zenWorkspacesOf(win);
-            const parentSpace = parent ? String(parent.getAttribute("zen-workspace-id") || "") : "";
-            const targetSpace =
-              spaceId || parentSpace || String(zenWorkspaces.activeWorkspace || "");
-            if (!targetSpace || !zenWorkspaces.getWorkspaceFromId(targetSpace)) {
-              throw new Error(`Space not found: ${spaceId || targetSpace}`);
-            }
-            if (parentSpace && spaceId && parentSpace !== spaceId) {
-              throw new Error(`Parent folder is in space ${parentSpace}, not ${spaceId}.`);
-            }
-            if (parent && typeof parent.level === "number" && parent.level >= 4) {
-              throw new Error("Cannot nest a folder any deeper.");
-            }
-
-            const tabs = movableTabsFor(tabIds, false);
-            if (tabs.length) {
-              zenWorkspaces.moveTabsToWorkspace(tabs, targetSpace);
-            }
-
-            if (parent) {
-              expandFolder(parent);
-            }
-
-            // Zen pins the tabs it groups into a folder; that is Zen's own rule, not ours.
-            // Nested folders use the same insertAfter as Zen's createSubfolder.
-            const folder = win.gZenFolders.createFolder(tabs, {
-              label: cleanName(name, "New Folder"),
-              workspaceId: targetSpace,
-              renameFolder: false,
-              ...(parent?.groupContainer?.lastElementChild
-                ? { insertAfter: parent.groupContainer.lastElementChild }
-                : {}),
-            });
-            for (const tab of tabs) {
-              healPinnedUrlAfterLoad(chromeWindowForNativeTab(tab), tab);
-            }
-            return String(folder.id);
-          } catch (error) {
-            throw new Error(`createFolder failed: ${formatError(error)}`);
-          }
-        },
-
-        async renameFolder(folderId, name) {
-          try {
-            const label = cleanName(name, "");
-            if (!label) {
-              throw new Error("Folder name cannot be empty.");
-            }
-            findFolder(folderId).folder.label = label;
-            return true;
-          } catch (error) {
-            throw new Error(`renameFolder failed: ${formatError(error)}`);
-          }
-        },
-
-        async moveTabsToFolder(tabIds, folderId) {
-          try {
-            const { win: folderWindow, folder } = findFolder(folderId);
-            const tabs = movableTabsFor(tabIds, false);
-            if (tabs.length === 0) {
-              return 0;
-            }
-            if (windowForTabs(tabs) !== folderWindow) {
-              throw new Error("Tabs must be in the same Zen window as the folder.");
-            }
-
-            const zenWorkspaces = await zenWorkspacesOf(folderWindow);
-            const folderSpace = String(folder.getAttribute("zen-workspace-id") || "");
-            const otherSpaceTabs = tabs.filter(
-              (tab) => tab.getAttribute("zen-workspace-id") !== folderSpace,
-            );
-            if (folderSpace && otherSpaceTabs.length) {
-              zenWorkspaces.moveTabsToWorkspace(otherSpaceTabs, folderSpace);
-            }
-
-            const incoming = tabs.filter((tab) => tab.group !== folder);
-            for (const tab of incoming) {
-              if (tab.group?.isZenFolder) {
-                chromeWindowForNativeTab(tab).gBrowser.ungroupTab(tab);
+          async showOmnibarOverlay(overlayId) {
+            for (const entry of omnibarOverlays.values()) {
+              if (entry.id === overlayId && entry.container.isConnected) {
+                showOmnibarOverlay(entry);
+                return true;
               }
             }
+            return false;
+          },
 
-            // Folders hold pinned tabs, so pin anything that is not yet pinned.
-            for (const tab of incoming) {
-              if (!tab.pinned) {
-                folderWindow.gBrowser.pinTab(tab);
-                healPinnedUrlAfterLoad(folderWindow, tab);
-              }
+          async preloadOmnibarOverlay(pageUrl) {
+            const win = omnibarWindow();
+            if (!win) {
+              return false;
             }
-            if (incoming.length) {
-              folder.addTabs(incoming);
-            }
-            return tabs.length;
-          } catch (error) {
-            throw new Error(`moveTabsToFolder failed: ${formatError(error)}`);
-          }
-        },
+            ensureOmnibarOverlay(win, pageUrl, false);
+            return true;
+          },
 
-        async removeTabsFromFolder(tabIds) {
-          try {
-            const tabs = nativeTabsFor(tabIds);
-            let removed = 0;
-            for (const tab of tabs) {
-              if (!tab.group?.isZenFolder) {
+          async enableEmptyTabHome(pageUrl) {
+            let count = 0;
+            for (const win of enumerateMediatorWindows()) {
+              if (!isBrowserWindow(win) || isPopupWindow(win)) {
                 continue;
               }
-              chromeWindowForNativeTab(tab).gBrowser.ungroupTab(tab);
-              removed++;
+              const existing = emptyTabHomes.get(win);
+              if (existing?.container.isConnected) {
+                syncEmptyTabHome(win, existing);
+              } else {
+                createEmptyTabHome(win, pageUrl);
+              }
+              count += 1;
             }
-            return removed;
-          } catch (error) {
-            throw new Error(`removeTabsFromFolder failed: ${formatError(error)}`);
-          }
-        },
+            return count;
+          },
 
-        async moveTabsToSpace(tabIds, spaceId) {
-          try {
-            const tabs = nativeTabsFor(tabIds);
-            ensureMovable(tabs);
-            const win = windowForTabs(tabs);
-            const zenWorkspaces = await zenWorkspacesOf(win);
-            if (!zenWorkspaces.getWorkspaceFromId(spaceId)) {
-              throw new Error(`Space not found: ${spaceId}`);
+          async hideOmnibarOverlay() {
+            let hidden = false;
+            for (const [win, entry] of omnibarOverlays) {
+              hidden = hideOmnibarOverlay(win, entry) || hidden;
             }
-            zenWorkspaces.moveTabsToWorkspace(tabs, spaceId);
-            return tabs.length;
-          } catch (error) {
-            throw new Error(`moveTabsToSpace failed: ${formatError(error)}`);
-          }
-        },
+            return hidden;
+          },
 
-        async moveTab(tabId, beforeTabId = -1, afterTabId = -1) {
-          try {
-            const [tab] = nativeTabsFor([tabId]);
-            const afterMode = afterTabId >= 0;
-            const [target] = nativeTabsFor([afterMode ? afterTabId : beforeTabId]);
-            if (!tab || !target || tab === target) {
-              throw new Error("Pick a different tab to move next to.");
+          async getCustomLabels(tabIds = []) {
+            const labels = {};
+
+            for (const tabId of tabIds) {
+              try {
+                const wrapper = tabManager.get(tabId);
+                if (!wrapper) {
+                  continue;
+                }
+
+                const customLabel = wrapper.nativeTab?.zenStaticLabel;
+                if (typeof customLabel === "string" && customLabel) {
+                  labels[tabId] = customLabel;
+                }
+              } catch {
+                // skip inaccessible tabs
+              }
             }
-            const win = windowForTabs([tab, target]);
-            ensureMovable([tab]);
-            if (tab.getAttribute("zen-workspace-id") !== target.getAttribute("zen-workspace-id")) {
-              throw new Error(
-                "Both tabs must be in the same space. Move the tab to that space first.",
+
+            for (const win of enumerateZenBrowserWindows()) {
+              for (const tab of win.gBrowser.tabs) {
+                const customLabel = tab.zenStaticLabel;
+                if (typeof customLabel !== "string" || !customLabel) {
+                  continue;
+                }
+
+                const wrapper = tabManager.getWrapper(tab);
+                if (wrapper) {
+                  labels[wrapper.id] = customLabel;
+                }
+              }
+            }
+
+            return labels;
+          },
+
+          async getSpaces(anchorTabId = -1) {
+            try {
+              const zenWorkspaces = await getZenWorkspaces(anchorTabId);
+              if (!zenWorkspaces) {
+                throw new Error(
+                  `Zen browser window not found (anchorTabId=${anchorTabId}). Is this running in Zen Browser?`,
+                );
+              }
+
+              const activeSpaceId = String(zenWorkspaces.activeWorkspace || "");
+              return zenWorkspaces
+                .getWorkspaces()
+                .map((space) => ({
+                  id: String(space.uuid || ""),
+                  name: String(space.name || "Untitled"),
+                  icon: formatSpaceIcon(space.icon, space.name),
+                  color: typeof space.color === "string" ? space.color : undefined,
+                  isActive: String(space.uuid || "") === activeSpaceId,
+                }))
+                .filter((space) => space.id);
+            } catch (error) {
+              const details = formatError(error);
+              debugLog("getSpaces failed", () => ({
+                anchorTabId,
+                error: details,
+                debug: buildDebugInfo(anchorTabId),
+              }));
+              throw new Error(`getSpaces failed: ${details}`);
+            }
+          },
+
+          async getAllTabs(anchorTabId = -1) {
+            try {
+              const win = getWin(anchorTabId);
+              const zenWorkspaces = await getZenWorkspaces(anchorTabId);
+              if (!win || !zenWorkspaces) {
+                throw new Error(
+                  `Zen browser window not found (anchorTabId=${anchorTabId}). Is this running in Zen Browser?`,
+                );
+              }
+
+              const spaceNames = getWorkspaceNameMap(zenWorkspaces);
+              return collectTabs(win, zenWorkspaces).map((tab) =>
+                mapNativeTab(tab, win, spaceNames),
               );
+            } catch (error) {
+              const details = formatError(error);
+              debugLog("getAllTabs failed", () => ({
+                anchorTabId,
+                error: details,
+                debug: buildDebugInfo(anchorTabId),
+              }));
+              throw new Error(`getAllTabs failed: ${details}`);
             }
+          },
 
-            // moveTabBefore/After handle forward index shifts, the pinned/unpinned
-            // boundary, essentials and folder edges; moveTabTo with a raw index does not.
-            if (afterMode) {
-              win.gBrowser.moveTabAfter(tab, target);
-            } else {
-              win.gBrowser.moveTabBefore(tab, target);
-            }
-            return true;
-          } catch (error) {
-            throw new Error(`moveTab failed: ${formatError(error)}`);
-          }
-        },
-
-        async createSpace(name, anchorTabId = -1) {
-          try {
-            const zenWorkspaces = await zenWorkspacesOf(getWin(anchorTabId));
-            const label = cleanName(name, "Space");
-            if (typeof zenWorkspaces.createAndSaveWorkspace !== "function") {
-              throw new Error("Zen cannot create spaces in this window.");
-            }
-            // dontChange keeps MCP from stealing the active space; saveWorkspace
-            // still creates the space's tab strip via workspace propagation.
-            const workspace = await zenWorkspaces.createAndSaveWorkspace(label, undefined, true);
-            if (!workspace?.uuid) {
-              throw new Error("Could not create space.");
-            }
-            if (workspace.name !== label) {
-              workspace.name = label;
-              zenWorkspaces.saveWorkspace(workspace);
-            }
-            return String(workspace.uuid);
-          } catch (error) {
-            throw new Error(`createSpace failed: ${formatError(error)}`);
-          }
-        },
-
-        async renameSpace(spaceId, name) {
-          try {
-            const label = cleanName(name, "");
-            if (!label) {
-              throw new Error("Space name cannot be empty.");
-            }
-            const zenWorkspaces = await zenWorkspacesOf(getWin());
-            const workspace = zenWorkspaces.getWorkspaceFromId(spaceId);
-            if (!workspace) {
-              throw new Error(`Space not found: ${spaceId}`);
-            }
-            workspace.name = label;
-            zenWorkspaces.saveWorkspace(workspace);
-            return true;
-          } catch (error) {
-            throw new Error(`renameSpace failed: ${formatError(error)}`);
-          }
-        },
-
-        async moveFolder(folderId, spaceId = "", parentId = "", afterFolderId = "") {
-          try {
-            const { win, folder } = findFolder(folderId);
-            const zenWorkspaces = await zenWorkspacesOf(win);
-
-            let parent = null;
-            if (parentId) {
-              const found = findFolder(parentId);
-              if (found.win !== win) {
-                throw new Error("Folder and parent must be in the same Zen window.");
+          async getSelectedTabs(anchorTabId = -1) {
+            try {
+              const win = getWin(anchorTabId);
+              const zenWorkspaces = await getZenWorkspaces(anchorTabId);
+              if (!win?.gBrowser || !zenWorkspaces) {
+                return [];
               }
-              parent = found.folder;
-            }
 
-            let after = null;
-            if (afterFolderId) {
-              const found = findFolder(afterFolderId);
-              if (found.win !== win) {
-                throw new Error("Folders must be in the same Zen window.");
-              }
-              after = found.folder;
-              if (after === folder) {
-                throw new Error("Pick a different folder to move next to.");
-              }
-            }
-
-            const parentSpace = parent ? String(parent.getAttribute("zen-workspace-id") || "") : "";
-            const afterSpace = after ? String(after.getAttribute("zen-workspace-id") || "") : "";
-            const currentSpace = String(folder.getAttribute("zen-workspace-id") || "");
-            const targetSpace = spaceId || parentSpace || afterSpace || currentSpace;
-            if (!targetSpace || !zenWorkspaces.getWorkspaceFromId(targetSpace)) {
-              throw new Error(`Space not found: ${spaceId || targetSpace}`);
-            }
-            if (parentSpace && parentSpace !== targetSpace) {
-              throw new Error("Parent folder is not in the target space.");
-            }
-            if (parent && isFolderOrAncestor(folder, parent)) {
-              throw new Error("Cannot move a folder into itself or a descendant.");
-            }
-            if (parent && typeof parent.level === "number" && parent.level >= 4) {
-              throw new Error("Cannot nest a folder any deeper.");
-            }
-
-            if (targetSpace !== currentSpace && win.gZenFolders?.changeFolderToSpace) {
-              // hasDndSwitch updates workspace ids without switching the active space.
-              win.gZenFolders.changeFolderToSpace(folder, targetSpace, { hasDndSwitch: true });
-            }
-            folder.setAttribute("zen-workspace-id", targetSpace);
-
-            const workspaceElement = zenWorkspaces.workspaceElement?.(targetSpace);
-            placeFolder(folder, {
-              parent,
-              after,
-              pinnedContainer: workspaceElement?.pinnedTabsContainer,
-            });
-            return true;
-          } catch (error) {
-            throw new Error(`moveFolder failed: ${formatError(error)}`);
-          }
-        },
-
-        async deleteFolder(folderIds = []) {
-          try {
-            const folders = folderIds.map((folderId) => findFolder(folderId).folder);
-            const leftover = folders.find((folder) => folderHasContent(folder));
-            if (leftover) {
-              throw new Error(
-                `Folder "${leftover.label || leftover.id}" is not empty. Move its tabs and subfolders out first.`,
+              const spaceNames = getWorkspaceNameMap(zenWorkspaces);
+              return collectSelectedNativeTabs(win, zenWorkspaces).map((tab) =>
+                mapNativeTab(tab, win, spaceNames),
               );
+            } catch (error) {
+              const details = formatError(error);
+              debugLog("getSelectedTabs failed", () => ({
+                anchorTabId,
+                error: details,
+                debug: buildDebugInfo(anchorTabId),
+              }));
+              throw new Error(`getSelectedTabs failed: ${details}`);
             }
-            const missingDelete = folders.find((folder) => typeof folder.delete !== "function");
-            if (missingDelete) {
-              throw new Error("Folder cannot be deleted.");
-            }
-            // Nested empty folders: innermost first so a parent is empty when its turn comes.
-            folders.sort((left, right) => folderDepth(right) - folderDepth(left));
-            for (const folder of folders) {
-              await folder.delete();
-            }
-            return folders.length;
-          } catch (error) {
-            throw new Error(`deleteFolder failed: ${formatError(error)}`);
-          }
-        },
+          },
 
-        async deleteSpace(spaceIds = [], anchorTabId = -1) {
-          try {
-            const zenWorkspaces = await zenWorkspacesOf(getWin(anchorTabId));
-            if (typeof zenWorkspaces.removeWorkspace !== "function") {
-              throw new Error("Zen cannot delete spaces in this window.");
+          async switchSpace(spaceId, anchorTabId = -1) {
+            try {
+              const zenWorkspaces = await getZenWorkspaces(anchorTabId);
+              if (!zenWorkspaces || typeof spaceId !== "string" || !spaceId) {
+                return false;
+              }
+
+              await zenWorkspaces.changeWorkspaceWithID(spaceId);
+              return true;
+            } catch (error) {
+              throw new Error(`switchSpace failed: ${formatError(error)}`);
             }
-            const uniqueIds = [...new Set(spaceIds.filter((id) => typeof id === "string" && id))];
-            if (!uniqueIds.length) {
-              throw new Error("No spaces to delete.");
+          },
+
+          async changeLabel(anchorTabId = -1, selection = "all") {
+            try {
+              let tab = null;
+              if (Number.isInteger(anchorTabId) && anchorTabId >= 0) {
+                tab = getNativeTabByExtId(anchorTabId);
+              }
+              const foundById = Boolean(tab);
+              const win = chromeWindowForNativeTab(tab) || getWin(anchorTabId);
+              if (!win?.gBrowser) {
+                debugLog("changeLabel: no browser window", { anchorTabId, foundById });
+                return false;
+              }
+              if (!tab) {
+                tab = win.gBrowser.selectedTab;
+              }
+              if (!tab || (typeof win.gBrowser.isTab === "function" && !win.gBrowser.isTab(tab))) {
+                debugLog("changeLabel: no usable tab", { anchorTabId, foundById, hasTab: !!tab });
+                return false;
+              }
+
+              const renameState = () => {
+                const field = win.document.getElementById("tab-label-input");
+                return {
+                  renaming: win.document.documentElement.hasAttribute("zen-renaming-tab"),
+                  hasInput: !!field,
+                  selection,
+                  selectionStart: field?.selectionStart ?? null,
+                  selectionEnd: field?.selectionEnd ?? null,
+                  length: field?.value.length ?? null,
+                  focused: !!field && win.document.activeElement === field,
+                };
+              };
+              debugLog("changeLabel: target", () => ({
+                anchorTabId,
+                foundById,
+                isSelectedTab: tab === win.gBrowser.selectedTab,
+                label: tab.label,
+                pinned: !!tab.pinned,
+                essential: tab.hasAttribute?.("zen-essential") ?? false,
+                hidden: !!tab.hidden,
+                windowFocused: win.document.hasFocus?.() ?? null,
+                // Zen's window-level state: compact mode, sidebar expanded, …
+                zenWindowAttributes: [...win.document.documentElement.attributes]
+                  .map((attribute) => attribute.name)
+                  .filter((name) => name.startsWith("zen-")),
+                before: renameState(),
+              }));
+
+              const startRename = getRenameStarter(win);
+              if (!startRename) {
+                debugLog("changeLabel: no Zen rename API", {
+                  anchorTabId,
+                  hasTabRenamer: !!win.gZenTabRenamer,
+                  hasVerticalTabsManager: !!win.gZenVerticalTabsManager,
+                });
+                return false;
+              }
+              // Zen's renamer silently does nothing when either of these is off.
+              debugLog("changeLabel: preconditions", () => ({
+                api: startRename.api,
+                renameTabsPref: readBoolPref("zen.tabs.rename-tabs"),
+                sidebarExpandedPref: win.gZenVerticalTabsManager?._prefsSidebarExpanded ?? null,
+              }));
+
+              try {
+                win.focus();
+              } catch {
+                // Window focus is best-effort so the rename input can receive keys.
+              }
+
+              if (win.TabContextMenu) {
+                win.TabContextMenu.contextTab = tab;
+              }
+
+              startRename({ target: tab });
+
+              // Zen selects the whole label; a label just filled in automatically
+              // is more likely to be extended, so that one starts with the caret first.
+              const input = win.document.getElementById("tab-label-input");
+              if (input) {
+                const wanted = selection === "start" ? 0 : input.value.length;
+                const apply = () => {
+                  // Only while the field still shows Zen's own whole-label selection,
+                  // so a caret the user already moved is left alone.
+                  const untouched =
+                    input.isConnected &&
+                    ((input.selectionStart === 0 && input.selectionEnd === input.value.length) ||
+                      (input.selectionStart === 0 && input.selectionEnd === wanted));
+                  if (untouched) {
+                    input.setSelectionRange(0, wanted, "backward");
+                    input.scrollLeft = 0;
+                  }
+                };
+                apply();
+                // Focus can land, and the compact-mode sidebar slide in, after this
+                // call returns; either may reselect the label, so apply once more
+                // when the field gets focus and after the next frame.
+                input.addEventListener("focus", apply, { once: true });
+                win.requestAnimationFrame(() => win.requestAnimationFrame(apply));
+              }
+
+              const after = renameState();
+              debugLog("changeLabel: after starting the rename", after);
+              if (DEBUG) {
+                // A rename that starts late reports false here; this shows whether it did.
+                win.setTimeout(() => debugLog("changeLabel: 250ms later", renameState()), 250);
+              }
+              return after.renaming || after.hasInput;
+            } catch (error) {
+              throw new Error(`changeLabel failed: ${formatError(error)}`);
             }
-            const existing = zenWorkspaces.getWorkspaces();
-            for (const spaceId of uniqueIds) {
+          },
+
+          async setLabel(label, anchorTabId = -1, silent = false) {
+            try {
+              const newName = typeof label === "string" ? label.replace(/\s+/g, " ").trim() : "";
+
+              let tab = null;
+              if (Number.isInteger(anchorTabId) && anchorTabId >= 0) {
+                tab = getNativeTabByExtId(anchorTabId);
+              }
+              const win = chromeWindowForNativeTab(tab) || getWin(anchorTabId);
+              if (!win?.gBrowser) {
+                return false;
+              }
+              if (!tab) {
+                tab = win.gBrowser.selectedTab;
+              }
+              if (!tab || (typeof win.gBrowser.isTab === "function" && !win.gBrowser.isTab(tab))) {
+                return false;
+              }
+
+              tab.zenStaticLabel = newName;
+              if (newName && typeof win.gBrowser._setTabLabel === "function") {
+                win.gBrowser._setTabLabel(tab, newName, { _zenChangeLabelFlag: true });
+              } else if (typeof win.gBrowser.setTabTitle === "function") {
+                win.gBrowser.setTabTitle(tab);
+              }
+
+              if (newName && !silent) {
+                try {
+                  win.gZenUIManager?.showToast?.("zen-tabs-renamed");
+                } catch {
+                  // Toast is optional.
+                }
+              }
+
+              return true;
+            } catch (error) {
+              throw new Error(`setLabel failed: ${formatError(error)}`);
+            }
+          },
+
+          // The anchor is part of the experiment method shape; this call finds the tab by id.
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          async activateTab(tabId, anchorTabId = -1) {
+            try {
+              if (!Number.isInteger(tabId) || tabId < 0) {
+                return false;
+              }
+
+              const nativeTab = getNativeTabByExtId(tabId);
+              if (!nativeTab) {
+                return false;
+              }
+
+              return activateNativeTab(nativeTab);
+            } catch (error) {
+              throw new Error(`activateTab failed: ${formatError(error)}`);
+            }
+          },
+
+          async selectEmptyTab(anchorTabId = -1) {
+            try {
+              const win = getWin(anchorTabId);
+              if (!win?.gBrowser || !win.document) {
+                return false;
+              }
+
+              const native =
+                Number.isInteger(anchorTabId) && anchorTabId >= 0
+                  ? getNativeTabByExtId(anchorTabId)
+                  : win.gBrowser.selectedTab;
+              const workspaceId =
+                native?.getAttribute?.("zen-workspace-id") ||
+                win.gZenWorkspaces?.activeWorkspace ||
+                "";
+              const empties = [...win.document.querySelectorAll(".tabbrowser-tab[zen-empty-tab]")];
+              const empty =
+                empties.find(
+                  (tab) => !workspaceId || tab.getAttribute("zen-workspace-id") === workspaceId,
+                ) || empties[0];
+              if (!empty) {
+                return false;
+              }
+
+              try {
+                win.focus();
+              } catch {
+                // The tab's window should come to the front when it is not focused.
+              }
+              win.gBrowser.selectedTab = empty;
+              return true;
+            } catch (error) {
+              throw new Error(`selectEmptyTab failed: ${formatError(error)}`);
+            }
+          },
+
+          async activateTabByDomId(domId, anchorTabId = -1) {
+            try {
+              const nativeTab = getNativeTabByDomId(domId, anchorTabId);
+              if (!nativeTab) {
+                return false;
+              }
+
+              return activateNativeTab(nativeTab);
+            } catch (error) {
+              throw new Error(`activateTabByDomId failed: ${formatError(error)}`);
+            }
+          },
+
+          async listFolders(anchorTabId = -1) {
+            try {
+              const win = getWin(anchorTabId);
+              const zenWorkspaces = await getZenWorkspaces(anchorTabId);
+              if (!win?.document || !zenWorkspaces) {
+                throw new Error(`Zen browser window not found (anchorTabId=${anchorTabId}).`);
+              }
+
+              const spaceNames = getWorkspaceNameMap(zenWorkspaces);
+              return [...win.document.querySelectorAll("zen-folder")].map((folder) =>
+                folderSummary(folder, spaceNames),
+              );
+            } catch (error) {
+              throw new Error(`listFolders failed: ${formatError(error)}`);
+            }
+          },
+
+          async createFolder(name, spaceId = "", tabIds = [], parentId = "", anchorTabId = -1) {
+            try {
+              let win;
+              let parent = null;
+              if (parentId) {
+                const found = findFolder(parentId);
+                win = found.win;
+                parent = found.folder;
+              } else {
+                win = getWin(anchorTabId);
+              }
+              const zenWorkspaces = await zenWorkspacesOf(win);
+              const parentSpace = parent
+                ? String(parent.getAttribute("zen-workspace-id") || "")
+                : "";
+              const targetSpace =
+                spaceId || parentSpace || String(zenWorkspaces.activeWorkspace || "");
+              if (!targetSpace || !zenWorkspaces.getWorkspaceFromId(targetSpace)) {
+                throw new Error(`Space not found: ${spaceId || targetSpace}`);
+              }
+              if (parentSpace && spaceId && parentSpace !== spaceId) {
+                throw new Error(`Parent folder is in space ${parentSpace}, not ${spaceId}.`);
+              }
+              if (parent && typeof parent.level === "number" && parent.level >= 4) {
+                throw new Error("Cannot nest a folder any deeper.");
+              }
+
+              const tabs = movableTabsFor(tabIds, false);
+              if (tabs.length) {
+                zenWorkspaces.moveTabsToWorkspace(tabs, targetSpace);
+              }
+
+              if (parent) {
+                expandFolder(parent);
+              }
+
+              // Zen pins the tabs it groups into a folder; that is Zen's own rule, not ours.
+              // Nested folders use the same insertAfter as Zen's createSubfolder.
+              const folder = win.gZenFolders.createFolder(tabs, {
+                label: cleanName(name, "New Folder"),
+                workspaceId: targetSpace,
+                renameFolder: false,
+                ...(parent?.groupContainer?.lastElementChild
+                  ? { insertAfter: parent.groupContainer.lastElementChild }
+                  : {}),
+              });
+              for (const tab of tabs) {
+                healPinnedUrlAfterLoad(chromeWindowForNativeTab(tab), tab);
+              }
+              return String(folder.id);
+            } catch (error) {
+              throw new Error(`createFolder failed: ${formatError(error)}`);
+            }
+          },
+
+          async renameFolder(folderId, name) {
+            try {
+              const label = cleanName(name, "");
+              if (!label) {
+                throw new Error("Folder name cannot be empty.");
+              }
+              findFolder(folderId).folder.label = label;
+              return true;
+            } catch (error) {
+              throw new Error(`renameFolder failed: ${formatError(error)}`);
+            }
+          },
+
+          async moveTabsToFolder(tabIds, folderId) {
+            try {
+              const { win: folderWindow, folder } = findFolder(folderId);
+              const tabs = movableTabsFor(tabIds, false);
+              if (tabs.length === 0) {
+                return 0;
+              }
+              if (windowForTabs(tabs) !== folderWindow) {
+                throw new Error("Tabs must be in the same Zen window as the folder.");
+              }
+
+              const zenWorkspaces = await zenWorkspacesOf(folderWindow);
+              const folderSpace = String(folder.getAttribute("zen-workspace-id") || "");
+              const otherSpaceTabs = tabs.filter(
+                (tab) => tab.getAttribute("zen-workspace-id") !== folderSpace,
+              );
+              if (folderSpace && otherSpaceTabs.length) {
+                zenWorkspaces.moveTabsToWorkspace(otherSpaceTabs, folderSpace);
+              }
+
+              const incoming = tabs.filter((tab) => tab.group !== folder);
+              for (const tab of incoming) {
+                if (tab.group?.isZenFolder) {
+                  chromeWindowForNativeTab(tab).gBrowser.ungroupTab(tab);
+                }
+              }
+
+              // Folders hold pinned tabs, so pin anything that is not yet pinned.
+              for (const tab of incoming) {
+                if (!tab.pinned) {
+                  folderWindow.gBrowser.pinTab(tab);
+                  healPinnedUrlAfterLoad(folderWindow, tab);
+                }
+              }
+              if (incoming.length) {
+                folder.addTabs(incoming);
+              }
+              return tabs.length;
+            } catch (error) {
+              throw new Error(`moveTabsToFolder failed: ${formatError(error)}`);
+            }
+          },
+
+          async removeTabsFromFolder(tabIds) {
+            try {
+              const tabs = nativeTabsFor(tabIds);
+              // Each lands right behind the folder, so the last goes first to keep their order.
+              const inFolder = tabs.filter((tab) => tab.group?.isZenFolder).reverse();
+              for (const tab of inFolder) {
+                leaveFolders(tab);
+              }
+              return inFolder.length;
+            } catch (error) {
+              throw new Error(`removeTabsFromFolder failed: ${formatError(error)}`);
+            }
+          },
+
+          async moveTabsToSpace(tabIds, spaceId) {
+            try {
+              const tabs = nativeTabsFor(tabIds);
+              ensureMovable(tabs);
+              const win = windowForTabs(tabs);
+              const zenWorkspaces = await zenWorkspacesOf(win);
               if (!zenWorkspaces.getWorkspaceFromId(spaceId)) {
                 throw new Error(`Space not found: ${spaceId}`);
               }
-            }
-            if (existing.length - uniqueIds.length < 1) {
-              throw new Error("Cannot delete every space. Leave at least one.");
-            }
-            for (const spaceId of uniqueIds) {
-              await zenWorkspaces.removeWorkspace(spaceId);
-            }
-            return uniqueIds.length;
-          } catch (error) {
-            throw new Error(`deleteSpace failed: ${formatError(error)}`);
-          }
-        },
-
-        async setEssential(tabIds = []) {
-          try {
-            const tabs = nativeTabsFor(tabIds);
-            const win = windowForTabs(tabs);
-            if (!win?.gZenPinnedTabManager?.addToEssentials) {
-              throw new Error("Zen essentials are not available in this window.");
-            }
-            const pending = tabs.filter((tab) => tab.getAttribute("zen-essential") !== "true");
-            if (!pending.length) {
+              zenWorkspaces.moveTabsToWorkspace(tabs, spaceId);
               return tabs.length;
+            } catch (error) {
+              throw new Error(`moveTabsToSpace failed: ${formatError(error)}`);
             }
-            const moved = win.gZenPinnedTabManager.addToEssentials(pending);
-            if (moved === false) {
-              throw new Error("One or more tabs cannot be made essential.");
-            }
-            return tabs.length;
-          } catch (error) {
-            throw new Error(`setEssential failed: ${formatError(error)}`);
-          }
-        },
+          },
 
-        async clearEssential(tabIds = []) {
-          try {
-            const tabs = nativeTabsFor(tabIds);
-            for (const tab of tabs) {
-              if (tab.getAttribute("zen-essential") !== "true") {
-                continue;
+          async moveTab(tabId, beforeTabId = -1, afterTabId = -1) {
+            try {
+              const [tab] = nativeTabsFor([tabId]);
+              const afterMode = afterTabId >= 0;
+              const [target] = nativeTabsFor([afterMode ? afterTabId : beforeTabId]);
+              if (!tab || !target || tab === target) {
+                throw new Error("Pick a different tab to move next to.");
               }
-              const win = chromeWindowForNativeTab(tab);
-              if (!win?.gZenPinnedTabManager?.removeEssentials) {
+              const win = windowForTabs([tab, target]);
+              ensureMovable([tab]);
+              if (
+                tab.getAttribute("zen-workspace-id") !== target.getAttribute("zen-workspace-id")
+              ) {
+                throw new Error(
+                  "Both tabs must be in the same space. Move the tab to that space first.",
+                );
+              }
+
+              // moveTabBefore/After handle forward index shifts, the pinned/unpinned
+              // boundary, essentials and folder edges; moveTabTo with a raw index does not.
+              if (afterMode) {
+                win.gBrowser.moveTabAfter(tab, target);
+              } else {
+                win.gBrowser.moveTabBefore(tab, target);
+              }
+              return true;
+            } catch (error) {
+              throw new Error(`moveTab failed: ${formatError(error)}`);
+            }
+          },
+
+          async createSpace(name, anchorTabId = -1) {
+            try {
+              const zenWorkspaces = await zenWorkspacesOf(getWin(anchorTabId));
+              const label = cleanName(name, "Space");
+              if (typeof zenWorkspaces.createAndSaveWorkspace !== "function") {
+                throw new Error("Zen cannot create spaces in this window.");
+              }
+              // dontChange keeps MCP from stealing the active space; saveWorkspace
+              // still creates the space's tab strip via workspace propagation.
+              const workspace = await zenWorkspaces.createAndSaveWorkspace(label, undefined, true);
+              if (!workspace?.uuid) {
+                throw new Error("Could not create space.");
+              }
+              if (workspace.name !== label) {
+                workspace.name = label;
+                zenWorkspaces.saveWorkspace(workspace);
+              }
+              return String(workspace.uuid);
+            } catch (error) {
+              throw new Error(`createSpace failed: ${formatError(error)}`);
+            }
+          },
+
+          async renameSpace(spaceId, name) {
+            try {
+              const label = cleanName(name, "");
+              if (!label) {
+                throw new Error("Space name cannot be empty.");
+              }
+              const zenWorkspaces = await zenWorkspacesOf(getWin());
+              const workspace = zenWorkspaces.getWorkspaceFromId(spaceId);
+              if (!workspace) {
+                throw new Error(`Space not found: ${spaceId}`);
+              }
+              workspace.name = label;
+              zenWorkspaces.saveWorkspace(workspace);
+              return true;
+            } catch (error) {
+              throw new Error(`renameSpace failed: ${formatError(error)}`);
+            }
+          },
+
+          async moveFolder(folderId, spaceId = "", parentId = "", afterFolderId = "") {
+            try {
+              const { win, folder } = findFolder(folderId);
+              const zenWorkspaces = await zenWorkspacesOf(win);
+
+              let parent = null;
+              if (parentId) {
+                const found = findFolder(parentId);
+                if (found.win !== win) {
+                  throw new Error("Folder and parent must be in the same Zen window.");
+                }
+                parent = found.folder;
+              }
+
+              let after = null;
+              if (afterFolderId) {
+                const found = findFolder(afterFolderId);
+                if (found.win !== win) {
+                  throw new Error("Folders must be in the same Zen window.");
+                }
+                after = found.folder;
+                if (after === folder) {
+                  throw new Error("Pick a different folder to move next to.");
+                }
+              }
+
+              const parentSpace = parent
+                ? String(parent.getAttribute("zen-workspace-id") || "")
+                : "";
+              const afterSpace = after ? String(after.getAttribute("zen-workspace-id") || "") : "";
+              const currentSpace = String(folder.getAttribute("zen-workspace-id") || "");
+              const targetSpace = spaceId || parentSpace || afterSpace || currentSpace;
+              if (!targetSpace || !zenWorkspaces.getWorkspaceFromId(targetSpace)) {
+                throw new Error(`Space not found: ${spaceId || targetSpace}`);
+              }
+              if (parentSpace && parentSpace !== targetSpace) {
+                throw new Error("Parent folder is not in the target space.");
+              }
+              if (parent && isFolderOrAncestor(folder, parent)) {
+                throw new Error("Cannot move a folder into itself or a descendant.");
+              }
+              if (parent && typeof parent.level === "number" && parent.level >= 4) {
+                throw new Error("Cannot nest a folder any deeper.");
+              }
+
+              if (targetSpace !== currentSpace && win.gZenFolders?.changeFolderToSpace) {
+                // hasDndSwitch updates workspace ids without switching the active space.
+                win.gZenFolders.changeFolderToSpace(folder, targetSpace, { hasDndSwitch: true });
+              }
+              folder.setAttribute("zen-workspace-id", targetSpace);
+
+              const workspaceElement = zenWorkspaces.workspaceElement?.(targetSpace);
+              placeFolder(folder, {
+                parent,
+                after,
+                pinnedContainer: workspaceElement?.pinnedTabsContainer,
+              });
+              return true;
+            } catch (error) {
+              throw new Error(`moveFolder failed: ${formatError(error)}`);
+            }
+          },
+
+          async deleteFolder(folderIds = []) {
+            try {
+              const folders = folderIds.map((folderId) => findFolder(folderId).folder);
+              const leftover = folders.find((folder) => folderHasContent(folder));
+              if (leftover) {
+                throw new Error(
+                  `Folder "${leftover.label || leftover.id}" is not empty. Move its tabs and subfolders out first.`,
+                );
+              }
+              const missingDelete = folders.find((folder) => typeof folder.delete !== "function");
+              if (missingDelete) {
+                throw new Error("Folder cannot be deleted.");
+              }
+              // Nested empty folders: innermost first so a parent is empty when its turn comes.
+              folders.sort((left, right) => folderDepth(right) - folderDepth(left));
+              for (const folder of folders) {
+                await folder.delete();
+              }
+              return folders.length;
+            } catch (error) {
+              throw new Error(`deleteFolder failed: ${formatError(error)}`);
+            }
+          },
+
+          async deleteSpace(spaceIds = [], anchorTabId = -1) {
+            try {
+              const zenWorkspaces = await zenWorkspacesOf(getWin(anchorTabId));
+              if (typeof zenWorkspaces.removeWorkspace !== "function") {
+                throw new Error("Zen cannot delete spaces in this window.");
+              }
+              const uniqueIds = [...new Set(spaceIds.filter((id) => typeof id === "string" && id))];
+              if (!uniqueIds.length) {
+                throw new Error("No spaces to delete.");
+              }
+              const existing = zenWorkspaces.getWorkspaces();
+              for (const spaceId of uniqueIds) {
+                if (!zenWorkspaces.getWorkspaceFromId(spaceId)) {
+                  throw new Error(`Space not found: ${spaceId}`);
+                }
+              }
+              if (existing.length - uniqueIds.length < 1) {
+                throw new Error("Cannot delete every space. Leave at least one.");
+              }
+              for (const spaceId of uniqueIds) {
+                await zenWorkspaces.removeWorkspace(spaceId);
+              }
+              return uniqueIds.length;
+            } catch (error) {
+              throw new Error(`deleteSpace failed: ${formatError(error)}`);
+            }
+          },
+
+          async setEssential(tabIds = []) {
+            try {
+              const tabs = nativeTabsFor(tabIds);
+              const win = windowForTabs(tabs);
+              if (!win?.gZenPinnedTabManager?.addToEssentials) {
                 throw new Error("Zen essentials are not available in this window.");
               }
-              win.gZenPinnedTabManager.removeEssentials(tab);
-            }
-            return tabs.length;
-          } catch (error) {
-            throw new Error(`clearEssential failed: ${formatError(error)}`);
-          }
-        },
-
-        async setPinned(tabIds = [], pinned = true) {
-          try {
-            const tabs = nativeTabsFor(tabIds);
-            if (tabs.some((tab) => tab.hasAttribute("zen-essential"))) {
-              throw new Error("Essential tabs cannot be pinned or unpinned; clear essential first.");
-            }
-            let changed = 0;
-            for (const tab of tabs) {
-              const gBrowser = chromeWindowForNativeTab(tab)?.gBrowser;
-              if (!gBrowser) {
-                throw new Error("The tab's Zen window is not available.");
+              const pending = tabs.filter((tab) => tab.getAttribute("zen-essential") !== "true");
+              if (!pending.length) {
+                return tabs.length;
               }
-              if (pinned) {
-                if (!tab.pinned) {
-                  gBrowser.pinTab(tab);
+              const moved = win.gZenPinnedTabManager.addToEssentials(pending);
+              if (moved === false) {
+                throw new Error("One or more tabs cannot be made essential.");
+              }
+              return tabs.length;
+            } catch (error) {
+              throw new Error(`setEssential failed: ${formatError(error)}`);
+            }
+          },
+
+          async clearEssential(tabIds = []) {
+            try {
+              const tabs = nativeTabsFor(tabIds);
+              for (const tab of tabs) {
+                if (tab.getAttribute("zen-essential") !== "true") {
+                  continue;
+                }
+                const win = chromeWindowForNativeTab(tab);
+                if (!win?.gZenPinnedTabManager?.removeEssentials) {
+                  throw new Error("Zen essentials are not available in this window.");
+                }
+                win.gZenPinnedTabManager.removeEssentials(tab);
+              }
+              return tabs.length;
+            } catch (error) {
+              throw new Error(`clearEssential failed: ${formatError(error)}`);
+            }
+          },
+
+          async setPinned(tabIds = [], pinned = true) {
+            try {
+              const tabs = nativeTabsFor(tabIds);
+              if (tabs.some((tab) => tab.hasAttribute("zen-essential"))) {
+                throw new Error(
+                  "Essential tabs cannot be pinned or unpinned; clear essential first.",
+                );
+              }
+              let changed = 0;
+              for (const tab of tabs) {
+                const gBrowser = chromeWindowForNativeTab(tab)?.gBrowser;
+                if (!gBrowser) {
+                  throw new Error("The tab's Zen window is not available.");
+                }
+                if (pinned) {
+                  if (!tab.pinned) {
+                    gBrowser.pinTab(tab);
+                    changed++;
+                  }
+                  healPinnedUrlAfterLoad(chromeWindowForNativeTab(tab), tab);
+                } else if (tab.pinned) {
+                  // Zen folders only hold pinned tabs, so leave the folder first.
+                  leaveFolders(tab);
+                  gBrowser.unpinTab(tab);
                   changed++;
                 }
-                healPinnedUrlAfterLoad(chromeWindowForNativeTab(tab), tab);
-              } else if (tab.pinned) {
-                // Zen folders only hold pinned tabs, so leave the folder first.
-                if (tab.group?.isZenFolder) {
-                  gBrowser.ungroupTab(tab);
-                }
-                gBrowser.unpinTab(tab);
-                changed++;
               }
+              return changed;
+            } catch (error) {
+              throw new Error(`setPinned failed: ${formatError(error)}`);
             }
-            return changed;
-          } catch (error) {
-            throw new Error(`setPinned failed: ${formatError(error)}`);
-          }
-        },
+          },
 
-        async getPinnedUrl(tabId) {
-          try {
-            const [tab] = nativeTabsFor([tabId]);
-            const stored = tab._zenPinnedInitialState?.entry?.url;
-            return String(stored || tab.linkedBrowser?.currentURI?.spec || "");
-          } catch (error) {
-            throw new Error(`getPinnedUrl failed: ${formatError(error)}`);
-          }
-        },
+          async getPinnedUrl(tabId) {
+            try {
+              const [tab] = nativeTabsFor([tabId]);
+              const stored = tab._zenPinnedInitialState?.entry?.url;
+              return String(stored || tab.linkedBrowser?.currentURI?.spec || "");
+            } catch (error) {
+              throw new Error(`getPinnedUrl failed: ${formatError(error)}`);
+            }
+          },
 
-        async setPinnedUrl(tabId, url) {
-          try {
-            const [tab] = nativeTabsFor([tabId]);
-            if (!tab.pinned) {
-              throw new Error("Tab is not pinned.");
+          async setPinnedUrl(tabId, url) {
+            try {
+              const [tab] = nativeTabsFor([tabId]);
+              if (!tab.pinned) {
+                throw new Error("Tab is not pinned.");
+              }
+              const win = chromeWindowForNativeTab(tab);
+              if (typeof win?.gZenWindowSync?.setPinnedUrl !== "function") {
+                throw new Error("Zen pinned URL is not available in this window.");
+              }
+              const image = tab.zenStaticIcon || tab.image || null;
+              win.gZenWindowSync.setPinnedUrl(tab, url, image);
+              syncPinChangedIndicator(tab);
+              return true;
+            } catch (error) {
+              throw new Error(`setPinnedUrl failed: ${formatError(error)}`);
             }
-            const win = chromeWindowForNativeTab(tab);
-            if (typeof win?.gZenWindowSync?.setPinnedUrl !== "function") {
-              throw new Error("Zen pinned URL is not available in this window.");
-            }
-            const image = tab.zenStaticIcon || tab.image || null;
-            win.gZenWindowSync.setPinnedUrl(tab, url, image);
-            syncPinChangedIndicator(tab);
-            return true;
-          } catch (error) {
-            throw new Error(`setPinnedUrl failed: ${formatError(error)}`);
-          }
-        },
+          },
 
-        async replacePinnedUrlWithCurrent(tabId) {
-          try {
-            const [tab] = nativeTabsFor([tabId]);
-            if (!tab.pinned) {
-              throw new Error("Tab is not pinned.");
+          async replacePinnedUrlWithCurrent(tabId) {
+            try {
+              const [tab] = nativeTabsFor([tabId]);
+              if (!tab.pinned) {
+                throw new Error("Tab is not pinned.");
+              }
+              const win = chromeWindowForNativeTab(tab);
+              const sync = win?.gZenWindowSync;
+              if (typeof sync?.setPinnedTabState !== "function") {
+                throw new Error("Zen pinned URL is not available in this window.");
+              }
+              // Zen's own replacePinnedUrlWithCurrent does not wait for this, and
+              // its session cache can still hold an older entry (about:blank for
+              // a tab pinned while loading). Wait, then make sure "current" is
+              // what the page actually shows.
+              await sync.setPinnedTabState(tab);
+              const current = currentTabUrl(tab);
+              const stored = storedPinnedUrl(tab);
+              if (
+                !isBlankPinUrl(current) &&
+                (isBlankPinUrl(stored) || !samePinnedPage(stored, current))
+              ) {
+                storeCurrentAsPinnedUrl(tab);
+              }
+              syncPinChangedIndicator(tab);
+              return true;
+            } catch (error) {
+              throw new Error(`replacePinnedUrlWithCurrent failed: ${formatError(error)}`);
             }
-            const win = chromeWindowForNativeTab(tab);
-            const sync = win?.gZenWindowSync;
-            if (typeof sync?.setPinnedTabState !== "function") {
-              throw new Error("Zen pinned URL is not available in this window.");
-            }
-            // Zen's own replacePinnedUrlWithCurrent does not wait for this, and
-            // its session cache can still hold an older entry (about:blank for
-            // a tab pinned while loading). Wait, then make sure "current" is
-            // what the page actually shows.
-            await sync.setPinnedTabState(tab);
-            const current = currentTabUrl(tab);
-            const stored = storedPinnedUrl(tab);
-            if (
-              !isBlankPinUrl(current) &&
-              (isBlankPinUrl(stored) || !samePinnedPage(stored, current))
-            ) {
-              storeCurrentAsPinnedUrl(tab);
-            }
-            syncPinChangedIndicator(tab);
-            return true;
-          } catch (error) {
-            throw new Error(`replacePinnedUrlWithCurrent failed: ${formatError(error)}`);
-          }
-        },
-      }),
+          },
+        }),
+      },
     };
   }
 };

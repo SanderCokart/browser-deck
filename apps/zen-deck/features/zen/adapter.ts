@@ -798,7 +798,9 @@ export function createZenWorkspaceAdapter(
       }
       const moved =
         "beforeTabId" in placement
-          ? await zenTabs.moveTab(tabId, placement.beforeTabId)
+          ? // Without the -1, Firefox takes a lone second number for the last
+            // optional parameter: the tab would land after the target.
+            await zenTabs.moveTab(tabId, placement.beforeTabId, -1)
           : await zenTabs.moveTab(tabId, undefined, placement.afterTabId);
       if (!moved) {
         throw new Error("Could not move tab");

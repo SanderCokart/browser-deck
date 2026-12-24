@@ -599,6 +599,15 @@ describe("reload, sleep, group and named space", () => {
     await expect(unavailable.sleepTabs([1])).rejects.toThrow("Sleep is not available");
   });
 
+  it("names both sides when it moves a tab, since Firefox misreads a lone one", async () => {
+    const moveTab = vi.fn(async () => true);
+    const workspace = createZenWorkspaceAdapter({ getZenTabsApi: () => ({ moveTab }) });
+    await workspace.moveTab(1, { beforeTabId: 2 });
+    expect(moveTab).toHaveBeenLastCalledWith(1, 2, -1);
+    await workspace.moveTab(1, { afterTabId: 2 });
+    expect(moveTab).toHaveBeenLastCalledWith(1, undefined, 2);
+  });
+
   it("moves tabs into an existing folder of that name, else creates one", async () => {
     const moveTabsToFolder = vi.fn(async () => 1);
     const createFolder = vi.fn(async () => "new-folder");

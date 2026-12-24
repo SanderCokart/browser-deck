@@ -31,6 +31,11 @@ export type OmnibarOverlayToggle =
   | { state: "ready"; overlayId: string; created: boolean; anchorTabId: number };
 
 export interface ZenTabsApi {
+  /** A window shows another space, or its spaces changed; Firefox reports neither. */
+  onSpacesChanged?: {
+    addListener(listener: () => void): void;
+    removeListener(listener: () => void): void;
+  };
   toggleOmnibarOverlay?(pageUrl: string, deferHide?: boolean): Promise<OmnibarOverlayToggle>;
   showOmnibarOverlay?(overlayId: string): Promise<boolean>;
   preloadOmnibarOverlay?(pageUrl: string): Promise<boolean>;
