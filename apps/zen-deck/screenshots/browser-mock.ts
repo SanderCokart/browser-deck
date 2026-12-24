@@ -1,3 +1,7 @@
+import { ZEN_ICONS_KEY } from "@browser-deck/deck/features/icons/model/saved-icons";
+// Zen Browser's own space icons (MPL-2.0), for these pictures only: the extension
+// reads them from the installed Zen.
+import zenIcons from "./zen-icons.json";
 import packageJson from "@/package.json";
 import { QUICK_ACTIONS_STORAGE_KEY } from "@browser-deck/deck/features/actions/model/quick-actions";
 import type { DisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
@@ -60,6 +64,7 @@ export function installBrowserMock(
   const snapshot: SearchSnapshot = demoSnapshot(Date.now(), { busy, space });
   const store: Record<string, unknown> = {
     ...demoStorage(displaySettings),
+    [ZEN_ICONS_KEY]: zenIcons,
     ...(quickActions ? { [QUICK_ACTIONS_STORAGE_KEY]: DEMO_QUICK_ACTIONS } : {}),
   };
   let tabGroups = DEMO_HOST_GROUPS.map((group) => ({ ...group }));
@@ -229,7 +234,6 @@ export function installBrowserMock(
       case "setDeckTabsEssential":
       case "createDeckSpace":
       case "deleteDeckSpace":
-      case "setDeckSpaceIcon":
       case "placeDeckEssential":
       case "renameDeckFolder":
       case "deleteDeckFolder":
@@ -241,6 +245,9 @@ export function installBrowserMock(
         return undefined;
       case "renameDeckSpace":
         changeSpace(message.id, { name: message.name });
+        return undefined;
+      case "setDeckSpaceIcon":
+        changeSpace(message.id, { icon: message.icon });
         return undefined;
       case "setDeckSpaceLook":
         changeSpace(message.id, { look: message.look });

@@ -230,16 +230,30 @@ Zen moves its own tabs, so its sidebar shows the same result at once.
 
 ### Spaces
 
-The icons at the foot of the list are your Zen spaces. Click one to go there. The **+** after the last one adds a space and takes you to it. Right-click a space for:
+The icons at the foot of the list are your Zen spaces. Click one to go there. The **+** after the last one adds a space, with a name and an icon, and takes you to it. Right-click a space for:
 
 - **Change theme…**: give the search its own colour while you are in that space. Pick it on the wheel, set the brightness, and add grain, grit, dots or lines in the strength and size you like. You see it live behind the dialog; nothing is kept until you press **Save**, and **Use default** goes back to your normal theme. The text turns light or dark to match.
+- **Change icon…**: pick one of Zen's own space icons, any of [Lucide](https://lucide.dev)'s 2,212 line icons, an emoji, or a PNG, JPG, WebP or SVG of your own. Zen's sidebar shows the same icon at once, and keeps it if you ever remove Zen Deck. An icon you pick in Zen shows here too.
 - **Rename…**: renames the space in Zen too.
 
 |                                A space with its own theme                                |                               Choosing it                                |
 | :--------------------------------------------------------------------------------------: | :----------------------------------------------------------------------: |
 | ![The omnibar in a space with a purple, grained theme](docs/screenshots/space-theme.png) | ![Picking a colour and a texture for a space](docs/gifs/space-theme.gif) |
 
-The theme colours Zen Deck only, never Zen's own window, and it is part of the settings backup. Changing a space's icon and deleting a space stay in Zen's own menu.
+<p align="center">
+  <img src="docs/gifs/space-icon.gif" alt="Giving a space one of Zen's own icons" width="100%" />
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/space-icon-picker.png">
+    <img src="docs/screenshots/space-icon-picker.png" alt="The icon picker for a space, with tabs for Zen's icons, line icons, emoji and your own" width="100%" />
+  </picture>
+</p>
+
+Zen's own icons take the colour of Zen's theme. Line icons from Zen Deck turn dark or light with the browser instead.
+
+The theme colours Zen Deck only, never Zen's own window, and it is part of the settings backup. Deleting a space stays in Zen's own menu.
 
 ### Commands
 

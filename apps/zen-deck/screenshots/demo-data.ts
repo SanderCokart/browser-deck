@@ -44,18 +44,18 @@ export const DEMO_SPACE_IDS = { work: WORK, personal: PERSONAL, research: RESEAR
 export type DemoSpace = keyof typeof DEMO_SPACE_IDS;
 
 const DEMO_SPACES: SpaceInfo[] = [
-  { id: WORK, name: "Work", icon: "💼", isActive: false },
+  { id: WORK, name: "Work", icon: "zen:briefcase", isActive: false },
   {
     id: PERSONAL,
     name: "Personal",
-    icon: "🏠",
+    icon: "zen:leaf",
     look: { color: "#4b3a66", texture: "grain", strength: 60, scale: 150 },
     isActive: false,
   },
   {
     id: RESEARCH,
     name: "Research",
-    icon: "📚",
+    icon: "zen:book",
     look: { color: "#e3d3b4", texture: "dots", strength: 55, scale: 120 },
     isActive: false,
   },

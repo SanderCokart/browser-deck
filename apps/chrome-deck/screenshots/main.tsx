@@ -14,6 +14,7 @@ import type { SearchLayout } from "@browser-deck/deck/features/search/ui/types";
 import { TimerPopup } from "@browser-deck/deck/features/timers/ui/TimerPopup";
 import type { OmnibarView } from "@browser-deck/deck/shared/messaging/protocol";
 import { HostOverridesPopup } from "@browser-deck/deck/features/hosts/ui/HostOverridesPopup";
+import { IconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { SpaceMenu } from "@browser-deck/deck/features/spaces/ui/SpaceMenu";
 import {
   sendExtensionMessage,
@@ -261,6 +262,7 @@ function OverlaySearch({
       settingsCapabilities={CHROME_SETTINGS_CAPABILITIES}
       searchInteraction={CHROME_SEARCH_INTERACTION}
       spaceMenu={SpaceMenu}
+      iconPicker={IconPicker}
       {...(scene.missingShortcuts ? { requiredShortcuts: CHROME_REQUIRED_SHORTCUTS } : {})}
       playOpenTransitionSound={false}
     />

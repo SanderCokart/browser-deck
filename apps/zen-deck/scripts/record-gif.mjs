@@ -108,6 +108,19 @@ const POINTER_FLOWS = {
     await designTheme(page);
     await pause(page, 1800);
   },
+  "space-icon": async (page) => {
+    await openScene(page, "concept-dev");
+    await pause(page, 700);
+    const space = page.getByTestId("zen-space-bar").locator("[data-space-id='space-work']");
+    await pointAndClick(page, space, { button: "right" });
+    await pause(page, 700);
+    await pointAndClick(page, page.getByRole("menuitem", { name: "Change icon…" }));
+    await pause(page, 1300);
+    await page.getByTestId("zen-icon-picker-search").pressSequentially("rock", { delay: 140 });
+    await pause(page, 700);
+    await pointAndClick(page, page.getByTestId("zen-icon-zen:rocket"));
+    await pause(page, 1600);
+  },
   "tab-drag": async (page) => {
     await openScene(page, "concept-dev");
     await pause(page, 700);

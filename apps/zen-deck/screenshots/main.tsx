@@ -2,6 +2,7 @@ import { render } from "preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { SearchApp } from "@browser-deck/deck/features/search/ui/SearchApp";
+import { ZenIconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { BasicSpaceMenu } from "@browser-deck/deck/features/spaces/ui/BasicSpaceMenu";
 import type { SearchLayout } from "@browser-deck/deck/features/search/ui/types";
 import { DisplaySettingsApp } from "@/features/settings/ui/DisplaySettingsApp";
@@ -63,6 +64,7 @@ function OverlaySearch({
       layout={layout}
       initialView={initialView}
       spaceMenu={BasicSpaceMenu}
+      iconPicker={ZenIconPicker}
     />
   );
 }

@@ -107,7 +107,9 @@ bridge protocol is unchanged (1).
 - The side panel ignores the theme's own colors, as before. Offered to the
   user, not answered.
 - **Zen has them too since 5.8.0**, in the search only: looks are in
-  `spaceLooks`, `BasicSpaceMenu` has no icon step or delete. Zen's list shows
+  `spaceLooks`, `BasicSpaceMenu` has no delete.
+  Icons go both ways with Zen (`features/zen/space-icons.ts`); the in-page
+  fallback overlay cannot change them (icon data). Zen's list shows
   the active space while nothing is typed; `features/zen/list-requests.ts`
   carries out drags on Zen's own tabs.
 - **`pnpm verify:zen`** (in `apps/zen-deck`) runs 20 checks in the real Zen with

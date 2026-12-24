@@ -458,7 +458,7 @@ not on the space's most recent tab.
 
 The space bar along the bottom of the panel has one icon per space, or a dot
 until you pick one. Click to switch, or step with `Alt+Shift+→`/`←`. The `+`
-after the last one adds a space. The search has the same bar under its tab
+after the last one adds a space, with a name and an icon. The search has the same bar under its tab
 list, with the same menu, also to drop tabs on.
 
 <p align="center">

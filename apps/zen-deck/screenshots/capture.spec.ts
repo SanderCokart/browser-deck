@@ -1,7 +1,10 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { captureScenes, type Capture as HarnessCapture } from "@browser-deck/screenshot-harness/capture";
+import {
+  captureScenes,
+  type Capture as HarnessCapture,
+} from "@browser-deck/screenshot-harness/capture";
 
 const screenshotsRoot = path.join(
   fileURLToPath(new URL("..", import.meta.url)),
@@ -61,6 +64,17 @@ const captures: Capture[] = [
       await openSpaceMenu(page, "personal");
       await page.getByRole("menuitem", { name: "Change theme…" }).click();
       await expect(page.getByTestId("zen-color-wheel")).toBeVisible();
+    },
+    clip: "omnibar",
+  },
+  {
+    scene: "search-omnibar",
+    file: "space-icon-picker.png",
+    ready: (page) => waitForSearch(page, true),
+    after: async (page) => {
+      await openSpaceMenu(page, "work");
+      await page.getByRole("menuitem", { name: "Change icon…" }).click();
+      await expect(page.getByTestId("zen-icon-zen:rocket")).toBeAttached();
     },
     clip: "omnibar",
   },
@@ -547,7 +561,9 @@ const captures: Capture[] = [
       await expect(page.getByRole("textbox", { name: "Days" })).toBeVisible();
     },
     after: async (page) => {
-      await page.getByPlaceholder("tomorrow at 9am, 1d 30m, or every 25 minutes").fill("friday at 5pm");
+      await page
+        .getByPlaceholder("tomorrow at 9am, 1d 30m, or every 25 minutes")
+        .fill("friday at 5pm");
       await expect(page.getByText("Use a time like")).toHaveCount(0);
     },
     clip: "card",

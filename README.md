@@ -91,7 +91,7 @@ shared deck, each twin is built for its own browser.
 | Tab search across every space, laid out like Zen's sidebar           |    ✓     |      ✓      |
 | Dragging tabs, and one menu for several picked tabs                  |    ✓     |      ✓      |
 | A colour and texture for each space                                  |    ✓     |      ✓      |
-| Icon picker for quick actions: line icons, emoji, your own images    |    ✓     |      ✓      |
+| Icon picker for spaces and quick actions                             |    ✓     |      ✓      |
 | `>` commands (`>close`, `>group`, `>space`, `>dedupe` …) and filters |    ✓     |      ✓      |
 | Timers (plain language, repeating), todos, tabless `@` todos         |    ✓     |      ✓      |
 | Traffic-light status, tags, quick actions, renaming                  |    ✓     |      ✓      |
@@ -104,7 +104,7 @@ shared deck, each twin is built for its own browser.
 | In-place updates from inside the extension                           |    ✓     |             |
 | Deck-owned spaces, essentials and pins that unload instead of close  |          |      ✓      |
 | Side-panel tab list, New Tab page as the search                      |          |      ✓      |
-| Icons for spaces from the same picker                                |          |      ✓      |
+| Zen's own space icons, the same in Zen's sidebar and the search      |    ✓     |             |
 | Navigator grouped by issue, **Pin unpinned**, **Open all**           |          |      ✓      |
 
 Features travel both ways. Chrome Deck took the whole deck from Zen Deck.
