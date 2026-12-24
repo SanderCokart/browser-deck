@@ -20,6 +20,7 @@
     "verify:mcp": "node scripts/verify-mcp.mjs",
     "verify:hosts": "node scripts/verify-hosts.mjs",
     "verify:host-tabs": "node scripts/verify-host-tabs.mjs",
+    "verify:reuse": "node scripts/verify-reuse.mjs",
     "recordings": "node scripts/record-videos.mjs",
     "screenshots": "playwright install chromium && playwright test -c screenshots/playwright.config.ts",
     "screenshots:dev": "vite --config screenshots/vite.config.ts",

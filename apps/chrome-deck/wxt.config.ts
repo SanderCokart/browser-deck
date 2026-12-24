@@ -56,6 +56,9 @@ export default defineConfig({
       // Host overrides of a single tab: session rules mark that tab's requests
       // for the helper. This variant adds no warning to the host access below.
       "declarativeNetRequestWithHostAccess",
+      // "Reuse tab": says whether another app or a page opened a new tab. Adds
+      // no warning to `tabs` and the host access below.
+      "webNavigation",
     ],
     // Host overrides over HTTPS: talks to the user's own helper program. Asked
     // for when they set that up, because it carries a permission warning, which

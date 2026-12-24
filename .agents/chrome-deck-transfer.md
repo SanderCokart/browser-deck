@@ -198,11 +198,12 @@ Flags: `copyLink`, `timers`, `reuseExternalTabs`, `groupFolders`, `contextMenu`.
       `packages/deck` or `packages/core` if Chrome imports it).
       Chrome: `tabs.onCreated` + `webNavigation` / `tabs.onUpdated` for the
       URL; no Zen `consumeExternalTab` experiment.
-      **Chrome:** no opener + http(s) or blank, then `tabs.onUpdated` for the
-      URL. Matcher is `@browser-deck/core/search/reuse-url`. New Tab and
-      tabs with `openerTabId` are left alone (1.7). No `webNavigation`.
+      **Chrome:** redone 2026-12-24. The first version looked for tabs with no
+      opener and never worked: Chrome gives these an opener. Now
+      `webNavigation` (`start_page`). Matcher is
+      `@browser-deck/core/search/reuse-url`. The flag was not read either.
 
-- [ ] **1.7 Reuse an open tab (in-page link)**
+- [x] **1.7 Reuse an open tab (in-page link)**
       Blocked by: 1.6 (shared matcher).
       Done when: `{ type: "linkOpensNewTab" }` from a content script, plus
       the click interceptor, focus an existing tab instead of stacking
@@ -210,6 +211,9 @@ Flags: `copyLink`, `timers`, `reuseExternalTabs`, `groupFolders`, `contextMenu`.
       Source: `apps/zen-deck/features/intercept/background/page-link.ts`,
       `features/intercept/content/link-clicks.ts`,
       `features/intercept/model/link-claims.ts`.
+      **Chrome:** no content script: `webNavigation` names the source tab, and
+      a plain click differs from a Ctrl/Shift click in `tabs.onCreated`
+      (`deck-state/background/opened-tabs.ts`). `pnpm verify:reuse`.
 
 - [ ] **1.8 Chrome tab groups as folders**
       Blocked by: 0.5 (`tabGroups`).

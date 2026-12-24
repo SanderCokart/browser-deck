@@ -173,6 +173,9 @@ they don't.
   Chrome has no API that says "this came from another app" (Zen Deck uses
   its `consumeExternalTab` experiment). Chrome Deck infers it: a tab
   created **with a real URL already set** (`pendingUrl`) and **no opener**.
+  _Wrong, found 2026-12-24: Chrome does set an opener. It now uses
+  `webNavigation`'s `start_page`, so a reused tab closes once its page
+  answers, and bookmarks are left alone. Reuse looks in every space._
   It cannot stop the tab from being created, only act on it in
   `tabs.onCreated` before the page loads, so a reused tab shows a brief
   flash of the duplicate. The same signature also matches a bookmark

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isExternalOpen } from "./external";
+import { isExternalOpen, isRestored } from "./external";
 
 describe("isExternalOpen", () => {
   it("a web address with no opener came from another app", () => {
@@ -13,4 +13,9 @@ describe("isExternalOpen", () => {
     expect(isExternalOpen({ pendingUrl: "https://docs.test/", incognito: true })).toBe(false);
     expect(isExternalOpen({ pendingUrl: "chrome://settings/" })).toBe(false);
   });
+});
+
+it("tells a reopened tab from a new one", () => {
+  expect(isRestored({ url: "https://docs.test/", title: "Docs" })).toBe(true);
+  expect(isRestored({ url: "", title: "" })).toBe(false);
 });

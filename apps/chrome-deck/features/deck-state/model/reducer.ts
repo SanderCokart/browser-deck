@@ -143,6 +143,18 @@ export type DeckEvent =
       /** Opened as the window's active tab. Default true. */
       active?: boolean;
     }
+  /**
+   * A link opened this Chrome tab: show the tab Deck already has for `url`
+   * instead, in any space, and close this one.
+   */
+  | {
+      type: "reuseTab";
+      chromeTabId: number;
+      windowId: number;
+      url: string;
+      /** The page the link is on, which is never the tab to show. */
+      sourceChromeTabId?: number;
+    }
   /** `tabs.onCreated` / `onUpdated` for any tab, linked or not. */
   | {
       type: "chromeTabChanged";
@@ -350,6 +362,8 @@ class Draft {
         return this.deleteSpace(event.spaceId);
       case "switchSpace":
         return this.switchSpace(event.windowId, event.spaceId);
+      case "reuseTab":
+        return this.reuseTab(event);
       case "linked":
         return this.linked(event.deckTabId, event.chromeTabId, event.windowId);
       case "placeholderLinked":
@@ -419,6 +433,11 @@ class Draft {
   private removeTabRow(id: string): void {
     const gone = this.tab(id);
     if (gone) this.rememberClosed(gone);
+    this.dropRow(id);
+  }
+
+  /** Takes the row away, without a way to reopen it. */
+  private dropRow(id: string): void {
     this.state.tabs = this.state.tabs.filter((row) => row.id !== id);
     this.unlink(id);
     this.dropPlaceholders(id);
@@ -949,19 +968,52 @@ class Draft {
   }
 
   /**
-   * A link from another app for a page Deck already has in this window's
-   * space: that tab shows it. A loaded one is brought here and the new Chrome
-   * tab closes; an unloaded one takes the new Chrome tab as its own.
+   * The tab that already shows a page: one of the window's own space (or an
+   * essential) before any other, then the one used last.
+   */
+  private tabShowing(url: string, windowId: number, except: readonly string[]): DeckTab | undefined {
+    const target = normalizeComparableUrl(url);
+    if (!target) return undefined;
+    const spaceId = windowSpaceId(this.session, windowId) ?? this.state.lastSpaceId;
+    const here = new Set(spaceId ? spaceTabs(this.state, spaceId) : []);
+    let match: DeckTab | undefined;
+    for (const tab of this.state.tabs) {
+      if (except.includes(tab.id) || normalizeComparableUrl(tab.url) !== target) continue;
+      const better =
+        !match ||
+        (here.has(tab) === here.has(match) ? tab.lastUsed > match.lastUsed : here.has(tab));
+      if (better) match = tab;
+    }
+    return match;
+  }
+
+  /** "Reuse tab": the new tab was already adopted as a row, which goes again. */
+  private reuseTab(event: Extract<DeckEvent, { type: "reuseTab" }>): void {
+    const opened = findTabByChromeId(this.model, event.chromeTabId);
+    if (!opened) return;
+    const source =
+      event.sourceChromeTabId != null
+        ? findTabByChromeId(this.model, event.sourceChromeTabId)
+        : undefined;
+    const match = this.tabShowing(event.url, event.windowId, [
+      opened.id,
+      ...(source ? [source.id] : []),
+    ]);
+    if (!match) return;
+    // First, so the window never runs out of tabs. An unloaded tab loads anew
+    // rather than taking this one over: it may have its own host overrides.
+    this.open(match.id, event.windowId);
+    this.dropRow(opened.id);
+    this.effects.push({ kind: "removeTab", chromeTabId: event.chromeTabId });
+  }
+
+  /**
+   * A tab without an opener (reopened, or from another extension) for a page
+   * Deck already has: that tab shows it. A loaded one is brought here and the
+   * new Chrome tab closes; an unloaded one takes the new Chrome tab as its own.
    */
   private reuseFor(event: Extract<DeckEvent, { type: "chromeTabChanged" }>): boolean {
-    const target = normalizeComparableUrl(event.url);
-    const spaceId = windowSpaceId(this.session, event.windowId) ?? this.state.lastSpaceId;
-    if (!target || !spaceId) return false;
-    let match: DeckTab | undefined;
-    for (const tab of spaceTabs(this.state, spaceId)) {
-      if (normalizeComparableUrl(tab.url) !== target) continue;
-      if (!match || tab.lastUsed > match.lastUsed) match = tab;
-    }
+    const match = this.tabShowing(event.url, event.windowId, []);
     if (!match) return false;
     if (this.link(match.id)) {
       this.open(match.id, event.windowId);

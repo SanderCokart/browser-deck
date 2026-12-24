@@ -1393,6 +1393,68 @@ describe("story 6: links from other apps", () => {
   });
 });
 
+describe("Reuse tab: links that open in a new tab", () => {
+  const page = "https://docs.test/page";
+  const reuse = { type: "reuseTab", chromeTabId: 500, windowId: 1, url: page } as const;
+  /** The new Chrome tab, already adopted as the row "new". */
+  const start = (tabs: Parameters<typeof model>[0] & object) =>
+    model({
+      ...tabs,
+      tabs: [normal("new", "s1", 9, page), ...(tabs.tabs ?? [])],
+      links: { new: 500, ...tabs.links },
+    });
+
+  it("shows the open tab, and leaves no trace of the new one", () => {
+    const { model: after, effects } = run(
+      start({ tabs: [normal("a", "s1", 0, `${page}?utm_source=slack`)], links: { a: 100 } }),
+      [reuse],
+    );
+    expect(after.state.tabs.map((tab) => tab.id)).toEqual(["a"]);
+    expect(after.state.closedTabs ?? []).toEqual([]);
+    expect(effects).toEqual([
+      { kind: "activateTab", chromeTabId: 100, windowId: 1 },
+      { kind: "forgetTab", deckTabId: "new" },
+      { kind: "removeTab", chromeTabId: 500 },
+    ]);
+  });
+
+  it("loads an unloaded one before the new tab closes", () => {
+    const { effects } = run(start({ tabs: [normal("a", "s1", 0, page)] }), [reuse]);
+    expect(effects.map((effect) => effect.kind)).toEqual(["createTab", "forgetTab", "removeTab"]);
+    expect(effects[0]).toMatchObject({ deckTabId: "a", url: page });
+  });
+
+  it("finds it in another space and goes there, but prefers this space", () => {
+    const spaces = [space("s1"), space("s2")];
+    const other = normal("b", "s2", 8, page);
+    const there = run(start({ spaces, tabs: [other], links: { b: 101 } }), [reuse]).model;
+    expect(there.session.windows["1"]?.spaceId).toBe("s2");
+    const here = run(
+      start({ spaces, tabs: [other, normal("a", "s1", 1, page)], links: { b: 101, a: 100 } }),
+      [reuse],
+    );
+    expect(here.effects[0]).toEqual({ kind: "activateTab", chromeTabId: 100, windowId: 1 });
+  });
+
+  it("never sends a link back to the page it is on", () => {
+    const { model: after, effects } = run(
+      start({ tabs: [normal("a", "s1", 0, page)], links: { a: 100 } }),
+      [{ ...reuse, sourceChromeTabId: 100 }],
+    );
+    expect(after.state.tabs).toHaveLength(2);
+    expect(effects).toEqual([]);
+  });
+
+  it("keeps the new tab when no other shows the page", () => {
+    const { model: after, effects } = run(
+      start({ tabs: [normal("a", "s1", 0, "https://docs.test/other")] }),
+      [reuse],
+    );
+    expect(after.state.tabs).toHaveLength(2);
+    expect(effects).toEqual([]);
+  });
+});
+
 describe("remove", () => {
   it("deletes an unloaded pin (what the menu's Close tab now sends for a pin)", () => {
     const start = model({ tabs: [pinned("p", "s1"), normal("a", "s1")] });

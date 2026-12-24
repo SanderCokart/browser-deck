@@ -14,7 +14,9 @@ import {
 import { findTabByChromeId, isPlaceholderUrl, type DeckEvent } from "../model/reducer";
 import { isDeckNewTabTab } from "@/features/search/deck-new-tab";
 import type { DeckModel } from "../model/schema";
-import { isExternalOpen } from "./external";
+import { readDisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
+import { isExternalOpen, isRestored } from "./external";
+import { createOpenedTabs } from "./opened-tabs";
 import { FOCUS_QUIET_MS, FOCUS_RECHECK_MS, focusedShowsPlaceholder } from "./focus";
 
 let adapter: DeckAdapter | undefined;
@@ -106,14 +108,33 @@ function send(event: DeckEvent | (() => Promise<DeckEvent | undefined>), windowI
 }
 
 /**
- * Chrome tabs another app opened (Slack, mail, a terminal), until their first
- * real URL reaches Deck. Chrome has no "external" flag; such a tab has no
- * opener and is not a New Tab page (plan story 6). Only for the worker's
+ * Chrome tabs without an opener (see `external.ts`), until their first real
+ * URL reaches Deck, and whether Chrome reopened them. Only for the worker's
  * life, which covers the moment between create and first URL.
  */
-const externalTabs = new Set<number>();
+const externalTabs = new Map<number, { restored: boolean }>();
+const openedTabs = createOpenedTabs();
 
-function tabEvent(tab: Browser.tabs.Tab): DeckEvent | undefined {
+/** The "Reuse tab" switch. */
+async function reusesTabs(): Promise<boolean> {
+  return (await readDisplaySettings()).reuseExternalTabs;
+}
+
+function sendTab(tab: Browser.tabs.Tab): void {
+  // Ctrl+Shift+T brings a tab back as itself, whatever the switch says.
+  const restored = tab.id != null && externalTabs.get(tab.id)?.restored === true;
+  const event = tabEvent(tab);
+  if (!event) return;
+  send(
+    async () =>
+      event.external && !restored && !(await reusesTabs()) ? { ...event, external: false } : event,
+    tab.windowId,
+  );
+}
+
+function tabEvent(
+  tab: Browser.tabs.Tab,
+): Extract<DeckEvent, { type: "chromeTabChanged" }> | undefined {
   if (tab.id == null || tab.incognito) return undefined;
   const url = tab.pendingUrl || tab.url || "";
   const external = externalTabs.has(tab.id);
@@ -234,9 +255,12 @@ function checkFocusSoon(delay: number, tries = 0): void {
 
 export function registerDeckState(): void {
   browser.tabs.onCreated.addListener((tab) => {
-    if (tab.id != null && isExternalOpen(tab)) externalTabs.add(tab.id);
-    const event = tabEvent(tab);
-    if (event) send(event, tab.windowId);
+    if (tab.id != null && isExternalOpen(tab)) {
+      externalTabs.set(tab.id, { restored: isRestored(tab) });
+    } else {
+      openedTabs.created(tab);
+    }
+    sendTab(tab);
     // One New Tab page per window: Ctrl+T replaces an older one.
     if (isDeckNewTabTab(tab) && tab.id != null) {
       const created = tab.id;
@@ -254,8 +278,27 @@ export function registerDeckState(): void {
     if (change.pinned === true && !tab.incognito)
       send({ type: "chromeTabPinned", chromeTabId: tabId }, tab.windowId);
     if (change.url == null && change.title == null && change.favIconUrl == null) return;
-    const event = tabEvent(tab);
-    if (event) send(event, tab.windowId);
+    sendTab(tab);
+  });
+  browser.webNavigation.onCreatedNavigationTarget.addListener((details) =>
+    openedTabs.navigationTarget(details),
+  );
+  browser.webNavigation.onCommitted.addListener((details) => {
+    if (details.frameId !== 0) return;
+    const link = openedTabs.committed(details);
+    if (!link) return;
+    void enqueue(async () => {
+      if (!(await reusesTabs())) return;
+      const tab = await browser.tabs.get(details.tabId).catch(() => undefined);
+      if (!tab || !(await isDeckWindow(tab.windowId))) return;
+      await deckAdapter().dispatch({
+        type: "reuseTab",
+        chromeTabId: details.tabId,
+        windowId: tab.windowId,
+        url: details.url,
+        ...link,
+      });
+    });
   });
   browser.tabs.onActivated.addListener(({ tabId, windowId }) => {
     void enqueue(async () => {
@@ -274,6 +317,7 @@ export function registerDeckState(): void {
   });
   browser.tabs.onRemoved.addListener((tabId, { isWindowClosing }) => {
     externalTabs.delete(tabId);
+    openedTabs.removed(tabId);
     send({ type: "chromeTabRemoved", chromeTabId: tabId, windowClosing: isWindowClosing });
   });
   browser.tabs.onReplaced.addListener((added, removed) => {

@@ -901,8 +901,9 @@ Turn on **Reuse tab** in the **Chrome Deck** module in Settings, and Deck
 focuses the tab that already has that address instead — across spaces, so
 the same page does not pile up in duplicates, and closing the duplicate it
 just opened. Middle-clicks and Ctrl/Shift-clicks on page links still open a
-second copy, so you can still ask for one on purpose. It is on in the
-Enhanced preset and up.
+second copy, so you can still ask for one on purpose, and so do forms and a
+link to the page it is on. The part of an address after `#` is not compared.
+It is on in the Enhanced preset and up.
 
 For example: a developer messages you a merge request you already have
 open, loaded or as an unloaded pin. You click the link; Chrome switches to
@@ -1096,6 +1097,7 @@ pnpm build              # .output/chrome-mv3 → chrome://extensions → Load un
 pnpm dev                # live-reloading dev build
 pnpm check              # tsc + eslint + vitest
 pnpm verify:commands    # the `>` commands, end-to-end in real Chromium (Playwright)
+pnpm verify:reuse       # Reuse tab: links from another app and from pages
 pnpm verify:host-tabs   # host overrides of a single tab, in two tabs at once; changes nothing on the computer
 pnpm verify:hosts       # host overrides end-to-end: Chrome alone, then with the installed helper
 pnpm verify:mcp         # chrome-mcp end-to-end: real extension + spawned server over stdio

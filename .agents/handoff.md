@@ -71,6 +71,14 @@ bridge protocol is unchanged (1).
   then the notes. The tracked `chrome-deck/` beta build was not refreshed: run
   `pnpm build:chrome-beta`.
 
+## Reuse tab in Chrome Deck (2026-12-24)
+
+Works for links from other apps and links on pages, in any space, behind the
+**Reuse tab** switch (it was ignored before). Needs the new `webNavigation`
+permission, which adds no warning (`pnpm verify:reuse` checks). Known limits:
+the new tab closes once its page answers, addresses are compared without
+their `#` part (as in Zen Deck), and a link that starts Chrome is not covered.
+
 ## Naming (must know)
 
 Prose, UI strings, manifest names and MCP messages: **Zen Deck**,
