@@ -1,5 +1,5 @@
 import { X509Certificate } from "node:crypto";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,6 +96,20 @@ describe("CertificateStore", () => {
     answer = false;
     await expect(store.removeUnused()).rejects.toThrow(/did not remove/);
     expect(store.isInstalled("a.test")).toBe(true);
+  });
+
+  it("deletes every key when uninstalling, and names what is still trusted", async () => {
+    const own = path.join(dir, "certificates");
+    const store = new CertificateStore(own, system);
+    await store.trust(["a.test"]);
+    await store.trust(["b.test"]);
+    expect(store.list().map((entry) => entry.trusted)).toEqual([true, true]);
+    // The user removed one in Windows and says no to the other.
+    trusted.delete(store.list()[0]!.thumbprint);
+    answer = false;
+    const left = await new CertificateStore(own, system).removeAll();
+    expect(left.map((entry) => entry.hostnames)).toEqual([["b.test"]]);
+    expect(existsSync(own)).toBe(false);
   });
 
   it("says so where certificates do not work yet", async () => {

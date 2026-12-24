@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HOST_HELPER_RELEASE } from "@browser-deck/deck/shared/messaging/host-helper-protocol";
 import { hostOverrideListSchema } from "@browser-deck/deck/shared/messaging/protocol";
 import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
 import { createTabValues } from "@/features/deck/background/tab-values";
@@ -16,7 +17,14 @@ const staging: HostOverrideGroup = {
 };
 const running: HostHelperState = {
   kind: "running",
-  report: { type: "report", id: 1, protocolVersion: 2, release: 1, port: 4000, proxies: [] },
+  report: {
+    type: "report",
+    id: 1,
+    protocolVersion: 2,
+    release: HOST_HELPER_RELEASE,
+    port: 4000,
+    proxies: [],
+  },
 };
 const off = { ...staging, enabled: false };
 
@@ -175,7 +183,7 @@ describe("host override service", () => {
         type: "report",
         id: 1,
         protocolVersion: 2,
-        release: 1,
+        release: HOST_HELPER_RELEASE,
         proxies: [],
         error: "No port.",
       },
@@ -215,7 +223,14 @@ describe("routes of one tab", () => {
   const withCertificates = (installed: string[], missing: string[]): HostHelperState => ({
     kind: "running",
     report: {
-      ...{ type: "report", id: 1, protocolVersion: 2, release: 1, port: 4000, proxies: [] },
+      ...{
+        type: "report",
+        id: 1,
+        protocolVersion: 2,
+        release: HOST_HELPER_RELEASE,
+        port: 4000,
+        proxies: [],
+      },
       certificates: { supported: true, installed, missing, unused: [] },
     },
   });

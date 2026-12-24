@@ -1,6 +1,6 @@
 import { createServer, request, type Server } from "node:http";
 import { connect, createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HostOverrideGroup } from "@browser-deck/deck/shared/types";
 import { HostProxy } from "./host-proxy";
 
@@ -150,6 +150,15 @@ describe("HostProxy", () => {
     const again = await tunnel(proxy, `a.example.test:${port}`);
     again.socket.write("new");
     await expect(nextData(again.socket)).resolves.toBe("127.0.0.2:new");
+  });
+
+  it("logs no address, not even of a page that fails", async () => {
+    const log = vi.fn();
+    const proxy = new HostProxy({ connectTimeoutMs: 500, log });
+    cleanups.push(() => proxy.close());
+    await proxy.setRoutes({ groups: [group("127.0.0.3", ["app.example.test"])], tabs: [] });
+    expect((await viaProxy(proxy, "http://app.example.test:9/secret")).status).toBe(502);
+    expect(log.mock.calls.flat().join()).not.toMatch(/example|secret|127\.0\.0\.3/);
   });
 
   it("answers 502 and reports the error when the IP does not accept", async () => {
