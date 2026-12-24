@@ -39,7 +39,10 @@ Other scripts: `pnpm dev` (live-reloading dev build), `pnpm build`,
 `pnpm format`, `pnpm lint` (ESLint), `pnpm lint:web-ext` (builds, then runs the Firefox
 add-on linter), `pnpm mcp:build` (bundles the MCP server to
 `mcp/dist/zen-deck-mcp.mjs`), `pnpm screenshots` (Playwright captures
-of the mocked UI harness into `docs/screenshots/`).
+of the mocked UI harness into `docs/screenshots/`), `pnpm verify:zen` (builds, then
+checks the extension in the installed Zen Browser on a throwaway profile, about 20
+seconds; run it after changing `public/experiment/`, `features/zen/` or the overlay.
+Add checks in `scripts/verify-zen.mjs`; `scripts/zen-driver.mjs` starts and drives Zen).
 
 ## Shared search UI
 
