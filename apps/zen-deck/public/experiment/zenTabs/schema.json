@@ -2,6 +2,13 @@
   {
     "namespace": "zenTabs",
     "description": "Access Zen Browser spaces, tabs, and custom tab labels",
+    "events": [
+      {
+        "name": "onSpacesChanged",
+        "type": "function",
+        "description": "Fired when a window shows another space, or spaces are added, removed, moved or renamed"
+      }
+    ],
     "functions": [
       {
         "name": "toggleOmnibarOverlay",

@@ -1594,9 +1594,10 @@ describe("SearchApp", () => {
       { id: "space-a", name: "Work", isActive: true },
       { id: "space-b", name: "Home", isActive: false },
     ]);
+    const onClose = vi.fn();
     const show = (reveal: number) =>
       render(
-        <SearchApp onClose={vi.fn()} layout="overlay" reveal={reveal} spaceMenu={BasicSpaceMenu} />,
+        <SearchApp onClose={onClose} layout="overlay" reveal={reveal} spaceMenu={BasicSpaceMenu} />,
         root,
       );
     const items = () => [...root.querySelectorAll<HTMLElement>("[role='menuitem']")];
@@ -1629,6 +1630,15 @@ describe("SearchApp", () => {
     show(2);
     await vi.waitFor(() => expect(chassis()).toBe(""));
     expect(root.querySelector("[role='dialog']")).toBeNull();
+
+    // Escape takes back the colour and the dialog, not the search.
+    await pickColor("#5b3fa6");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await vi.waitFor(() => expect(root.querySelector("[role='dialog']")).toBeNull());
+    expect(chassis()).toBe("");
+    // The search would close after its exit motion.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(onClose).not.toHaveBeenCalled();
 
     await pickColor("#ffe0b0");
     root.querySelector<HTMLFormElement>("form[role='dialog']")!.requestSubmit();

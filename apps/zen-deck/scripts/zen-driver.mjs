@@ -301,6 +301,34 @@ export async function launchZen({ binary, headed = false }) {
           ],
         });
       },
+      /**
+       * Moves the mouse through window points and presses its button at the
+       * first (0 left, 2 right). Never use it to drag something `draggable`:
+       * that starts Windows' own drag, at the user's real cursor.
+       */
+      async mouse(points, { button = 0 } = {}) {
+        const [start, ...rest] = points.map(([x, y]) => ({
+          type: "pointerMove",
+          duration: 50,
+          x: Math.round(x),
+          y: Math.round(y),
+        }));
+        await client.send("WebDriver:PerformActions", {
+          actions: [
+            {
+              type: "pointer",
+              id: "mouse",
+              parameters: { pointerType: "mouse" },
+              actions: [
+                start,
+                { type: "pointerDown", button },
+                ...rest,
+                { type: "pointerUp", button },
+              ],
+            },
+          ],
+        });
+      },
       /** The whole window, sidebar and overlay included, as a PNG. */
       async screenshot(file) {
         const { value } = await client.send("WebDriver:TakeScreenshot", { full: false });

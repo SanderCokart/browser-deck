@@ -10,7 +10,7 @@
 //
 // Exits non-zero if any check fails. Never touches your own Zen or its profile.
 
-/* global browser, document, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
+/* global browser, document, DataTransfer, DragEvent, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
    -- in functions that run inside Zen */
 
 import { spawnSync } from "node:child_process";
@@ -144,6 +144,7 @@ try {
         .filter((tab) => !tab.hasAttribute("zen-empty-tab"))
         .map((tab) => ({
           id: tabManager.getWrapper(tab).id,
+          domId: tab.id,
           name: tab.label,
           pinned: tab.pinned,
           essential: tab.hasAttribute("zen-essential"),
@@ -387,6 +388,284 @@ try {
         `copy of ${name}`,
       );
     }
+  });
+
+  // ---- The tab list's own requests (features/zen/list-requests.ts) ----
+
+  /** DOM ids of tabs by name, which is how the list names its rows. */
+  const domIds = async (...names) => {
+    const state = await zenState();
+    return names.map((name) => state.find((tab) => tab.id === ids[name]).domId);
+  };
+  const arrange = async (pinned, normal, moved) =>
+    send({
+      type: "arrangeDeckTabs",
+      pinned: await domIds(...pinned),
+      normal: await domIds(...normal),
+      moved: await domIds(...moved),
+    });
+  const activeSpace = () =>
+    zen.chrome(() => {
+      const space = gZenWorkspaces.getActiveWorkspaceFromCache();
+      return { id: space.uuid, name: space.name };
+    });
+  /** Switches the space as Zen's own sidebar does, without the extension. */
+  const switchInZen = (spaceId) =>
+    zen.chrome(async (id) => {
+      await gZenWorkspaces.changeWorkspaceWithID(id);
+    }, spaceId);
+
+  await check("list: pin at a place, reorder both sections, unpin at a place", async () => {
+    await openTabs("L1", "L2", "L3", "L4", "L5");
+    // New tabs open at the top: L5 L4 L3 L2 L1.
+    await arrange(["L2", "L1"], ["L5", "L4", "L3"], ["L2", "L1"]);
+    await expectTab("L1", { pinned: true });
+    await expectOrder("L2 L1", "pinned");
+    await arrange(["L2", "L4", "L1"], ["L5", "L3"], ["L4"]);
+    await expectTab("L4", { pinned: true });
+    await expectOrder("L2 L4 L1", "pinned between two");
+    await arrange(["L1", "L2", "L4"], ["L5", "L3"], ["L1"]);
+    await expectOrder("L1 L2 L4", "a pin moved to the top");
+    await arrange(["L1", "L2", "L4"], ["L3", "L5"], ["L3"]);
+    await expectOrder("L3 L5", "a normal tab moved to the top");
+    await arrange(["L1", "L4"], ["L3", "L2", "L5"], ["L2"]);
+    await expectTab("L2", { pinned: false });
+    await expectOrder("L1 L4 L3 L2 L5", "unpinned between two");
+  });
+
+  await check("list: into a folder, out of it, and out of a nested folder", async () => {
+    await openTabs("N1", "N2");
+    const outer = await zenTabs("createFolder", "Outer", "", [], "", -1);
+    const inner = await zenTabs("createFolder", "Inner", "", [], outer, -1);
+    await send({ type: "moveDeckTabsToFolder", ids: await domIds("N1"), folderId: outer });
+    await send({ type: "moveDeckTabsToFolder", ids: await domIds("N2"), folderId: inner });
+    await expectTab("N1", { folder: "Outer", pinned: true });
+    await expectTab("N2", { folder: "Inner", pinned: true });
+    await send({ type: "moveDeckTabsToFolder", ids: await domIds("N1", "N2") });
+    await expectTab("N1", { folder: null, pinned: true });
+    await expectTab("N2", { folder: null, pinned: true });
+    await send({ type: "moveDeckTabsToFolder", ids: await domIds("N1", "N2"), folderId: inner });
+    await arrange(["N2"], [], ["N2"]);
+    await expectTab("N2", { folder: null, pinned: true });
+    await arrange(["N2"], ["N1"], ["N1"]);
+    await expectTab("N1", { folder: null, pinned: false });
+  });
+
+  await check("list: to the essentials and back", async () => {
+    await openTabs("E1", "E2");
+    const [first, second] = await domIds("E1", "E2");
+    await send({ type: "placeDeckEssential", id: first });
+    await send({ type: "setDeckTabsEssential", ids: [second], essential: true });
+    await expectTab("E1", { essential: true });
+    await expectTab("E2", { essential: true });
+    await send({ type: "setDeckTabsEssential", ids: [first], essential: false });
+    await expectTab("E1", { essential: false, pinned: true });
+    await send({ type: "setDeckTabsPinned", ids: [second], pinned: false });
+    await expectTab("E2", { essential: false, pinned: false });
+  });
+
+  const home = await activeSpace();
+  /** Space names as the search shows them: the open one, and those on its icons. */
+  const listedSpace = () =>
+    zen.inBrowser(OVERLAY, () => ({
+      name: document.querySelector("[data-space-name] span")?.textContent.trim(),
+      rows: [...document.querySelectorAll("[data-deck-id]:not([data-essential])")].map((row) =>
+        row.textContent.trim(),
+      ),
+    }));
+  const spaceId = (name) =>
+    zen.chrome(
+      (wanted) => gZenWorkspaces.getWorkspaces().find((s) => s.name === wanted)?.uuid,
+      name,
+    );
+
+  await check("list: a new space opens, and tabs move to it, the current one too", async () => {
+    await openTabs("S1", "S2");
+    await send({ type: "createDeckSpace", name: "Trips" });
+    await expectEqual(async () => (await activeSpace()).name, "Trips", "active space");
+    await switchInZen(home.id);
+    await selectTab("S1");
+    const trips = await spaceId("Trips");
+    await send({ type: "moveDeckTabsToSpace", ids: await domIds("S1", "S2"), spaceId: trips });
+    await expectTab("S1", { space: "Trips" });
+    await expectTab("S2", { space: "Trips" });
+    await expectEqual(async () => (await activeSpace()).name, home.name, "still the same space");
+  });
+
+  await check("the search follows a space switched in Zen, with and without tabs", async () => {
+    await zenTabs("createSpace", "Bare", -1);
+    const seen = [];
+    for (const name of ["Trips", home.name, "Bare", home.name, "Bare", "Trips"]) {
+      await switchInZen(await spaceId(name));
+      await openOverlay();
+      // What the user sees once it is open; a later refresh would be too late.
+      await until(async () => (await listedSpace()).name === name, name, 1_500).catch(() => {});
+      const shown = await listedSpace();
+      seen.push(shown.name === name ? name : `${name} showed ${shown.name}`);
+      if (name === "Trips" && !shown.rows.some((row) => row.includes("S1"))) seen.push("no S1");
+      if (name === "Bare" && shown.rows.length > 0) seen.push(`${shown.rows.length} rows in Bare`);
+      if (name === "Trips") await screenshot("list-trips");
+      await closeOverlay();
+    }
+    await switchInZen(home.id);
+    await expectEqual(
+      () => seen,
+      ["Trips", home.name, "Bare", home.name, "Bare", "Trips"],
+      "spaces shown",
+    );
+  });
+
+  await check("the search shows a space renamed in Zen", async () => {
+    await zen.chrome((id) => {
+      const space = gZenWorkspaces.getWorkspaceFromId(id);
+      gZenWorkspaces.saveWorkspace({ ...space, name: "Base" });
+    }, home.id);
+    await openOverlay();
+    await expectEqual(async () => (await listedSpace()).name, "Base", "space name");
+    await closeOverlay();
+  });
+
+  // ---- The overlay by mouse ----
+
+  /** Where an element of the overlay is in the window; `x` and `y` are parts of its box. */
+  const pointOf = async (page, selector, x = 0.5, y = 0.5) => {
+    const inner = await until(
+      () =>
+        zen.inBrowser(
+          page,
+          (query) => {
+            const root = document.querySelector("zen-deck")?.shadowRoot ?? document;
+            const box = root.querySelector(query)?.getBoundingClientRect();
+            return box?.width ? [box.x, box.y, box.width, box.height] : null;
+          },
+          selector,
+        ),
+      selector,
+      5_000,
+    );
+    const frame = await zen.chrome((query) => {
+      const box = document.querySelector(query).getBoundingClientRect();
+      return [box.x, box.y];
+    }, page);
+    return [frame[0] + inner[0] + inner[2] * x, frame[1] + inner[1] + inner[3] * y];
+  };
+  const click = async (page, selector, options) =>
+    zen.mouse([await pointOf(page, selector)], options);
+  const frameColor = (page) =>
+    zen.inBrowser(page, () => {
+      const root = document.querySelector("zen-deck")?.shadowRoot ?? document;
+      const chassis = root.querySelector(".zs-chassis");
+      return chassis && globalThis.getComputedStyle(chassis).getPropertyValue("--zs-chassis");
+    });
+  const shows = (page, selector) =>
+    zen.inBrowser(
+      page,
+      (query) => {
+        const root = document.querySelector("zen-deck")?.shadowRoot ?? document;
+        return root.querySelector(query) !== null;
+      },
+      selector,
+    );
+  const DIALOG = "[data-testid='zen-space-look']";
+  const openThemeDialog = async (page) => {
+    await click(page, "[data-space-id][data-active-space]", { button: 2 });
+    await click(page, "[data-testid='zen-space-menu'] [role='menuitem']");
+    await until(() => shows(page, DIALOG), "the theme dialog");
+  };
+  const dragWheel = async (page) => {
+    const wheel = "[data-testid='zen-color-wheel']";
+    const before = await frameColor(page);
+    const start = await pointOf(page, wheel, 0.6, 0.5);
+    await zen.mouse([start]);
+    const pressed = await frameColor(page);
+    await zen.mouse([
+      start,
+      await pointOf(page, wheel, 0.5, 0.8),
+      await pointOf(page, wheel, 0.1, 0.5),
+    ]);
+    const dragged = await frameColor(page);
+    if (before === pressed || pressed === dragged) {
+      throw new Error(`frame colour did not follow: ${[before, pressed, dragged].join(", ")}`);
+    }
+    return dragged;
+  };
+
+  await check("theme by mouse in the in-page overlay; Escape closes only the dialog", async () => {
+    await selectTab("One");
+    const page = CURRENT_PAGE;
+    await zen.inBrowser(
+      OVERLAY,
+      (id) => browser.tabs.sendMessage(id, { type: "toggleOmnibar", anchorTabId: id }),
+      ids.One,
+    );
+    const plain = await until(() => frameColor(page), "the in-page overlay");
+    await openThemeDialog(page);
+    await dragWheel(page);
+    await screenshot("theme-in-page");
+    await zen.press(KEYS.escape);
+    await until(async () => !(await shows(page, DIALOG)), "the dialog to close");
+    if (!(await shows(page, ".zs-chassis"))) throw new Error("Escape closed the search too");
+    await expectEqual(() => frameColor(page), plain, "frame after Escape");
+
+    await openThemeDialog(page);
+    const color = await dragWheel(page);
+    await click(page, "[role='dialog'] button[type='submit']");
+    await expectEqual(
+      async () =>
+        (await send({ type: "getSnapshot" })).spaces.find((s) => s.id === home.id).look?.color,
+      color,
+      "saved colour",
+    );
+    await zen.press(KEYS.escape);
+    await until(async () => !(await shows(page, ".zs-chassis")), "the search to close");
+    await openOverlay();
+    await expectEqual(() => frameColor(OVERLAY), color, "frame when opened again");
+    await screenshot("theme-saved");
+    await closeOverlay();
+  });
+
+  await check("dropping a row on another row moves the tab in Zen", async () => {
+    await openTabs("D1", "D2", "D3");
+    await openOverlay();
+    const [dragged, target] = await domIds("D1", "D3");
+    await until(() => shows(OVERLAY, `[data-deck-id="${dragged}"]`), "the rows to drag");
+    // Drag events, not the mouse: a mouse drag would start Windows' own drag and
+    // drop at the user's real cursor.
+    await zen.inBrowser(
+      OVERLAY,
+      async (from, onto) => {
+        const row = (id) => document.querySelector(`[data-deck-id="${id}"]`);
+        const dataTransfer = new DataTransfer();
+        const fire = (type, element, y) => {
+          const box = element.getBoundingClientRect();
+          element.dispatchEvent(
+            new DragEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              dataTransfer,
+              clientX: box.x + box.width / 2,
+              clientY: box.y + box.height * y,
+            }),
+          );
+        };
+        const frame = () =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        if (!row(from).draggable) throw new Error("the row is not draggable");
+        row(onto).scrollIntoView({ block: "center" });
+        fire("dragstart", row(from), 0.5);
+        await frame();
+        fire("dragover", row(onto), 0.2);
+        await frame();
+        fire("drop", row(onto), 0.2);
+        fire("dragend", row(from), 0.5);
+      },
+      dragged,
+      target,
+    );
+    await expectOrder("D1 D3 D2", "D1 dropped above D3");
+    await screenshot("list");
+    await closeOverlay();
   });
   await screenshot("sidebar");
 } catch (error) {

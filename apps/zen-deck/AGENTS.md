@@ -40,7 +40,7 @@ Other scripts: `pnpm dev` (live-reloading dev build), `pnpm build`,
 add-on linter), `pnpm mcp:build` (bundles the MCP server to
 `mcp/dist/zen-deck-mcp.mjs`), `pnpm screenshots` (Playwright captures
 of the mocked UI harness into `docs/screenshots/`), `pnpm verify:zen` (builds, then
-checks the extension in the installed Zen Browser on a throwaway profile, about 20
+checks the extension in the installed Zen Browser on a throwaway profile, about 30
 seconds; run it after changing `public/experiment/`, `features/zen/` or the overlay.
 Add checks in `scripts/verify-zen.mjs`; `scripts/zen-driver.mjs` starts and drives Zen).
 
@@ -200,6 +200,12 @@ context menu and popup, and its own UI — all in one directory.
   `text-[length:var(--zen-text-base)]`), not literal pixels. Any new surface needs
   `data-zen-ui` and `uiScaleStyle()` on its root, or the tokens are undefined and the
   declarations are dropped.
+- **Pass every optional argument to an experiment function.** Given fewer, Firefox
+  fills the last optional parameter that fits: `moveTab(tab, before)` became
+  `moveTab(tab, undefined, before)`. Use the "none" value (`-1`, `""`).
+- **Zen sends no event for a space switch**, and Firefox fires no `onActivated` when
+  the space has no tab to select. `zenTabs.onSpacesChanged` covers both, and drops
+  the cached snapshot (`features/search/background/snapshot.ts`).
 - **`browser.tabs.query` misses tabs in Zen spaces that have not been opened yet.**
   Those tabs have real tab IDs but are left out until the user switches to their
   space. When you need every tab, use `listAllTabs()` from

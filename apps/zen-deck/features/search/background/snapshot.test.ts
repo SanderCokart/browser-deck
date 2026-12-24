@@ -176,6 +176,30 @@ describe("registerSnapshotChangeNotifications", () => {
     return { sendMessage, listeners };
   }
 
+  it("drops the snapshot and notifies when Zen shows another space", () => {
+    vi.useFakeTimers();
+    const { sendMessage } = installBrowser();
+    const listeners = new Set<() => void>();
+    Object.assign(browser, {
+      zenTabs: {
+        onSpacesChanged: {
+          addListener: (listener: () => void) => listeners.add(listener),
+          removeListener: (listener: () => void) => listeners.delete(listener),
+        },
+      },
+    });
+    const onInvalidate = vi.fn();
+    const stop = registerSnapshotChangeNotifications(150, onInvalidate);
+
+    for (const listener of listeners) listener();
+    expect(onInvalidate).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(150);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+
+    stop();
+    expect(listeners.size).toBe(0);
+  });
+
   it("notifies on url or title changes, not favicon or load-complete", () => {
     vi.useFakeTimers();
     const { sendMessage, listeners } = installBrowser();
