@@ -1,9 +1,17 @@
-import type { SpaceInfo, TabInfo, TabStatus, TabTags, TabTimer } from "@browser-deck/deck/shared/types";
+import type {
+  SpaceInfo,
+  TabInfo,
+  TabStatus,
+  TabTags,
+  TabTimer,
+} from "@browser-deck/deck/shared/types";
 import { tabBrowserIds } from "@browser-deck/deck/shared/types";
 import { debugLog } from "@browser-deck/core/debug";
 import { LOG_PREFIX } from "@browser-deck/deck/shared/log";
 import { SNAPSHOT_CHANGED_TYPE } from "@browser-deck/deck/shared/messaging/protocol";
 import { mergeTabLastOpened, TAB_LAST_OPENED_STORAGE_KEY } from "@/features/zen/tab-last-opened";
+import { mergeSpaceLooks } from "@/features/zen/space-looks";
+import type { SpaceLook } from "@browser-deck/deck/features/spaces/model/space-look";
 import {
   FORGE_TARGET_BRANCHES_STORAGE_KEY,
   mergeTabTargetBranches,
@@ -32,15 +40,17 @@ export function createSnapshotReader(deps: {
   readLastOpened?(): Promise<Record<string, number>>;
   readTargetBranches?(): Promise<StoredTargetBranches>;
   readForgeLabels?(): Promise<StoredForgeLabels>;
+  readSpaceLooks?(): Promise<Record<string, SpaceLook>>;
 }): (anchorTabId?: number) => Promise<SearchSnapshotPayload> {
   return async (anchorTabId?: number): Promise<SearchSnapshotPayload> => {
     const started = performance.now();
-    const [tabs, spaces, lastOpened, targetBranches, forgeLabels] = await Promise.all([
+    const [tabs, spaces, lastOpened, targetBranches, forgeLabels, spaceLooks] = await Promise.all([
       deps.queryTabs(anchorTabId),
       deps.getSpaces(anchorTabId),
       deps.readLastOpened?.() ?? Promise.resolve({}),
       deps.readTargetBranches?.() ?? Promise.resolve({}),
       deps.readForgeLabels?.() ?? Promise.resolve({}),
+      deps.readSpaceLooks?.() ?? Promise.resolve({}),
     ]);
     const tabsReady = performance.now();
     const tabIds = tabBrowserIds(tabs);
@@ -64,7 +74,7 @@ export function createSnapshotReader(deps: {
         mergeTabTargetBranches(mergeTabLastOpened(tabs, lastOpened), targetBranches),
         forgeLabels,
       ),
-      spaces,
+      spaces: mergeSpaceLooks(spaces, spaceLooks),
       timers,
       statuses,
       tags,

@@ -1,3 +1,4 @@
+import { SPACE_LOOKS_STORAGE_KEY } from "@/features/zen/space-looks";
 import { describe, expect, it } from "vitest";
 import {
   BACKED_UP_STORAGE_KEYS,
@@ -48,6 +49,10 @@ describe("settings backup", () => {
 
   it("backs up the custom todos", () => {
     expect(BACKED_UP_STORAGE_KEYS).toContain(CUSTOM_TODOS_STORAGE_KEY);
+  });
+
+  it("backs up the space themes", () => {
+    expect(BACKED_UP_STORAGE_KEYS).toContain(SPACE_LOOKS_STORAGE_KEY);
   });
 
   it("backs up the quick actions", () => {

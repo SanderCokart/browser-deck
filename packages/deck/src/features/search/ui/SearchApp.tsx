@@ -49,7 +49,7 @@ import { refFilterQuery } from "../model/query-operators";
 import { EditPinnedUrlDialog } from "./components/EditPinnedUrlDialog";
 import { NewSpaceDialog } from "../../spaces/ui/NewSpaceDialog";
 import { useSpaceLook } from "../../spaces/ui/useSpaceLook";
-import type { SpaceMenuProps } from "../../spaces/ui/SpaceMenu";
+import type { SpaceMenuProps } from "../../spaces/ui/BasicSpaceMenu";
 import { RenameTabDialog } from "./components/RenameTabDialog";
 import { TextPromptDialog } from "./components/TextPromptDialog";
 import { SearchInput } from "./components/SearchInput";
@@ -160,9 +160,9 @@ export interface SearchAppProps {
   searchInteraction?: SearchInteraction;
   /**
    * The right-click menu of a space, where the app can change its spaces; the
-   * space bar then also has a button for a new one. Handed
-   * in because it holds the icon picker, whose data must stay out of Zen Deck's
-   * content script.
+   * space bar then also has a button for a new one. Handed in because Chrome
+   * Deck's holds the icon picker, whose data must stay out of Zen Deck's
+   * content script; that one passes `BasicSpaceMenu`.
    */
   spaceMenu?: ComponentType<SpaceMenuProps>;
   /** Commands the user must bind by hand; a bar asks for them while unbound. */
@@ -305,7 +305,7 @@ export function SearchApp({
     setStatuses,
     setTabTags,
   } = useSearchSnapshot(cache);
-  const spaceLook = useSpaceLook(spaces);
+  const { look: spaceLook, setPreview: setLookPreview } = useSpaceLook(spaces);
   const { displaySettings, loaded: settingsLoaded, setDisplaySettings } = useDisplaySettings(cache);
   const surfaceSettings = useMemo(
     () =>
@@ -955,6 +955,8 @@ export function SearchApp({
     closeTagMenu();
     setPinnedUrlDialog(null);
     setSpaceMenu(null);
+    // Closed with the theme dialog open: what it tried out was never saved.
+    setLookPreview(undefined);
     setNamingSpace(false);
     const frame = requestAnimationFrame(() => {
       const input = navigation.inputRef.current;
@@ -1488,7 +1490,7 @@ export function SearchApp({
           onClose={onClose}
           onRequestClose={requestClose}
           displaySettings={displaySettings}
-          spaceLook={spaceLook.look}
+          spaceLook={spaceLook}
           aspect={layout === "overlay" || isNewTab ? overlayAspect : "1/1"}
           chassis={
             setupInProgress
@@ -2515,7 +2517,7 @@ export function SearchApp({
                   {...spaceMenu}
                   canDelete={spaces.length > 1}
                   onClose={() => setSpaceMenu(null)}
-                  onPreviewLook={spaceLook.setPreview}
+                  onPreviewLook={setLookPreview}
                 />
               )}
 

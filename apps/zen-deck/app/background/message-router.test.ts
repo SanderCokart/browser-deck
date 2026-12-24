@@ -13,6 +13,8 @@ function handlers(overrides: Partial<MessageRouterHandlers> = {}): MessageRouter
     getDebugInfo: vi.fn(async () => ({ ok: true })),
     switchTab: vi.fn(async () => undefined),
     switchSpace: vi.fn(async () => undefined),
+    renameSpace: vi.fn(async () => undefined),
+    setSpaceLook: vi.fn(async () => undefined),
     getTab: vi.fn(async () => ({
       id: 1,
       title: "Tab",
@@ -123,6 +125,47 @@ describe("dispatchExtensionMessage", () => {
       { id: 1, title: "Tab", url: "https://x.test", favIconUrl: "", windowId: 1 },
     ]);
     expect(api.queryTabs).toHaveBeenCalledWith(4);
+  });
+
+  it("renames a space and sets or clears its theme", async () => {
+    const api = handlers();
+    const look = { color: "#5b3fa6", texture: "dots", strength: 40, scale: 100 };
+    for (const message of [
+      { type: "renameDeckSpace", id: "s1", name: " Work " },
+      { type: "setDeckSpaceLook", id: "s1", look },
+      { type: "setDeckSpaceLook", id: "s1" },
+    ]) {
+      const result = dispatchExtensionMessage(api, message);
+      if (!result.handled || !result.async) {
+        throw new Error("expected async dispatch");
+      }
+      await result.promise;
+    }
+    expect(api.renameSpace).toHaveBeenCalledWith("s1", "Work");
+    expect(api.setSpaceLook).toHaveBeenNthCalledWith(1, "s1", look);
+    expect(api.setSpaceLook).toHaveBeenNthCalledWith(2, "s1", undefined);
+  });
+
+  it("hands the tab list's drags and bulk actions on, and refuses what Zen has no folders for", async () => {
+    const api = handlers();
+    const send = (message: unknown) => {
+      const result = dispatchExtensionMessage(api, message, {
+        tab: { id: 9, url: "https://example.com" },
+      });
+      if (!result.handled || !result.async) {
+        throw new Error("expected async dispatch");
+      }
+      return result.promise;
+    };
+    const drag = { type: "arrangeDeckTabs", pinned: ["a"], normal: ["b"], moved: ["a"] };
+    const space = { type: "createDeckSpace", name: "Side" };
+    await send(drag);
+    await send(space);
+    expect(api.changeTabList).toHaveBeenNthCalledWith(1, drag, 9);
+    expect(api.changeTabList).toHaveBeenNthCalledWith(2, space, 9);
+    await expect(send({ type: "placeDeckFolder", folderId: "f", pinned: false })).rejects.toThrow(
+      "does not support",
+    );
   });
 
   it("uses a usable sender tab as the anchor", async () => {

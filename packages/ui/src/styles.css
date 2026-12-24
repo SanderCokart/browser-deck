@@ -1364,6 +1364,12 @@
     border-left: 0;
   }
 
+  /* The indent alone shows the nesting; the setting for folder padding still counts. */
+  .zs-side .zs-subfolder {
+    border: 0;
+    padding: var(--zen-folder-pad) 0;
+  }
+
   /* At the foot of the pane, in view however long the list is. */
   .zs-space-bar {
     display: flex;

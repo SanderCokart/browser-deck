@@ -24,7 +24,7 @@
           The address, title and icon of your tabs, and the spaces, folders and pins you put them
           in.
         </li>
-        <li>Names you give tabs, tags, todos, timers and your settings.</li>
+        <li>Names you give tabs, tags, todos, timers, host overrides and your settings.</li>
         <li>
           A screenshot of a tab when TabDeck unloads it, so the page can be shown again until it
           reloads. It is kept only in session storage, is cleared when the browser closes, and is
@@ -35,6 +35,15 @@
         This data is used only to show and manage your tabs. It is never sent to the developer or to
         anyone else, and it is removed when you uninstall the extension or use "Wipe extension data"
         in the settings.
+      </p>
+      <p>
+        The optional helper program for host overrides is separate. Removing TabDeck does not remove
+        it. Its uninstall command removes it, with its certificates and their keys. The
+        <a
+          href="https://github.com/SanderCokart/browser-deck/blob/main/apps/chrome-deck/README.md#host-overrides"
+          >README</a
+        >
+        lists everything it puts on your computer.
       </p>
 
       <h2>When TabDeck connects to the internet</h2>
@@ -93,7 +102,8 @@
             >
             It only passes it through: nothing is saved, logged, or sent to anyone but the server of
             that site, and not to this project's developer. The certificate and its key stay on your
-            computer. You can remove the certificate in the host override menu.
+            computer. You can remove the certificate in the host override menu once no active
+            override uses it, or by uninstalling the helper program.
           </td>
         </tr>
       </table>
@@ -104,8 +114,9 @@
         panel and the clipboard (to copy links), and to the pages you visit: to show the search over
         the page you are on, to ask for a tab's new name, to read the title, description, labels and
         target branch of GitHub and GitLab issue and request pages so those tabs can be named and
-        grouped, and to take the placeholder screenshot described above. With "Bookmark tab" it saves
-        a tab in the bookmarks folder you name. With "Reuse tab" on, it looks at how a new tab was
+        grouped, to list the hostnames a page contacted while you have the host override editor
+        open, and to take the placeholder screenshot described above. With "Bookmark tab" it saves a
+        tab in the bookmarks folder you name. With "Reuse tab" on, it looks at how a new tab was
         opened, to show the tab that already has that page. It changes Chrome's proxy setting only
         while a host override you made is on, marks the requests of a tab with its own override so
         the helper can recognise them, and asks to talk to the helper program only when you set that

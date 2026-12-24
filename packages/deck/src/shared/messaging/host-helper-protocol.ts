@@ -27,7 +27,7 @@ export const HOST_HELPER_PROTOCOL_VERSION = 2;
  * Raise this when the helper itself changed and the messages did not. The
  * installed one keeps working, and the editor offers the new one.
  */
-export const HOST_HELPER_RELEASE = 1;
+export const HOST_HELPER_RELEASE = 2;
 
 /**
  * The header that names the tab a request comes from. The extension puts it on

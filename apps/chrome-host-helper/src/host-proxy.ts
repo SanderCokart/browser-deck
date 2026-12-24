@@ -269,7 +269,7 @@ export class HostProxy {
     if (ip) {
       this.#statsOf(ip).lastError = message;
     }
-    this.#log(message);
+    // Not logged: it names a site the user visits.
     return message;
   }
 
