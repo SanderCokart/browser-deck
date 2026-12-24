@@ -110,6 +110,7 @@
     "./features/shortcuts/model/missing-shortcuts": "./src/features/shortcuts/model/missing-shortcuts.ts",
     "./features/spaces/model/frame-style": "./src/features/spaces/model/frame-style.ts",
     "./features/spaces/model/space-look": "./src/features/spaces/model/space-look.ts",
+    "./features/spaces/ui/BasicSpaceMenu": "./src/features/spaces/ui/BasicSpaceMenu.tsx",
     "./features/spaces/ui/NewSpaceDialog": "./src/features/spaces/ui/NewSpaceDialog.tsx",
     "./features/spaces/ui/SpaceMenu": "./src/features/spaces/ui/SpaceMenu.tsx",
     "./features/spaces/ui/useSpaceLook": "./src/features/spaces/ui/useSpaceLook.ts",

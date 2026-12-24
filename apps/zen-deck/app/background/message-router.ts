@@ -1,3 +1,4 @@
+import type { SpaceLook } from "@browser-deck/deck/features/spaces/model/space-look";
 import {
   isUsableTabId,
   type HostOverrideGroup,
@@ -19,6 +20,7 @@ import {
   isExtensionRequestType,
   parseExtensionRequest,
 } from "@browser-deck/deck/shared/messaging/protocol";
+import type { ListRequest } from "@/features/zen/list-requests";
 
 /** Zen tabs always have an id; only Chrome Deck sends a Deck id instead. */
 function zenTabId(tabId: number | undefined): number {
@@ -32,6 +34,9 @@ export interface MessageRouterHandlers {
   getDebugInfo(anchorTabId?: number): Promise<unknown>;
   switchTab(tabId?: number, domId?: string, anchorTabId?: number): Promise<void>;
   switchSpace(spaceId: string, anchorTabId?: number): Promise<void>;
+  renameSpace(spaceId: string, name: string): Promise<void>;
+  /** Without a look the space shows the theme's own colours again. */
+  setSpaceLook(spaceId: string, look: SpaceLook | undefined): Promise<void>;
   getTab(tabId: number): Promise<unknown>;
   getSnapshot(anchorTabId?: number): Promise<unknown>;
   getTodos(tabIds: number[]): Promise<unknown>;
@@ -72,6 +77,8 @@ export interface MessageRouterHandlers {
   sleepTabs(tabIds: number[]): Promise<void>;
   groupTabs(tabIds: number[], name: string, anchorTabId?: number): Promise<void>;
   moveTabsToNamedSpace(tabIds: number[], name: string, anchorTabId?: number): Promise<void>;
+  /** Drags and bulk actions of the search's tab list, by DOM id. */
+  changeTabList(request: ListRequest, anchorTabId?: number): Promise<void>;
   getFolders(anchorTabId?: number): Promise<OverlayFolderInfo[]>;
   moveTabToFolder(tabId: number, folderId: string): Promise<void>;
   removeTabFromFolder(tabId: number): Promise<void>;
@@ -161,6 +168,10 @@ function handleParsedRequest(
       return handlers.switchTab(message.tabId, message.domId, anchorTabId);
     case "switchSpace":
       return handlers.switchSpace(message.spaceId, anchorTabId);
+    case "renameDeckSpace":
+      return handlers.renameSpace(message.id, message.name);
+    case "setDeckSpaceLook":
+      return handlers.setSpaceLook(message.id, message.look);
     case "getTab":
       if (message.tabId === undefined) throw new Error("Invalid tab ID.");
       return handlers.getTab(message.tabId);
@@ -281,24 +292,23 @@ function handleParsedRequest(
       return isUsableSenderTab(sender.tab) && sender.tab?.id !== undefined
         ? handlers.linkOpensNewTab(sender.tab.id, message.url)
         : Promise.resolve();
-    case "reorderDeckTabs":
     case "arrangeDeckTabs":
+    case "moveDeckTabsToFolder":
+    case "moveDeckTabsToSpace":
+    case "setDeckTabsPinned":
+    case "setDeckTabsEssential":
+    case "placeDeckEssential":
+    case "createDeckSpace":
+      return handlers.changeTabList(message, anchorTabId);
+    case "reorderDeckTabs":
     case "toggleDeckFolder":
     case "placeDeckFolder":
     case "renameDeckTab":
-    case "moveDeckTabsToFolder":
-    case "setDeckTabsPinned":
     case "closeDeckTabs":
     case "removeDeckTabs":
     case "moveDeckFolderToSpace":
-    case "moveDeckTabsToSpace":
-    case "setDeckTabsEssential":
-    case "createDeckSpace":
-    case "renameDeckSpace":
     case "deleteDeckSpace":
     case "setDeckSpaceIcon":
-    case "setDeckSpaceLook":
-    case "placeDeckEssential":
     case "createDeckFolder":
     case "renameDeckFolder":
     case "deleteDeckFolder":

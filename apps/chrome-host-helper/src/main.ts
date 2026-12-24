@@ -3,15 +3,23 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { CERTIFICATE_ISSUER } from "./certificate";
 import { CertificateStore } from "./certificate-store";
-import { install, installDir, uninstall, type InstallTarget } from "./install";
+import {
+  findInstallation,
+  install,
+  installDir,
+  uninstall,
+  uninstallCommand,
+  type InstallTarget,
+} from "./install";
+import { describeInstall, describeStatus, describeUninstall } from "./report";
 import { serve } from "./serve";
 import { systemTrust } from "./system-trust";
 
 const USAGE = `TabDeck host helper: lets host overrides cover HTTPS sites.
 
   node <this file> install <extension id>   set it up for your user account
+  node <this file> status                   show what is installed, changes nothing
   node <this file> uninstall                remove it again
 
 Chrome starts it by itself while a host override is on.${
@@ -44,25 +52,30 @@ async function main(): Promise<void> {
     case "serve":
       serve(process.stdin, process.stdout, certificates, () => process.exit(0));
       return;
-    case "install": {
-      const places = install(fileURLToPath(import.meta.url), extensionId, target);
+    case "install":
       console.log(
-        `Installed. Go back to TabDeck and press Connect if it asks for it.\n\nRegistered in:\n${places.map((place) => `  ${place}`).join("\n")}`,
+        describeInstall(
+          install(fileURLToPath(import.meta.url), extensionId, target),
+          uninstallCommand(target),
+        ),
       );
       return;
-    }
-    case "uninstall":
-      // Windows asks about each one, so do this while the helper is still known.
+    case "status":
       await certificates.refresh();
-      await certificates.removeUnused().catch(() => {
-        console.error(
-          "A certificate is still trusted. Remove it in Windows: run certmgr.msc and look for " +
-            `"${CERTIFICATE_ISSUER}" under Trusted Root Certification Authorities.`,
-        );
-      });
-      uninstall(target);
-      console.log("Removed.");
+      console.log(
+        describeStatus(findInstallation(target), certificates.list(), uninstallCommand(target)),
+      );
       return;
+    case "uninstall": {
+      // Windows asks about each one, so do this while the helper is still known.
+      const trusted = await certificates.removeAll();
+      const left = uninstall(target);
+      console.log(describeUninstall(left, trusted));
+      if (left.files.length + left.registryKeys.length + trusted.length > 0) {
+        process.exitCode = 1;
+      }
+      return;
+    }
     default:
       console.log(USAGE);
       process.exitCode = 1;

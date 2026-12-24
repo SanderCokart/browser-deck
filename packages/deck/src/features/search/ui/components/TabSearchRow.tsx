@@ -39,6 +39,7 @@ export const TabSearchRow = memo(function TabSearchRow({
   onOpenTab,
   onCloseTab,
   showPin = true,
+  showSpace = true,
 }: {
   tab: TabInfo;
   timer?: TabTimer;
@@ -60,6 +61,8 @@ export const TabSearchRow = memo(function TabSearchRow({
   onCloseTab?: (tab: TabInfo) => void;
   /** Off where the row's place already says it is pinned. */
   showPin?: boolean;
+  /** Off where every row is in the same space: the site says more. */
+  showSpace?: boolean;
 }) {
   const tabId = tabKey(tab);
 
@@ -92,7 +95,7 @@ export const TabSearchRow = memo(function TabSearchRow({
               </span>
             )}
             <span class="max-w-[calc(var(--zen-font-size)*9)] truncate">
-              {tab.workspaceName || hostname(tab.url)}
+              {(showSpace && tab.workspaceName) || hostname(tab.url)}
             </span>
           </span>
         )}
