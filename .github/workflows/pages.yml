@@ -1,12 +1,19 @@
-# Publishes site/ (the store privacy policy) to GitHub Pages:
-# https://sandercokart.github.io/browser-deck/privacy/
-# Needs Settings → Pages → Source: "GitHub Actions" once.
+# Builds the documentation site (site/) and publishes it to GitHub Pages:
+# https://sandercokart.github.io/browser-deck/
+# The Chrome Web Store links to its privacy/ page, so that address must stay.
 name: Pages
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths:
+      - "site/**"
+      - "apps/*/docs/**"
+      - "apps/*/public/icon/**"
+      - "apps/chrome-mcp/README.md"
+      - "apps/zen-deck/mcp/README.md"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -26,9 +33,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # Only the site's own packages, and no install scripts: the extensions are not built here.
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter docs-site
+      - run: pnpm docs:build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: site/.vitepress/dist
       - id: deployment
         uses: actions/deploy-pages@v4

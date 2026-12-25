@@ -661,6 +661,22 @@ const captures: Capture[] = [
     around: ".zs-search-lcd, [data-testid='zen-todo-column']",
   },
   {
+    // A close-up of the issues and requests alone, for the README and the site.
+    scene: "concept-dev&busy=1",
+    file: "issue-navigator.png",
+    ready: async (page) => {
+      await waitForSearch(page, true);
+      await expect(page.locator("[data-testid='zen-issue-entry']").first()).toBeVisible();
+    },
+    after: async (page) => {
+      // Todos fold away, so every issue and request fits without scrolling.
+      await page.locator("[data-testid='zen-all-todos'] button").first().click();
+      await page.waitForTimeout(500);
+    },
+    around: "[data-testid='zen-issue-folder'], [data-testid='zen-issue-entry']",
+    margin: 48,
+  },
+  {
     scene: "concept-dev",
     file: "issue-tags.png",
     ready: (page) => waitForSearch(page, true),

@@ -10,3 +10,7 @@ test-results/
 .env.*.local
 .claude/worktrees/
 .claude/settings.local.json
+site/.vitepress/cache/
+site/.vitepress/dist/
+site/public/media/
+site/.vitepress/media.json

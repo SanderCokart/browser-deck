@@ -143,6 +143,17 @@ const captures: Capture[] = [
     clip: "omnibar",
   },
   {
+    // A close-up of the issues and requests alone, for the READMEs and the site.
+    scene: "search-omnibar",
+    file: "issue-navigator.png",
+    ready: async (page) => {
+      await waitForSearch(page, true);
+      await expect(page.locator("[data-testid='zen-issue-entry']").first()).toBeVisible();
+    },
+    around: "[data-testid='zen-issue-folder'], [data-testid='zen-issue-entry']",
+    margin: 48,
+  },
+  {
     scene: "search-omnibar",
     file: "issue-tags.png",
     ready: (page) => waitForSearch(page, true),

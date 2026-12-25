@@ -1,0 +1,73 @@
+# The side panel
+
+`Alt+S` opens your tab list beside the page. It has what Chrome's own tabs lack:
+spaces, folders, and pins that stay when you close them.
+
+<Shot name="chrome-sidebar" alt="Chrome with the side panel open: essentials, pinned folders, the divider with Clear, normal tabs and the space bar" />
+
+| Part            | What it is                                                       |
+| :-------------- | :--------------------------------------------------------------- |
+| **Essentials**  | Tiles for the pages you always want, shared by every space       |
+| **Pins**        | Tabs and folders this space keeps, above the divider             |
+| **Divider**     | **Clear** at its right end closes every normal tab, after asking |
+| **Normal tabs** | What you are working on now                                      |
+| **Space bar**   | One icon per space. Click to switch, **+** to add one            |
+
+**A dimmed tab is unloaded.** It has no Chrome tab and uses no memory, but it
+keeps its page, name, timers, todos and colour. Click it to load it again.
+
+## Leave Chrome's tabs behind
+
+Chrome keeps every tab in one row. The more you open, the smaller they get, and
+closing one means losing it. So you keep them all open, just in case.
+
+Chrome Deck splits that in two. **The list is what you want to keep. A Chrome tab
+is only what you are using right now.** That works best when the side panel is the
+one place you look for tabs:
+
+1. **Keep the panel open** with `Alt+S`.
+2. **Use Chrome's horizontal tabs.** If you switched to vertical tabs, right-click
+   that list and choose **Show tabs at the top** (the wording differs per Chrome
+   version), or fold it to icons. Otherwise you look at two lists, and Chrome's
+   knows nothing about your spaces and pins.
+3. **Set `Ctrl+W`** at `chrome://extensions/shortcuts`.
+4. **Use spaces and folders** in place of tab groups and extra windows.
+
+Chrome's strip stays at the top, because an extension cannot hide it. It shows
+what is loaded right now. Prefer Chrome's tabs? That is fine: the search works
+just as well with the panel closed.
+
+## Drag to organise
+
+<Clip name="sidebar-drag" alt="Dragging a tab above the divider, then into a folder" />
+
+A line between two rows shows where the tab will land.
+
+- **Across the divider** pins or unpins it.
+- **On a folder** files it there. Folders can be dragged too.
+- **To the very top** makes it an essential. Drag the tile back out to undo that.
+- **On a space icon** moves it to that space. Hold it there for half a second to
+  go along with it.
+
+All of this works in the search as well, except dragging a whole folder and
+holding a tab on a space icon.
+
+## Right-click
+
+Tabs, folders, spaces and the empty area each have their own menu.
+
+<Shot name="sidebar-tab-menu" alt="The tab menu in the side panel" width="331" />
+
+The menu of the empty area makes new tabs and folders, and has **Reopen closed
+tab**. That also brings back tabs that were unloaded when you closed them.
+
+<Shot name="sidebar-background-menu" alt="The menu of the empty area" width="230" />
+
+## Keyboard
+
+| Key             | Does                                     |
+| :-------------- | :--------------------------------------- |
+| `↑` `↓` `Enter` | Move, and open the tab                   |
+| `Ctrl+A`        | Pick every visible tab                   |
+| `Delete`        | Close the picked tabs, **pins included** |
+| `Escape`        | Clear the pick                           |

@@ -12,6 +12,9 @@
     "test": "turbo run test",
     "check": "turbo run typecheck lint test",
     "screenshots": "turbo run screenshots",
+    "docs:dev": "pnpm --filter docs-site docs:dev",
+    "docs:features": "pnpm --filter docs-site docs:features",
+    "docs:build": "pnpm --filter docs-site docs:build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky"

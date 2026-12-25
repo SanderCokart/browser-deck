@@ -2,9 +2,12 @@
 //
 //   node scripts/record-gif.mjs                 # every flow
 //   node scripts/record-gif.mjs organize-tabs   # one flow
+//   node scripts/record-gif.mjs --mp4-only      # leave the GIFs alone
 //
 // Each flow drives the harness with Playwright, the video is converted with
-// ffmpeg (palettegen) into docs/gifs/<name>.gif. Add a flow to FLOWS below.
+// ffmpeg into docs/gifs/<name>.gif (palettegen, for the README and release
+// notes) and docs/recordings/<name>.mp4 (for the docs site). Add a flow to
+// FLOWS below.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +24,7 @@ import {
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = path.join(root, "docs", "gifs");
+const videoDir = path.join(root, "docs", "recordings");
 const PORT = 4179;
 const base = `http://127.0.0.1:${PORT}/screenshots/index.html`;
 const SIZE = { width: 1500, height: 900 };
@@ -317,7 +321,23 @@ function toGif(video, gif, trimSeconds) {
   if (result.status !== 0) throw new Error("ffmpeg failed");
 }
 
-const wanted = process.argv.slice(2);
+// The same settings as Chrome Deck's record-videos.mjs.
+function toMp4(video, mp4, trimSeconds) {
+  const result = spawnSync(
+    "ffmpeg",
+    [
+      ...["-y", "-ss", trimSeconds.toFixed(2), "-i", video],
+      ...["-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2"],
+      ...["-c:v", "libx264", "-preset", "medium", "-crf", "24", "-pix_fmt", "yuv420p"],
+      ...["-movflags", "+faststart", mp4],
+    ],
+    { stdio: "inherit" },
+  );
+  if (result.status !== 0) throw new Error("ffmpeg (mp4) failed");
+}
+
+const mp4Only = process.argv.includes("--mp4-only");
+const wanted = process.argv.slice(2).filter((arg) => arg !== "--mp4-only");
 const names = wanted.length > 0 ? wanted : Object.keys(FLOWS);
 for (const name of names) {
   if (!FLOWS[name])
@@ -325,6 +345,7 @@ for (const name of names) {
 }
 
 mkdirSync(outDir, { recursive: true });
+mkdirSync(videoDir, { recursive: true });
 const server = spawn(
   "pnpm",
   [
@@ -364,10 +385,18 @@ try {
     await FLOWS[name](page);
     await context.close(); // flushes the video
     const video = readdirSync(dir).find((file) => file.endsWith(".webm"));
-    const gif = path.join(outDir, `${name}.gif`);
-    toGif(path.join(dir, video), gif, Math.max(0, (page.readyAt - startedAt) / 1000));
+    const source = path.join(dir, video);
+    const trim = Math.max(0, (page.readyAt - startedAt) / 1000);
+    const made = [path.join(videoDir, `${name}.mp4`)];
+    toMp4(source, made[0], trim);
+    if (!mp4Only) {
+      made.push(path.join(outDir, `${name}.gif`));
+      toGif(source, made[1], trim);
+    }
     rmSync(dir, { recursive: true, force: true });
-    console.log(`${name}.gif ${(statSync(gif).size / 1024 / 1024).toFixed(2)} MB`);
+    for (const file of made) {
+      console.log(`${path.basename(file)} ${(statSync(file).size / 1024 / 1024).toFixed(2)} MB`);
+    }
   }
   await browser.close();
 } finally {

@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "site"
 
 # Install scripts these packages ship. They stay off, as they were under npm;
 # everything builds without them. Set one to true to let it run.
