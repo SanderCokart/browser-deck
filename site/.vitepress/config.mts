@@ -82,6 +82,13 @@ export default defineConfig({
           { text: "Zen Deck", link: `${REPO}/releases/latest` },
         ],
       },
+      {
+        text: "Release notes",
+        items: [
+          { text: "Chrome Deck", link: "/chrome-deck/releases" },
+          { text: "Zen Deck", link: "/zen-deck/releases" },
+        ],
+      },
     ],
     sidebar: {
       "/chrome-deck/": sidebar("chrome-deck", [
@@ -102,6 +109,7 @@ export default defineConfig({
           [
             ["Privacy and security", "privacy-and-security"],
             ["Questions and limits", "questions"],
+            ["Release notes", "releases"],
           ],
         ],
       ]),
@@ -122,6 +130,7 @@ export default defineConfig({
           [
             ["Privacy and security", "privacy-and-security"],
             ["Questions", "questions"],
+            ["Release notes", "releases"],
           ],
         ],
       ]),

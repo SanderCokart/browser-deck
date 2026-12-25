@@ -41,6 +41,9 @@ jobs:
       # Only the site's own packages, and no install scripts: the extensions are not built here.
       - run: pnpm install --frozen-lockfile --ignore-scripts --filter docs-site
       - run: pnpm docs:build
+        env:
+          # The release pages read the releases of this repository.
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

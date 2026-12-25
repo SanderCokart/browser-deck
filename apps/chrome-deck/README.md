@@ -260,7 +260,7 @@ before you do.
 
 ## More
 
-- [Documentation](https://sandercokart.github.io/browser-deck/chrome-deck/) · [Questions and limits](https://sandercokart.github.io/browser-deck/chrome-deck/questions) · [AI agents (MCP)](https://sandercokart.github.io/browser-deck/chrome-deck/ai-agents)
+- [Documentation](https://sandercokart.github.io/browser-deck/chrome-deck/) · [Questions and limits](https://sandercokart.github.io/browser-deck/chrome-deck/questions) · [Release notes](https://sandercokart.github.io/browser-deck/chrome-deck/releases) · [AI agents (MCP)](https://sandercokart.github.io/browser-deck/chrome-deck/ai-agents)
 - [Contributing](CONTRIBUTING.md): build, test, release, and how it works inside
 - [Zen Deck](../zen-deck/README.md), its twin for Zen Browser. Together they are [Browser Deck](../../README.md)
 

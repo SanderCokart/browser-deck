@@ -43,7 +43,8 @@ The first time you press `Alt+F`, the search asks how much you want to see, from
 
 Zen Deck looks for a new version every few hours. When there is one, a notice
 appears at the bottom of the search. Click it and choose **Install now**. Your
-settings are kept, and nothing is installed until you click.
+settings are kept, and nothing is installed until you click. What is new in each
+version is in the [release notes](./releases).
 
 <Shot name="status-bar-update" alt="A newer release in the status bar, with install, download and release notes" />
 

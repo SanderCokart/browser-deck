@@ -14,3 +14,4 @@ site/.vitepress/cache/
 site/.vitepress/dist/
 site/public/media/
 site/.vitepress/media.json
+site/*/releases.md

@@ -115,7 +115,7 @@ Each twin has its own release line in this repository:
 | Zen Deck    | `vX.Y.Z`            | `zen-deck-vX.Y.Z-firefox.zip`, `zen-deck-mcp.mjs`     |
 | Chrome Deck | `chrome-deck@X.Y.Z` | `chrome-deck-X.Y.Z-chrome.zip`, `chrome-deck-mcp.mjs` |
 
-Every release says what changed and how to update. GitHub's **Latest** badge
+All release notes: [Chrome Deck](https://sandercokart.github.io/browser-deck/chrome-deck/releases), [Zen Deck](https://sandercokart.github.io/browser-deck/zen-deck/releases). GitHub's **Latest** badge
 always stays on Zen Deck, so look for the `chrome-deck@` tag for Chrome Deck.
 
 > **Looking for `SanderCokart/Zen-Deck`?** This is it, under a new name since Zen

@@ -81,6 +81,8 @@ publishes it.
   `<Shot name="…" alt="…" />` and `<Clip name="…" alt="…" />`. A clip needs the MP4
   in `docs/recordings/` and the GIF of the same name.
 - **`site/public/privacy/` must keep its address**: the Chrome Web Store links to it.
+- **The release pages** (`site/*/releases.md`, not committed) are made from the GitHub
+  releases by `site/scripts/releases.mjs`. A published release rebuilds the site.
 - The AI agent pages show `apps/chrome-mcp/README.md` and
   `apps/zen-deck/mcp/README.md`.
 

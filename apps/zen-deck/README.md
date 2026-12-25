@@ -254,7 +254,7 @@ including the risk of the two settings above.
 
 ## More
 
-- [Documentation](https://sandercokart.github.io/browser-deck/zen-deck/) · [Questions](https://sandercokart.github.io/browser-deck/zen-deck/questions) · [Host overrides](https://sandercokart.github.io/browser-deck/zen-deck/host-overrides) · [AI agents (MCP)](https://sandercokart.github.io/browser-deck/zen-deck/ai-agents)
+- [Documentation](https://sandercokart.github.io/browser-deck/zen-deck/) · [Questions](https://sandercokart.github.io/browser-deck/zen-deck/questions) · [Release notes](https://sandercokart.github.io/browser-deck/zen-deck/releases) · [Host overrides](https://sandercokart.github.io/browser-deck/zen-deck/host-overrides) · [AI agents (MCP)](https://sandercokart.github.io/browser-deck/zen-deck/ai-agents)
 - [Contributing](CONTRIBUTING.md): build, test and release. [Architecture](architecture.md): how it works inside
 - [Chrome Deck](../chrome-deck/README.md), its twin for Chrome. Together they are [Browser Deck](../../README.md)
 

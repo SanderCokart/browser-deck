@@ -56,6 +56,7 @@ search under it.
 Unzip the new release over the same folder, then click the reload arrow on the
 extension's card in `chrome://extensions`. Your tabs and settings stay.
 
-Chrome Deck does not check for new versions yet. To hear about them, choose
+What is new in each version is in the [release notes](./releases). Chrome Deck does
+not check for new versions yet. To hear about them, choose
 **Watch → Custom → Releases** on
 [GitHub](https://github.com/SanderCokart/browser-deck).

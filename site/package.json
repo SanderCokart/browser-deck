@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "docs:dev": "node scripts/media.mjs && vitepress dev",
-    "docs:build": "node scripts/media.mjs && vitepress build && node scripts/check-links.mjs",
+    "docs:dev": "node scripts/media.mjs && node scripts/releases.mjs && vitepress dev",
+    "docs:build": "node scripts/media.mjs && node scripts/releases.mjs && vitepress build && node scripts/check-links.mjs",
     "docs:preview": "vitepress preview --port 4190",
     "docs:features": "node scripts/readme-features.mjs && prettier --write ../apps/chrome-deck/README.md ../apps/zen-deck/README.md"
   },
