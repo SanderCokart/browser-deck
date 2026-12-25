@@ -1,145 +1,153 @@
 ---
 name: release-notes
-description: Write Zen Deck GitHub release notes for a minor or major release (x.y.0) in the house style of 5.0.0, 5.1.0 and 5.2.0. Diffs against the previous release, captures screenshots or GIFs for highlights, and writes docs/releases/vX.Y.Z.md. Use when asked for release notes, a changelog, or before `pnpm release minor|major`.
+description: Write or fix GitHub release notes for Zen Deck or Chrome Deck, for any release (patch, minor or major), in the one house format. Diffs against the previous release, captures screenshots or GIFs, and writes the app's docs/releases/vX.Y.Z.md. Use for release notes, a changelog, or before any `pnpm release`.
 ---
-
-> **Monorepo:** Zen Deck is `apps/zen-deck` in the browser-deck monorepo. Run the commands below and resolve paths from `apps/zen-deck`; run `pnpm install` only at the repository root.
 
 # Release notes
 
-Source of truth for style: `gh release view v5.0.0|v5.1.0|v5.2.0 --json body -q .body`. `docs/releases/v5.2.0.md` is the checked-in model. Read at least one before writing.
+Both apps use this format, for every release. A patch is shorter, not different.
+
+|                     | Zen Deck                                           | Chrome Deck                                              |
+| ------------------- | -------------------------------------------------- | -------------------------------------------------------- |
+| App folder (`$APP`) | `apps/zen-deck`                                    | `apps/chrome-deck`                                       |
+| Tag (`$TAG`)        | `vX.Y.Z`                                           | `chrome-deck@X.Y.Z`                                      |
+| Previous tag        | `git describe --tags --abbrev=0 --match 'v[0-9]*'` | `git describe --tags --abbrev=0 --match 'chrome-deck@*'` |
+| Notes file          | `$APP/docs/releases/vX.Y.Z.md`                     | `$APP/docs/releases/vX.Y.Z.md`                           |
+| Extension asset     | `zen-deck-vX.Y.Z-firefox.zip`                      | `chrome-deck-X.Y.Z-chrome.zip`                           |
+| MCP asset           | `zen-deck-mcp.mjs`                                 | `chrome-deck-mcp.mjs`                                    |
+| Models to copy      | patch `v5.4.1.md`, minor `v5.8.0.md`               | patch `v1.0.1.md`, minor `v1.1.0.md`                     |
+
+Read the model for your app and release size before you write. Run commands from `$APP`; run `pnpm install` only at the repository root.
 
 ## 1. Gather the changes
 
 ```bash
-PREV=$(git describe --tags --abbrev=0 --match 'v*' HEAD)   # last release tag
-git log --no-merges --pretty='%h %s' $PREV..HEAD
-git diff --stat $PREV..HEAD -- features shared app entrypoints mcp public
-git diff $PREV..HEAD -- shared/messaging/protocol.ts   # new/removed messages = feature signals
+git log --no-merges --pretty='%h %s' $PREV..HEAD -- . ../../packages
+git diff --stat $PREV..HEAD -- . ../../packages
+git diff $PREV..HEAD -- ../../packages/deck/src/shared/messaging/protocol.ts   # new messages = feature signals
 ```
 
-- For a minor/major, compare against the previous **minor** (or the last tag the users are on). If patches shipped in between, include their fixes.
-- Read the diff, not just commit subjects. Group into: **feature**, **fix**, **cosmetic** (visual change with no new behaviour), **removed**, **MCP**, **upgrade-affecting** (add-on ID change, settings migration, new Zen prefs).
-- Check removed settings and storage keys. Users lose things silently otherwise.
-- Verify claims in the code. Never write a behaviour you did not see.
+- `packages/*` is shared. A change there usually belongs in both apps' notes. Check that the app really shows it.
+- For a minor or major, compare with the last release users are on, and include fixes from skipped patches.
+- Read the diff, not only commit subjects. Sort into **feature**, **fix**, **cosmetic**, **removed**, **permissions**, **MCP** and **upgrade-affecting** (add-on id, settings migration, shortcut ids, new browser preferences).
+- Look for removed settings and storage keys. People lose things silently otherwise.
+- Check every claim in the code. Never describe behaviour you did not see.
 
-## 2. Pick the highlights
+## 2. Write the file
 
-5 to 7 items, ordered by user impact. Each is one bold lead phrase plus one sentence. Each highlight gets a section further down that explains it. If a change has no section, it does not belong in Highlights.
+Sections in this order. Leave out what is empty; never reorder.
 
-## 3. Capture visuals
+| #   | Section                                                       | Patch         | Minor, major |
+| --- | ------------------------------------------------------------- | ------------- | ------------ |
+| 1   | **Header block** (below)                                      | yes           | yes          |
+| 2   | `> [!IMPORTANT]`: something the reader must do after updating | when needed   | when needed  |
+| 3   | `## Highlights`: 4 to 7 bullets, then the hero image          | no            | yes          |
+| 4   | One `##` section per highlight, in the same order             | no            | yes          |
+| 5   | `## Features`: what has no section of its own, collapsed      | when any      | when any     |
+| 6   | `## Bug fixes`, collapsed                                     | when any      | when any     |
+| 7   | `## Cosmetic changes`, collapsed                              | when any      | when any     |
+| 8   | `## Removed`: bullets, each naming what to use instead        | when any      | when any     |
+| 9   | `## Permissions`: each new or dropped one, and why            | when any      | when any     |
+| 10  | `## For AI agents (MCP)`: tools or protocol changed           | when any      | when any     |
+| 11  | `## Install or update`                                        | yes           | yes          |
+| 12  | `<sub>Screenshots use demo data.</sub>`                       | with an image | yes          |
 
-One visual per highlight, plus one hero image under the Highlights list. Use the mocked UI harness, never the real browser (no personal data, reproducible).
+### Header block
 
-**Screenshots** (fastest, default):
+```html
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/SanderCokart/browser-deck/$TAG/$APP/public/icon/128.png"
+    alt="Chrome Deck logo"
+    width="128"
+    height="128"
+  />
+</p>
 
-- Add a `Capture` to `screenshots/capture.spec.ts` (scene in `screenshots/scenes.ts`), then `pnpm screenshots`.
-- Output lands in `docs/screenshots/` (light) and `docs/screenshots/dark/` (dark). Release notes use the **dark** variants. Use `highlight()` in `capture.spec.ts` to outline a control that is hard to find.
+<h1 align="center">Chrome Deck X.Y.Z</h1>
 
-**GIF** (when the feature is motion: typing, swapping, tooltips printing, dials, folding). Prefer GIF over MP4, because GitHub release bodies render GIFs inline and do not render `<video>` from repo URLs.
-Use `scripts/record-gif.mjs`: add a flow to `FLOWS`, run `node scripts/record-gif.mjs <name>`. It starts the harness, records, trims the blank lead-in and writes `docs/gifs/<name>.gif`. Append `?busy=1` to a scene (the script already does) for a longer demo list of forge tabs and todos. Then check frames:
-`ffmpeg -i x.gif -vf "fps=1/1.2,scale=480:-1,tile=3x2" -frames:v 1 sheet.png` and read the sheet.
-
-What the script does, if you need a one-off:
-
-1. Record the harness with Playwright (`recordVideo: { dir, size: { width: 960, height: 600 } }`, dark colour scheme), drive it with real `page.keyboard`/`click` calls and `waitForTimeout` pauses so the result is readable. Aim for 3 to 8 seconds.
-2. Convert with ffmpeg (on PATH):
-
-```bash
-ffmpeg -y -i in.webm \
-  -vf "fps=15,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
-  -loop 0 docs/gifs/<feature>.gif
+<p align="center">
+  <strong>Tagline of three to six words.</strong><br />
+  One sentence that says what changed.
+</p>
 ```
 
-3. Keep each GIF under about 2 MB. Lower `fps`, width or `max_colors` if larger. Trim dead time with `-ss`/`-t`.
-4. Open the GIF or a frame and check it. A GIF that starts on a blank frame or cuts off mid-action is rejected.
+### Collapsed entries
 
-Commit images **before** tagging. Notes link to them at the tag (see below), so a missing file is a broken image on the release page.
-
-## 4. Write `docs/releases/vX.Y.Z.md`
-
-Order of sections. Drop a section if empty; do not reorder.
-
-1. **Header block**: centred logo (128px), `<h1 align="center">Zen Deck X.Y</h1>`, centred one-line tagline or two-line bold tagline.
-2. **Callouts** only when needed: `> [!IMPORTANT]` for upgrade-breaking news (5.0.0 add-on ID change).
-3. **`## Highlights`**: bullet list as in step 2. Hero image after it with an italic caption.
-4. **One `##` section per highlight**, in the same order. Each: 1 to 3 short paragraphs of what it does and how to use it, key names in **bold**, shortcuts and literals in `code`, then its image or GIF with an italic caption saying what to look at. Use a two-column table for before/after or two states. Use a comparison table for preset-style matrices.
-5. **`## Features`**: every feature in the release, including the highlighted ones, as collapsed entries (below).
-6. **`## Bug fixes`**: same entry format.
-7. **`## Cosmetic changes`**: same entry format. Visual-only: spacing, shadows, rounding, alignment, key styles.
-8. **`## Removed`** (if anything): bullets, each saying what to use instead.
-9. **`## For AI agents (MCP)`** when MCP tools changed: count before and after, new tool names in `code`, link to the `zen-deck-mcp.mjs` asset.
-10. **`## Install or update`**: "On the previous version: Install now on the update notice" then the `zen-deck-vX.Y.Z-firefox.zip` link and `about:addons` steps, then the MCP asset. Link back to 5.0.0 notes for 4.x.
-11. **Footer**: `<sub>Screenshots use demo data.</sub>`. 5.0.0 also has Credits; keep them there.
-
-### Collapsed entry format (Features, Bug fixes, Cosmetic)
+Features, bug fixes and cosmetic changes:
 
 ```html
 <details>
-  <summary><strong>Lead phrase.</strong> One sentence of what changed for the user.</summary>
+  <summary>
+    <strong>Lead phrase.</strong> One sentence saying what is different for the user.
+  </summary>
 
-  Two or three sentences of detail: when it applies, what it replaces, what stays the same.
+  Two or three sentences: when it applies, what it replaces, what stays the same.
 </details>
 ```
 
-Rules:
+- The summary must be enough on its own. Markdown does not work inside `<summary>`; use `<code>` and `<strong>`.
+- A fix says what the user saw and what happens now, never "fixed regression".
 
-- Use `<code>` inside `<summary>` (markdown does not render there). Markdown is fine in the body.
-- The summary alone must be enough to understand the entry. The body is optional extra.
-- Fixes say what the user saw and what happens now. "A leftover popup URL could swallow the click. It is cleared." Not "fixed regression".
-- Cosmetic is for changes with no new capability. If it adds a capability, it is a feature.
-- Lists in 5.0.0 and 5.1.0 used plain bullets for "Also in this release" and "Fixes". 5.2.0 moved to `<details>`. Use `<details>` for new notes.
+### Install or update
 
-### Image links
+Two paths, in this order: people on the previous version, then everyone else. End with the matching MCP server. Link the assets under `releases/download/$TAG/`.
 
-Pin to the tag so images never change under old notes:
+- **Zen Deck** updates in place: **Install now** on the update notice. Otherwise the zip through `about:addons` → ⚙ → **Install Add-on From File…**.
+- **Chrome Deck** has no update check. Unzip over the same folder, then the reload arrow in `chrome://extensions`. New installs use **Load unpacked** and set their shortcuts.
 
-```
-![Alt text describing the screen](https://raw.githubusercontent.com/SanderCokart/browser-deck/vX.Y.Z/apps/zen-deck/docs/screenshots/dark/<file>.png)
-```
+### Two rules that break the page when ignored
 
-GIFs: same URL shape with `docs/gifs/<file>.gif`. Alt text says what is shown. Always add the italic caption line beneath.
+- **One line per paragraph and per bullet.** GitHub's release page turns every line break inside a paragraph into a visible one. A README may be wrapped; release notes may not.
+- **Pin every image to the tag**, so later changes never alter old notes: `https://raw.githubusercontent.com/SanderCokart/browser-deck/$TAG/$APP/docs/screenshots/dark/<file>.png`, and `docs/gifs/<file>.gif` for GIFs. Relative paths do not work in a release body. Alt text says what is shown.
 
-## 4b. Host a draft preview (required)
+## 3. Capture visuals
 
-The user must be able to read the first draft exactly as it will look on the release page, with every image and GIF loading. A file in the working tree is not a preview. Do this before asking for approval:
+A minor or major has one visual per highlight. A patch needs none, unless the reader has to find something on screen. Use the mocked harness, never a real browser: no personal data, and anyone can repeat it.
 
-1. Commit the notes file and all new images/GIFs, and push the branch (`git push -u origin HEAD`). Images must exist on GitHub to render.
-2. Write a preview copy of the body with image URLs pinned to the **pushed commit SHA** instead of the not-yet-existing tag:
+|                      | Zen Deck                                                                     | Chrome Deck                                                  |
+| -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Screenshot           | add to `screenshots/capture.spec.ts`, `pnpm screenshots`                     | the same                                                     |
+| GIF, only for motion | add a flow to `scripts/record-gif.mjs`, `node scripts/record-gif.mjs <name>` | add a flow to `scripts/record-videos.mjs`, `pnpm recordings` |
+
+Use the dark screenshots. Keep a GIF under about 2 MB and 3 to 8 seconds. Open a frame and check it: no blank first frame, no action cut off. Do not use `<video>`; release pages drop it.
+
+## 4. Voice
+
+- Plain and concrete, second person. Short sentences, one idea each. Name the real keys, menus and labels.
+- Say what it does before why it matters. Say what is _not_ changing when people might worry.
+- No hype ("seamless", "powerful"), no emoji, no filler intro. Em dashes only in the release title. Apply the `unslop` skill if you have it.
+
+## 5. Check before you hand it over
+
+- [ ] Sections and order match the table, and the header block is there.
+- [ ] No paragraph or bullet is spread over more than one line.
+- [ ] Every image file exists in the repository at that path, and every URL uses the right tag.
+- [ ] `## Install or update` names the right version and assets.
+- [ ] Compared side by side with the model, it looks like the same series.
+
+## 6. Preview and release
+
+These steps push and publish, so do them only when the user asked for a release or a preview.
+
+**Preview.** A file on disk does not show how the page will look. Commit and push the notes and images, then make a draft whose images point at that commit:
 
 ```bash
 SHA=$(git rev-parse HEAD)
-sed "s#/Zen-Deck/vX.Y.Z/#/Zen-Deck/$SHA/#g" apps/zen-deck/docs/releases/vX.Y.Z.md > "$TMPDIR/preview.md"
+sed "s#/browser-deck/$TAG/#/browser-deck/$SHA/#g" docs/releases/vX.Y.Z.md > "$TMPDIR/preview.md"
+gh release create "$TAG-preview" --draft --target "$SHA" --title "<title> (preview)" --notes-file "$TMPDIR/preview.md"
 ```
 
-3. Publish it as a **draft** release under a throwaway tag name. A draft does not create a tag, is visible only to repo maintainers, and does not touch Latest:
+Check that every image URL answers 200, then give the user the draft's address. Refresh it with `gh release edit`. Delete it once approved: `gh release delete "$TAG-preview" --yes`.
 
-```bash
-gh release create "vX.Y.Z-preview" --draft --target "$SHA" \
-  --title "Zen Deck X.Y.0 — <short phrase> (preview)" --notes-file "$TMPDIR/preview.md"
-```
-
-4. Give the user the draft URL that `gh` prints. Check it yourself first: `gh release view vX.Y.Z-preview --json body` and confirm each image URL returns 200 (`curl -sI <url>`).
-5. Apply the user's edits to `docs/releases/vX.Y.Z.md`, commit, push, and refresh the draft with `gh release edit vX.Y.Z-preview --notes-file ...` (re-run the `sed`).
-6. When the user approves, delete the draft (`gh release delete vX.Y.Z-preview --yes`) and run the real release in step 6. Never leave a preview draft behind.
-
-## 5. Voice
-
-Learned from the three releases:
-
-- Title: `Zen Deck X.Y.0 — <short phrase>` (set by `--title`, not in the body).
-- Plain, concrete, second person ("Rest on a key and its name prints out"). Name the actual keys, shortcuts and menu labels.
-- Short sentences. One idea each. Say what it does before why it matters.
-- Compare to the previous version when it clarifies ("5.1 showed every surface at once. That deck is still here.").
-- No hype words, no "seamless", "powerful", "leverage", "enhanced experience". No emoji. No filler intros. Em dashes only in the title. Apply the `unslop` skill.
-- Say what is _not_ changing when users might worry (theme, colours and sound stay put).
-- Always give the upgrade path for the person on the previous version.
-
-## 6. Ship
+**Release.** Commit the notes and images first; the script refuses a dirty tree and the image links need them in the tag.
 
 ```bash
 pnpm check
+pnpm release patch --notes-file docs/releases/vX.Y.Z.md
 pnpm release minor --title "<short phrase>" --notes-file docs/releases/vX.Y.Z.md
 ```
 
-Run `pnpm release --dry-run` first if unsure. `release.mjs` refuses a dirty working tree, so commit the notes file and images first (the tag then contains them). It tags the version commit, and image URLs resolve at that tag. Do not create a throwaway `RELEASE.md`. Patches use `--generate-notes` per `repo-git-and-release`; this skill is for `x.y.0`.
+- Always pass `--notes-file`. `--generate-notes` and `--message` skip this format.
+- The title of an `x.y.0` becomes `<App> X.Y.0 — <short phrase>`. A patch keeps its tag as title.
+- Chrome Deck is a prerelease unless you add `--full`. It is never GitHub's **Latest**.

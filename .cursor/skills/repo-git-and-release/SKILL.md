@@ -1,9 +1,9 @@
 ---
 name: repo-git-and-release
-description: Always apply. Enforces LF line endings, Windows format:check diagnosis, merge into main, GitHub release flags, and branch cleanup anti-patterns for this Firefox extension repo.
+description: Always apply. Enforces LF line endings, Windows format:check diagnosis, merge into main, GitHub release flags, and branch cleanup anti-patterns for this browser extension repo.
 ---
 
-> **Monorepo:** Zen Deck is `apps/zen-deck` in the browser-deck monorepo. Run the commands below and resolve paths from `apps/zen-deck`; run `pnpm install` only at the repository root.
+> **Monorepo:** Zen Deck is `apps/zen-deck` and Chrome Deck is `apps/chrome-deck`. Run app commands from that app's folder; run `pnpm install` only at the repository root.
 
 # Git, format, and release
 
@@ -15,7 +15,9 @@ If `format:check` fails on many files, inspect bytes on one small file. Do not `
 
 ## Release notes
 
-Do not invent flags. Read `scripts/release.mjs` usage. Default: `pnpm release <bump> --generate-notes`. Use `--message` or `--notes-file` only when the user provided notes. Minor and major (`x.y.0`) require `--title "…"`. That becomes the GitHub title `Zen Deck x.y.0 — …`. Patches stay `vX.Y.Z`. Pass `--canary` when the user asked for a canary or prerelease; that marks the GitHub release as a prerelease and leaves Latest unchanged. Do not create a throwaway `RELEASE.md`.
+Every release of either app, patches included, has a notes file in the house format: follow the `release-notes` skill, then `pnpm release <bump> --notes-file docs/releases/vX.Y.Z.md` from the app's folder. Do not use `--generate-notes` or `--message` for a published release, and do not create a throwaway `RELEASE.md`.
+
+Do not invent flags. Read the usage in that app's `scripts/release.mjs`. Minor and major (`x.y.0`) require `--title "…"`; the GitHub title becomes `Zen Deck x.y.0 — …` or `Chrome Deck x.y.0 — …`. Patches keep their tag as title. Zen Deck: pass `--canary` for a prerelease, which leaves Latest unchanged. Chrome Deck: a prerelease by default, `--full` for a full release, never Latest.
 
 ## Merge and branch cleanup
 
