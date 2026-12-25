@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-24 — replaces earlier entries; git history is the log.
+Updated 2026-12-25 — replaces earlier entries; git history is the log.
 Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
 
 ## State
@@ -18,22 +18,24 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   and `v5.6.1` into the monorepo. Checked live: 5.6.0 and 5.6.1 update
   rules both pick 5.7.0; `releases/latest/download/zen-deck-mcp.mjs` serves
   5.7.0's server.
-- **`main` is at 1.0.1** (plus the corrected privacy page). `feature/monorepo`
-  is **Chrome Deck 1.1.0 and Zen Deck 5.8.0**, versions raised, docs, notes and
-  all media done, **not released**: the user looks first. Working title of both:
-  "Every space its own colour". Release from `main` after a merge, with
-  `pnpm release 1.1.0 --full --title …` and `pnpm release 5.8.0 --title …`
-  (the scripts accept a version that is already set).
+- **`main` and `feature/monorepo` are the same since 2026-12-25**, by the user's
+  choice: Chrome Deck 1.1.0 and Zen Deck 5.8.0 are on `main` with their versions
+  raised and notes done, but **not tagged or released**. Until they are, the READMEs
+  and the site describe features the downloads do not have yet. Working title of
+  both: "Every space its own colour". Release from `main` with
+  `pnpm release 1.1.0 --full --title … --notes-file …` and
+  `pnpm release 5.8.0 --title … --notes-file …` (the scripts accept a version that
+  is already set).
 - **Chrome Web Store:** 1.0.1 is `chrome-deck@1.0.1`; the user submits it by
   hand with that tag's `store/listing.md`. Expected extension id
   `fbfagdcgnkmanphipeceofighmnmdgee` (from the dashboard's public key). Putting
   that key in our builds gives an unpacked copy a new id, so an **empty** Deck:
   add export/import first (offered, not answered). The publisher id is still
   needed for automatic uploads.
-- **1.1.0 changes the privacy page:** it deploys when `site/` reaches `main`,
-  so merge together with the release and the store update.
+- **The privacy page already describes 1.1.0** (it is on `main`); the store update
+  should follow.
 - **Only the user can check:** single-tab HTTPS with a trusted certificate in
-  real Chrome on Windows (README sentence "has not been confirmed yet" goes
+  real Chrome on Windows (`site/chrome-deck/host-overrides.md` sentence "has not been confirmed yet" goes
   when it works), and a drag by mouse in real Zen.
 - **README release links:** GitHub's release search also matches notes,
   so `?q=chrome-deck@` listed Zen Deck 5.7.0 first. Zen Deck links now use
@@ -46,6 +48,28 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   you no longer need it.
 - **Backups:** `backup/feature-monorepo-2026-12-16`,
   `backup/main-pre-5.6.1-2026-12-16`. Don't delete blindly.
+
+## Docs (2026-12-25)
+
+- **Documentation site** in `site/` (VitePress; see Docs site in the root
+  `AGENTS.md`). Every push to `main`
+  that touches it publishes it.
+- **READMEs** lead with the full deck, the GitHub and GitLab navigator and the
+  complexity slider (the user wants developers first, but usable by anyone; the side
+  panel comes after that), then every feature as a list. Keep the README heading
+  `Host overrides`: the app (`HelperFacts.tsx`) links to it.
+- `apps/zen-deck/docs/recordings/` is new: MP4s for the site, made with
+  `node scripts/record-gif.mjs --mp4-only`.
+- **Release notes:** one skill for both apps and every release size
+  (`.cursor/skills/release-notes`, with a pointer in `.claude/skills`). Notes keep
+  one line per paragraph: release pages turn line breaks into `<br>`. The 1.0.1
+  file is rewritten; the **published** 1.0.1 release still has the old text until
+  `gh release edit chrome-deck@1.0.1 --notes-file …`. 1.1.0 and 5.8.0 follow the
+  format too.
+- **Found, not fixed:** Chrome Deck's wipe hint (`features/settings/ui/mount.tsx`)
+  says uninstalling keeps the data; Chrome deletes it. `store/listing.md` says
+  `tabGroups` is for `>group`, which makes Deck folders now. The privacy page does
+  not mention loading site icons.
 
 ## Host overrides in Chrome Deck
 

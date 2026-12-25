@@ -1,6 +1,6 @@
 # The architecture of Zen Deck
 
-A guide for contributors. `CLAUDE.md` is the short reference card; this is the long
+A guide for contributors. `AGENTS.md` is the short reference card; this is the long
 version, told as a story — what the extension is trying to do, why the code is
 shaped the way it is, and what happens when you add to it.
 
@@ -225,7 +225,7 @@ The background also broadcasts after its own writes — renaming a tab calls
 
 ## 6. The wire protocol, and where types come from
 
-[shared/messaging/protocol.ts](shared/messaging/protocol.ts) is the contract between
+[shared/messaging/protocol.ts](../../packages/deck/src/shared/messaging/protocol.ts) is the contract between
 processes, and it is the **single source of truth for the domain types**.
 
 The schemas come first:
@@ -245,7 +245,7 @@ The types are inferred from them:
 export type TabInfo = v.InferOutput<typeof tabInfoSchema>;
 ```
 
-[shared/types.ts](shared/types.ts) re-exports those four types (`TabInfo`,
+[shared/types.ts](../../packages/deck/src/shared/types.ts) re-exports those four types (`TabInfo`,
 `SpaceInfo`, `TabTimer`, `FolderInfo`) and adds the predicates that go with them —
 `isUsableTabId`, `tabBrowserId`, `isEssentialTab`, `canRenameTab`,
 `isActivatableTab`, `formatTabDisplayTitle`.
@@ -271,7 +271,7 @@ and a typo in the message type, or reading a field that response does not have, 
 compile error rather than a runtime `undefined`.
 
 **Forge domain types** (`ForgeIssueEntry`, `ForgeRef`, `formatForgeKind`, …) live in
-[features/forge/model/forge-label.ts](features/forge/model/forge-label.ts), not in
+[features/forge/model/forge-label.ts](../../packages/deck/src/features/forge/model/forge-label.ts), not in
 `shared/`. They were in `shared/` once; the boundary lint caught it.
 
 ---
@@ -309,7 +309,7 @@ things Zen does to tabs.
 
 ### `search/` — ranking and the two surfaces
 
-[features/search/model/ranking.ts](features/search/model/ranking.ts) is the largest
+[features/search/model/ranking.ts](../../packages/deck/src/features/search/model/ranking.ts) is the largest
 pure module and has no browser dependency at all. `fuzzyMatchWithScore` requires
 either a substring hit or all query words matching word prefixes *in order*, then
 scores: +1000 for a substring, +500 if it starts a word, bonuses for exact and
@@ -317,13 +317,13 @@ prefix word matches, and a mild penalty for long strings so short titles win tie
 Around it sit the grouping helpers that turn a flat result list into the folder tree,
 space grid and essential-tab grid the UI renders.
 
-Because it is pure, [ranking.test.ts](features/search/model/ranking.test.ts) covers
+Because it is pure, [ranking.test.ts](../../packages/deck/src/features/search/model/ranking.test.ts) covers
 21 cases with no DOM and no mocks. **This is the payoff of the `model/` convention:
 put logic here and testing it is free.**
 
 The UI is one component, `layout="overlay"`: the full-page omnibar that also shows the
 issue navigator. A compact `layout="popup"` branch remains in `SearchApp` but nothing
-renders it any more. [SearchApp.tsx](features/search/ui/SearchApp.tsx) is an orchestrator that
+renders it any more. [SearchApp.tsx](../../packages/deck/src/features/search/ui/SearchApp.tsx) is an orchestrator that
 holds only view state (query, sort mode, which menus are open) and delegates:
 
 | Hook | Owns |
@@ -349,7 +349,7 @@ the automatic choice until the query changes again.
 
 ### `forge/` — turning URLs into labels
 
-[forge-label.ts](features/forge/model/forge-label.ts) parses GitLab and GitHub URLs
+[forge-label.ts](../../packages/deck/src/features/forge/model/forge-label.ts) parses GitLab and GitHub URLs
 into a `ForgeRef` (platform, kind, host, project path, id), cleans up the page title,
 and formats a label like `MR: #123 - !45 - Improve tab search`. Pure and
 well-covered.
@@ -359,7 +359,7 @@ bound to `Alt+R`. It asks the content script for page info, builds a label, and
 writes it via the adapter. On a page that is not an issue or MR, it falls through to
 Zen's own native "Change Label" dialog — again, try the good thing, fall back.
 
-The UI half is [ForgeIssueNavigator.tsx](features/forge/ui/ForgeIssueNavigator.tsx),
+The UI half is [ForgeIssueNavigator.tsx](../../packages/deck/src/features/forge/ui/ForgeIssueNavigator.tsx),
 the right-hand pane of the overlay, grouping entries by platform and project.
 
 ### `timers/` — the one with real state
@@ -384,19 +384,19 @@ to 50 times at 100 ms intervals. Re-entrancy guards (`restoringTimers`,
 `restoreAgain`, `finishingTimerTabs`) exist because restore can be triggered from
 several events at once.
 
-The model half, [timer.ts](features/timers/model/timer.ts), is pure: parse a duration
+The model half, [timer.ts](../../packages/deck/src/features/timers/model/timer.ts), is pure: parse a duration
 or a date via `@timelang/parse`, compose and strip the `⏱ …` label prefix, cap
 durations at 31 days.
 
 ### `settings/` — display preferences
 
-[display-settings.ts](features/settings/model/display-settings.ts) holds the display preferences: booleans for grouping and issue detection, two that hide
+[display-settings.ts](../../packages/deck/src/features/settings/model/display-settings.ts) holds the display preferences: booleans for grouping and issue detection, two that hide
 the spaces grid and the essential-tab grid in the omnibar, four hex colours, the sizes of
 the UI, two that decide whether tab and issue text is cut to one line, and the gap sizes. `DisplaySettingsApp` writes them, every surface subscribes
 via `storage.onChanged`, so changing a colour or a size updates an open overlay live.
 
 The four colours are accent, frame, panels, and text. They write the hardware
-tokens. [themeColorStyle](features/settings/model/theme-colors.ts) turns a picked
+tokens. [themeColorStyle](../../packages/deck/src/features/settings/model/theme-colors.ts) turns a picked
 hex into `--zs-red`, `--zs-chassis`, `--zs-card`, or `--zs-ink-1`, plus the derived
 steps (ink and glow, hair and line, raised / pressed / key, quieter inks). Auto
 omits the property so the theme block in `styles.css` stays in charge. Old issue,
@@ -438,7 +438,7 @@ wrapped in their own `<ul>` so they take the tab gap rather than the section gap
 separates the blocks around them, and folder sections carry `margin-top` only — with
 margin on both sides, adjacent folders would sit two gaps apart.
 
-[ui-scale.ts](features/settings/model/ui-scale.ts) turns the settings into those two
+[ui-scale.ts](../../packages/deck/src/features/settings/model/ui-scale.ts) turns the settings into those two
 properties, and `SearchShell` puts `data-zen-ui` plus the resulting style on the root
 of each surface. Two details are worth knowing before you change it:
 
@@ -491,7 +491,7 @@ features/recent/
 them, how are they ranked. No `browser.*` in this file. Test it — no mocks needed.
 
 **3. Add the wire contract** if the UI needs background data. In
-[protocol.ts](shared/messaging/protocol.ts), add a variant to
+[protocol.ts](../../packages/deck/src/shared/messaging/protocol.ts), add a variant to
 `extensionRequestSchema`:
 
 ```ts
@@ -534,7 +534,7 @@ model, a background service, a context menu, a popup and UI, all in one director
 - **Background service tests** inject fakes for the two or three capabilities the
   service takes.
 - **Component tests** render with Preact into happy-dom and assert on the DOM, using
-  `data-testid` hooks. [SearchApp.test.tsx](features/search/ui/SearchApp.test.tsx)
+  `data-testid` hooks. [SearchApp.test.tsx](../../packages/deck/src/features/search/ui/SearchApp.test.tsx)
   drives 16 cases — typing, arrow keys, pane switching, grouping — entirely through
   a mocked `browser.runtime.sendMessage`.
 

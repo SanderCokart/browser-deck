@@ -1,30 +1,50 @@
-# Zen Deck MCP server
+# AI agents for Zen Deck (MCP)
 
-Lets Claude, Cursor and other MCP clients drive the same deck the omnibar uses: spaces, folders,
-tabs (including essentials and pinned URLs), timers, tab todos, tabless custom todos, traffic-light
-colors, and GitHub / GitLab labels. Host overrides, display theme, sound, and in-place updates stay
-in the extension UI. Layout create/rename/move is one tool (`zen_apply_patch`); close, delete, and
-the rest take ids.
+[← Zen Deck](../README.md)
 
-Zen Deck's twin for Chrome Deck is `chrome-mcp` (`apps/chrome-mcp`, port 47653): same bridge shape (loopback WebSocket dialed by the extension, token auth, stdio MCP front), adapted to Deck tab ids and flat folders. Run both at once — different ports, different browsers, no interference. Zen Deck-only capabilities here (host overrides in `zen_apply_patch`) have no Chrome Deck equivalent.
+Let Claude, Cursor or another MCP client work with your tabs: find, open, move
+and tidy them, and set timers, todos and colours. It reaches every space.
+
+It is off until you turn it on, and takes about five minutes to set up.
+
+## Is it safe?
+
+- **It stays on your computer.** The server listens on `127.0.0.1` only, so
+  other computers cannot reach it.
+- **It needs a token** that you copy from Zen Deck's settings. Web pages are
+  refused, even if they had the token.
+- **You can stop it at any time.** Turning the option off deletes the token.
+- **An agent can do real damage to your tab list.** It sees the titles and
+  addresses of all your tabs, can close and delete them, and can set a tab's host
+  overrides. It cannot read what is on a page. Connect only clients you trust, and
+  note that what they see goes to the AI service behind them.
 
 ```
-MCP client ──stdio──▶ zen-deck-mcp ◀──WebSocket (127.0.0.1:47652)── Zen Deck extension ──▶ Zen
+MCP client ──stdio──▶ zen-deck-mcp ◀──WebSocket (127.0.0.1:47652)── Zen Deck ──▶ Zen
 ```
 
-The MCP server listens on loopback only. The extension dials in and must present a token you
-generate in its settings, so nothing else on your machine or on the web can drive Zen through it.
+Using Chrome as well? [Chrome Deck has its own server](../../chrome-mcp/README.md)
+on another port, so one agent can use both.
 
 ## Install
 
 You need the Zen Deck extension from the same release (see the main
-[installation steps](../README.md#installation)) and [Node.js](https://nodejs.org) 20 or newer.
+[installation steps](../README.md#install)) and [Node.js](https://nodejs.org) 20 or newer.
 
-### 1. Download the server
+### 1. Turn it on in Zen Deck
 
-Every GitHub release has a `zen-deck-mcp.mjs` asset: one self-contained file with no
-dependencies to install. Put it somewhere stable, because your MCP client will point at this
-path.
+Open Zen Deck's settings and tick **AI agents (MCP) → Let a local MCP server
+control Zen**. It is part of the Dev preset. Copy the token it shows.
+
+### 2. Get the server
+
+Click **Download MCP server** in the same place. That always fetches the version
+that belongs to your Zen Deck. Move `zen-deck-mcp.mjs` to a folder where it can
+stay, because your MCP client will start it from there. The steps below use a
+folder named `.zen-deck` in your home folder.
+
+<details>
+<summary>Or download the latest one from a terminal</summary>
 
 macOS or Linux:
 
@@ -38,20 +58,17 @@ Windows (PowerShell):
 New-Item -ItemType Directory -Force "$HOME\.zen-deck" | Out-Null; Invoke-WebRequest https://github.com/SanderCokart/browser-deck/releases/latest/download/zen-deck-mcp.mjs -OutFile "$HOME\.zen-deck\zen-deck-mcp.mjs"
 ```
 
-Check it runs. It prints the release version. Replace `<home>` with your home folder, for
-example `/Users/you` or `C:/Users/you`:
+This is the newest stable release. On a canary, download the file from that
+release's page.
+
+</details>
+
+Check that it runs. It prints its version. Replace `<home>` with your home
+folder, such as `/Users/you` or `C:/Users/you`:
 
 ```bash
 node <home>/.zen-deck/zen-deck-mcp.mjs --version
 ```
-
-The `latest` link always serves the newest stable release. For a canary, download the asset
-from that release's page instead.
-
-### 2. Turn the bridge on in Zen
-
-Open Zen Deck's settings, tick **AI agents (MCP) → Let a local MCP server control Zen**,
-and copy the token it shows.
 
 ### 3. Register the server with your MCP client
 
@@ -94,8 +111,8 @@ option off deletes the token, and the extension stops connecting.
 
 ### Updating
 
-Update the extension and the server together: install the new release zip in Zen, then run the
-download command again and restart your MCP client. When they come from different releases and
+Update the extension and the server together: update Zen Deck, download the server again (step 2)
+and restart your MCP client. When they come from different releases and
 the bridge protocol has changed, `zen_status` reports a version mismatch rather than failing
 silently.
 
@@ -124,8 +141,8 @@ The bridge stays on loopback at both ends, so nothing on the network can reach i
 
 ### Requirements
 
-- Zen, the extension and the bridge (step 2 above) are on your computer, with the token copied.
-- The server has `zen-deck-mcp.mjs` (step 1) and its client is registered with the same
+- Zen, the extension and the bridge (step 1 above) are on your computer, with the token copied.
+- The server has `zen-deck-mcp.mjs` (step 2) and its client is registered with the same
   token (step 3). Use the server's paths, not your computer's.
 - You can log in to the server with an SSH key and no password prompt. Background tunnels can't
   answer a prompt, so set up key-based login first.
@@ -408,7 +425,7 @@ something is wrong, a `problem` that says what to do:
   `scripts/release.mjs`); `scripts/build-mcp.mjs` stamps the package version into it.
 - `mcp/server.ts` is the entry point, `mcp/tools.ts` defines the tools, and
   `mcp/bridge-server.ts` is the WebSocket side.
-- The wire protocol shared with the extension lives in `shared/messaging/bridge-protocol.ts`.
+- The wire protocol shared with the extension lives in `packages/deck/src/shared/messaging/bridge-protocol.ts`.
   The extension side is `features/bridge/`, and the Zen operations themselves are in
   `public/experiment/zenTabs/api.js`, reached through `features/zen/adapter.ts`.
 - To add an operation: add a command to `bridgeCommandSchema`, implement it in the experiment

@@ -1,61 +1,80 @@
-# Chrome Deck MCP server
+# AI agents for Chrome Deck (MCP)
 
-Lets Claude, Cursor and other MCP clients drive the same Deck the Chrome Deck
-search uses: spaces, folders, tabs (loaded and unloaded), timers, tab todos,
-tabless custom todos, traffic-light colors, tags, pinned URLs, GitHub/GitLab
-labels — addressed by Deck tab id throughout. Host overrides stay in the
-extension UI (they are Zen Deck-only). Layout create/rename/move is one tool
-(`chrome_apply_patch`); close, delete, and the rest take ids.
+[← Chrome Deck](../chrome-deck/README.md)
+
+Let Claude, Cursor or another MCP client work with your tabs: find, open, move
+and tidy them, and set timers, todos, colours and tags. It reaches every tab in
+Chrome Deck, loaded or not.
+
+It is off until you turn it on, and takes about five minutes to set up. Chrome
+shows Chrome Deck as **TabDeck**; it is the same extension.
+
+## Is it safe?
+
+- **It stays on your computer.** The server listens on `127.0.0.1` only, so
+  other computers cannot reach it.
+- **It needs a token** that you copy from Chrome Deck's settings. Web pages are
+  refused, even if they had the token.
+- **You can stop it at any time.** Turning the option off deletes the token.
+- **An agent can do real damage to your tab list.** It sees the titles and
+  addresses of all your tabs, and can close and delete them. It cannot read what
+  is on a page. Connect only clients you trust, and note that what they see goes
+  to the AI service behind them.
 
 ```
-MCP client ──stdio──▶ chrome-deck-mcp ◀──WebSocket (127.0.0.1:47653)── Chrome Deck extension ──▶ Chrome
+MCP client ──stdio──▶ chrome-deck-mcp ◀──WebSocket (127.0.0.1:47653)── Chrome Deck ──▶ Chrome
 ```
 
-This is a standalone app in the Browser Deck monorepo (`apps/chrome-mcp`),
-separate from Zen Deck's MCP server (`apps/zen-deck/mcp`, port 47652) so both
-browsers can be driven at once. It is the twin of Zen Deck's server: same stdio front, loopback bridge, token pairing
-and port takeover — adapted where Chrome differs: Deck tab ids instead
-of browser tab ids, flat folders, essentials/pins as Deck state, and an
-offscreen-document socket because the MV3 worker sleeps. Zen Deck-only:
-host overrides. Chrome Deck-only: Deck-owned spaces/essentials,
-unload-keeps-the-row, by-issue grouping tools. The server listens on loopback only. The
-extension dials in from its offscreen document (the MV3 worker cannot hold
-a socket) and must present a token you generate in its settings, so nothing
-else on your machine or on the web can drive Chrome through it.
+Host overrides are not available to agents. Using Zen as well?
+[Zen Deck has its own server](../zen-deck/mcp/README.md) on another port, so one
+agent can use both.
 
 ## Install
 
 You need the Chrome Deck extension (from the same release as this server)
 and [Node.js](https://nodejs.org) 20 or newer.
 
-### 1. Get the server
+### 1. Turn it on in Chrome Deck
 
-Every Chrome Deck GitHub release attaches `chrome-deck-mcp.mjs`: one
-self-contained file with no dependencies to install. Put it somewhere
-stable, because your MCP client will point at this path. (Until such a
-release exists, build it from source — see Development.)
+Open Chrome Deck's settings and tick **AI agents (MCP) → Let a local MCP server
+control Chrome**. It is part of the Dev preset. Copy the token it shows.
+
+### 2. Get the server
+
+Click **Download MCP server** in the same place. That always fetches the version
+that belongs to your Chrome Deck. Move `chrome-deck-mcp.mjs` to a folder where it
+can stay, because your MCP client will start it from there. The steps below use a
+folder named `.chrome-deck` in your home folder.
+
+<details>
+<summary>Or download it from a terminal</summary>
+
+Replace `1.1.0` with your version of Chrome Deck. You find it on the extension's
+card in `chrome://extensions`.
 
 macOS or Linux:
 
 ```bash
-mkdir -p ~/.chrome-deck && curl -fL -o ~/.chrome-deck/chrome-deck-mcp.mjs https://github.com/SanderCokart/browser-deck/releases/download/chrome-deck@1.0.0/chrome-deck-mcp.mjs
+VERSION=1.1.0
+mkdir -p ~/.chrome-deck && curl -fL -o ~/.chrome-deck/chrome-deck-mcp.mjs "https://github.com/SanderCokart/browser-deck/releases/download/chrome-deck@$VERSION/chrome-deck-mcp.mjs"
 ```
 
 Windows (PowerShell):
 
 ```powershell
-New-Item -ItemType Directory -Force "$HOME\.chrome-deck" | Out-Null; Invoke-WebRequest https://github.com/SanderCokart/browser-deck/releases/download/chrome-deck@1.0.0/chrome-deck-mcp.mjs -OutFile "$HOME\.chrome-deck\chrome-deck-mcp.mjs"
+$version = "1.1.0"
+New-Item -ItemType Directory -Force "$HOME\.chrome-deck" | Out-Null
+Invoke-WebRequest "https://github.com/SanderCokart/browser-deck/releases/download/chrome-deck@$version/chrome-deck-mcp.mjs" -OutFile "$HOME\.chrome-deck\chrome-deck-mcp.mjs"
 ```
 
-Check it runs. It prints the release version. Replace `<home>` with your home folder, for example `/Users/you` or `C:/Users/you`:
+</details>
+
+Check that it runs. It prints its version. Replace `<home>` with your home
+folder, such as `/Users/you` or `C:/Users/you`:
 
 ```bash
 node <home>/.chrome-deck/chrome-deck-mcp.mjs --version
 ```
-
-### 2. Turn the bridge on in Chrome Deck
-
-Open Chrome Deck's settings, tick **AI agents (MCP) → Let a local MCP server control Chrome** (the module shows in the Dev preset), and copy the token it shows. Storing a token is what turns the bridge on; the extension reconnects whenever the token changes. Turning it off deletes the token.
 
 ### 3. Register the server with your MCP client
 
@@ -93,7 +112,7 @@ Ask the agent to call `chrome_status`. Within a few seconds of the client starti
 
 ### Updating
 
-Update the extension and the server together: install the new Chrome Deck release, then run the download command again and restart your MCP client. When they come from different releases and the bridge protocol has changed, `chrome_status` reports a version mismatch rather than failing silently.
+Update the extension and the server together: install the new Chrome Deck release, download the server again (step 2) and restart your MCP client. When they come from different releases and the bridge protocol has changed, `chrome_status` reports a version mismatch rather than failing silently.
 
 ## Remote agents over SSH
 
@@ -109,8 +128,8 @@ The bridge stays on loopback at both ends, so nothing on the network can reach i
 
 ### Requirements
 
-- Chrome, the extension and the bridge (step 2 above) are on your computer, with the token copied.
-- The server has `chrome-deck-mcp.mjs` (step 1) and its client is registered with the same token (step 3). Use the server's paths, not your computer's.
+- Chrome, the extension and the bridge (step 1 above) are on your computer, with the token copied.
+- The server has `chrome-deck-mcp.mjs` (step 2) and its client is registered with the same token (step 3). Use the server's paths, not your computer's.
 - You can log in to the server with an SSH key and no password prompt. Background tunnels can't answer a prompt, so set up key-based login first.
 
 ### 1. Set up the tunnel
@@ -157,10 +176,10 @@ To remove it: `Unregister-ScheduledTask -TaskName 'Chrome MCP SSH Tunnel' -Confi
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
 <dict>
   <key>Label</key>
-   <string>com.chrome-deck.tunnel</string>
+  <string>com.chrome-deck.tunnel</string>
   <key>ProgramArguments</key>
   <array>
     <string>/usr/bin/ssh</string>
@@ -170,13 +189,36 @@ To remove it: `Unregister-ScheduledTask -TaskName 'Chrome MCP SSH Tunnel' -Confi
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>
-   <true/>
+  <true/>
 </dict>
 </plist>
 ```
 
 Load it with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.chrome-deck.tunnel.plist`.
 To stop it, run `launchctl bootout gui/$(id -u)/com.chrome-deck.tunnel`. If your key has a passphrase, add `AddKeysToAgent yes` and `UseKeychain yes` to the `chrome-bridge` host entry, and run `ssh-add` once so the key is in the keychain.
+
+**Linux.** Find the path to ssh with `which ssh`. Then save this as
+`~/.config/systemd/user/chrome-bridge-tunnel.service`, replacing the ssh path if needed:
+
+```ini
+[Unit]
+Description=SSH tunnel for the Chrome Deck MCP bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/ssh -N chrome-bridge
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+```
+
+Enable it with `systemctl --user daemon-reload` and then `systemctl --user enable --now chrome-bridge-tunnel.service`.
+Run `loginctl enable-linger $USER` once if the tunnel should start at boot, before anyone logs in.
+systemd can't answer a passphrase prompt, so the key must work without one, or be loaded into an
+ssh-agent that the service can reach.
 
 ### 3. Register the server on the remote machine
 

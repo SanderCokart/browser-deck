@@ -12,6 +12,8 @@
 </p>
 
 <p align="center">
+  <a href="https://sandercokart.github.io/browser-deck/"><strong>Documentation</strong></a>
+  ·
   <a href="https://github.com/SanderCokart/browser-deck/releases/latest">Get Zen Deck</a>
   ·
   <a href="https://github.com/SanderCokart/browser-deck/releases?q=tag%3Achrome-deck%401&expanded=true">Get Chrome Deck</a>
@@ -19,12 +21,20 @@
   <a href="https://buymeacoffee.com/sandercokart">Buy me a coffee</a>
 </p>
 
-Browser Deck is the home of two twin browser extensions. They share one
-search UI, so they look and work alike: tab search across every space, a tab
-list laid out like Zen's sidebar, spaces with their own colours, `>` commands,
-filters, timers, todos, tags, an issue navigator for GitHub and GitLab, and
-the clicks and chimes of a piece of hardware. Under that
-shared deck, each twin is built for its own browser.
+A tab search that does something with your tabs. Press `Alt+F` and everything you have
+open is in one deck: tabs, GitHub and GitLab issues and requests, todos and timers.
+Search it, filter it, and act on all of it at once.
+
+- **Made for developers.** Issues, pull requests and merge requests get a list of their
+  own, with their labels, branches and the issue they belong to.
+- **Simple if you want it.** One slider goes from a plain search to the full deck.
+- **Two browsers.** [Chrome Deck](apps/chrome-deck/README.md) also gives Chrome the
+  sidebar it does not have. [Zen Deck](apps/zen-deck/README.md) works on the sidebar Zen
+  already has.
+
+Free and open source, with no account, no analytics and no server of ours. How that works:
+[Chrome Deck](https://sandercokart.github.io/browser-deck/chrome-deck/privacy-and-security),
+[Zen Deck](https://sandercokart.github.io/browser-deck/zen-deck/privacy-and-security).
 
 <table>
   <tr>
@@ -53,63 +63,48 @@ shared deck, each twin is built for its own browser.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      A control surface for <a href="https://zen-browser.app/">Zen Browser</a>. It rides Zen's own
-      spaces, folders and essentials through Zen's experiment APIs, and adds
-      what Zen has no room for: per-tab host overrides, renamed essentials,
-      a theme per space for the search, and an MCP bridge for AI agents.
+      <strong>Keep Zen, reach further.</strong> Zen's spaces, folders and essentials stay
+      as they are. Zen Deck works with them directly, so what you do in one shows in the
+      other at once.
     </td>
     <td width="50%" valign="top">
-      Zen's way of working, rebuilt for Chrome. Chrome has no spaces,
-      essentials or parked tabs, so Chrome Deck keeps the tab list itself:
-      a side panel laid out like Zen's sidebar, pins that remember their
-      page, and a Chrome tab only while a Deck tab is loaded. You leave
-      Chrome's own tab strip behind and live in Deck's side panel and
-      full-window search.
+      <strong>More than Chrome's own tab search.</strong> The full deck over any page, plus a
+      side panel with spaces, folders, and pins that remember their page. A tab you are not
+      using costs no memory and stays in the list.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Install:</strong> the <code>zen-deck-vX.Y.Z-firefox.zip</code> from a
-      <a href="https://github.com/SanderCokart/browser-deck/releases/latest">Zen Deck release</a>,
-      through <code>about:addons</code>. Updates install in place from the extension.<br /><br />
-      <a href="apps/zen-deck/README.md"><strong>Read the Zen Deck guide →</strong></a>
+      <strong>Install:</strong> from a file, after changing two settings in Zen. Later updates
+      take one click.<br /><br />
+      <a href="apps/zen-deck/README.md"><strong>Get started with Zen Deck →</strong></a>
     </td>
     <td width="50%" valign="top">
-      <strong>Install:</strong> unzip <code>chrome-deck-X.Y.Z-chrome.zip</code> from a
-      <a href="https://github.com/SanderCokart/browser-deck/releases?q=tag%3Achrome-deck%401&expanded=true">Chrome Deck release</a>
-      and choose <strong>Load unpacked</strong> in <code>chrome://extensions</code>.
-      A Chrome Web Store listing is planned.<br /><br />
-      <a href="apps/chrome-deck/README.md"><strong>Read the Chrome Deck guide →</strong></a>
+      <strong>Install:</strong> unzip it and load the folder in Chrome. A Chrome Web Store
+      listing is planned.<br /><br />
+      <a href="apps/chrome-deck/README.md"><strong>Get started with Chrome Deck →</strong></a>
     </td>
   </tr>
 </table>
 
-## What the twins share, and what each keeps
+## What each one does
 
-|                                                                      | Zen Deck | Chrome Deck |
-| :------------------------------------------------------------------- | :------: | :---------: |
-| Tab search across every space, laid out like Zen's sidebar           |    ✓     |      ✓      |
-| Dragging tabs, and one menu for several picked tabs                  |    ✓     |      ✓      |
-| A colour and texture for each space                                  |    ✓     |      ✓      |
-| Icon picker for spaces and quick actions                             |    ✓     |      ✓      |
-| `>` commands (`>close`, `>group`, `>space`, `>dedupe` …) and filters |    ✓     |      ✓      |
-| Timers (plain language, repeating), todos, tabless `@` todos         |    ✓     |      ✓      |
-| Traffic-light status, tags, quick actions, renaming                  |    ✓     |      ✓      |
-| GitHub and GitLab issue navigator with target branches               |    ✓     |      ✓      |
-| Themes, gaps, the SPEC-01 interface sounds                           |    ✓     |      ✓      |
-| AI agents over MCP (`zen-deck-mcp.mjs` / `chrome-deck-mcp.mjs`)      |    ✓     |      ✓      |
-| Zen's native spaces, nested folders and sidebar                      |    ✓     |             |
-| Host overrides, for one tab or all                                   |    ✓     |      ✓      |
-| `https://` host overrides without a helper program                   |    ✓     |             |
-| In-place updates from inside the extension                           |    ✓     |             |
-| Deck-owned spaces, essentials and pins that unload instead of close  |          |      ✓      |
-| Side-panel tab list, New Tab page as the search                      |          |      ✓      |
-| Zen's own space icons, the same in Zen's sidebar and the search      |    ✓     |             |
-| Navigator grouped by issue, **Pin unpinned**, **Open all**           |          |      ✓      |
-
-Features travel both ways. Chrome Deck took the whole deck from Zen Deck.
-In return, the port gave the shared deck `>` commands that reach unloaded
-tabs, the active-tab picking model and the navigator's section model.
+|                                                                    | Zen Deck |          Chrome Deck          |
+| :----------------------------------------------------------------- | :------: | :---------------------------: |
+| Search tabs in every space                                         |    ✓     |               ✓               |
+| Drag tabs, and act on several at once                              |    ✓     |               ✓               |
+| A colour, texture and icon for every space                         |    ✓     |               ✓               |
+| `>` commands and filters                                           |    ✓     |               ✓               |
+| Timers and todos, with or without a tab                            |    ✓     |               ✓               |
+| Colours, tags and names for tabs                                   |    ✓     |               ✓               |
+| A list for GitHub and GitLab issues and requests                   |    ✓     |               ✓               |
+| AI agents (MCP), off by default                                    |    ✓     |               ✓               |
+| Host overrides, for one tab or all                                 |    ✓     | Needs a helper for `https://` |
+| Spaces, folders and pins                                           |  Zen's   |            Its own            |
+| Folders inside folders                                             |    ✓     |                               |
+| Updates from inside the extension                                  |    ✓     |                               |
+| A side panel, and the search as your New Tab page                  |          |               ✓               |
+| Issues grouped with their requests, **Open all**, **Pin unpinned** |          |               ✓               |
 
 ## Releases
 
@@ -120,26 +115,27 @@ Each twin has its own release line in this repository:
 | Zen Deck    | `vX.Y.Z`            | `zen-deck-vX.Y.Z-firefox.zip`, `zen-deck-mcp.mjs`     |
 | Chrome Deck | `chrome-deck@X.Y.Z` | `chrome-deck-X.Y.Z-chrome.zip`, `chrome-deck-mcp.mjs` |
 
-Chrome Deck is not in the Chrome Web Store yet (it has not been through
-review), so its release zip, loaded unpacked, is the way to install it.
-GitHub's **Latest** badge always stays on a Zen Deck release.
+Every release says what changed and how to update. GitHub's **Latest** badge
+always stays on Zen Deck, so look for the `chrome-deck@` tag for Chrome Deck.
 
-> **Formerly `SanderCokart/Zen-Deck`.** This repository was renamed to
-> `browser-deck` with the 5.7.0 release. GitHub redirects the old address,
-> and Zen Deck 5.6.1 and later find updates under either name. On 5.6.0?
-> Install the latest Zen Deck release by hand through `about:addons`; your
-> settings are kept.
+> **Looking for `SanderCokart/Zen-Deck`?** This is it, under a new name since Zen
+> Deck 5.7.0. Old links still work. Zen Deck 5.6.0 and older cannot find updates
+> here: install the latest version by hand once, and your settings are kept.
 
 ## Repository
 
-A Turborepo + pnpm workspace. Contributor and agent rules are in
-[AGENTS.md](AGENTS.md), and each app has its own README and AGENTS.md.
+Want to build or change something? Start with the contributing guide of
+[Zen Deck](apps/zen-deck/CONTRIBUTING.md) or
+[Chrome Deck](apps/chrome-deck/CONTRIBUTING.md). This is a Turborepo + pnpm
+workspace; the rules for all of it are in [AGENTS.md](AGENTS.md).
 
 | Path                                                              | What                                                                                         |
 | :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------- |
 | [`apps/zen-deck`](apps/zen-deck)                                  | **Zen Deck**: Zen / Firefox extension (MV2), with its MCP server in `mcp/` (port 47652)      |
 | [`apps/chrome-deck`](apps/chrome-deck)                            | **Chrome Deck**: Chrome extension (MV3)                                                      |
 | [`apps/chrome-mcp`](apps/chrome-mcp)                              | Chrome Deck's standalone MCP server (port 47653)                                             |
+| [`apps/chrome-host-helper`](apps/chrome-host-helper)              | The helper program for Chrome Deck's host overrides                                          |
+| [`site`](site)                                                    | The [documentation](https://sandercokart.github.io/browser-deck/) for both apps              |
 | [`packages/deck`](packages/deck)                                  | `@browser-deck/deck`: the search UI both apps render, with its message protocol and settings |
 | [`packages/ui`](packages/ui)                                      | `@browser-deck/ui`: the design system (tokens, primitives, hardware CSS, sounds, theme)      |
 | [`packages/core`](packages/core)                                  | `@browser-deck/core`: browser-agnostic logic (ranking, web search, URL reuse, debug logging) |
@@ -153,12 +149,8 @@ pnpm build         # builds both extensions
 pnpm dev:zen       # Zen / Firefox dev build
 pnpm dev:chrome    # Chrome dev build
 pnpm screenshots   # regenerate README screenshots
+pnpm docs:dev      # the documentation site
 ```
-
-Packages ship source with no build step; the apps' Vite builds compile them.
-Dependencies point down (apps → packages), and pnpm does not hoist: a
-workspace imports only what its own `package.json` declares. Store copy and
-loglines are in [docs/marketing.md](docs/marketing.md).
 
 ## Credits and license
 

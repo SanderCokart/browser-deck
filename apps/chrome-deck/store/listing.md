@@ -114,7 +114,7 @@ Then certify all three statements (no selling, no unrelated use, no
 creditworthiness use).
 
 **Privacy policy URL:** https://sandercokart.github.io/browser-deck/privacy/
-(source: `site/privacy/index.html` at the repo root, deployed by
+(source: `site/public/privacy/index.html` at the repo root, deployed by
 `.github/workflows/pages.yml`).
 
 ## Distribution tab

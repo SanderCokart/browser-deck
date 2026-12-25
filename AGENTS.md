@@ -9,6 +9,7 @@ its own `AGENTS.md`; read it before working in that app.
 | `apps/chrome-deck`        | Chrome extension (MV3), port in progress                                                               | `apps/chrome-deck/AGENTS.md` |
 | `apps/chrome-mcp`         | Standalone Node MCP server for Chrome Deck (port 47653; Zen Deck's MCP stays in `apps/zen-deck/mcp`)   | `apps/chrome-mcp/README.md`  |
 | `apps/chrome-host-helper` | Native messaging helper that lets Chrome Deck's host overrides cover HTTPS; ships inside the extension | `apps/chrome-deck/AGENTS.md` |
+| `site`                    | Documentation for both apps (VitePress), published to GitHub Pages from `main`                         | this file, Docs site         |
 | `packages/*`              | Shared code and tooling (below)                                                                        | this file                    |
 
 ## Before you commit
@@ -64,6 +65,25 @@ step. App Vite builds compile them.
   `vitest.config.*`, `tsconfig.json` and `prettier.config.js` should be a few
   lines on top of the shared package.
 
+## Docs site
+
+`site/` is the user documentation of both apps:
+https://sandercokart.github.io/browser-deck/. `pnpm docs:dev` serves it,
+`pnpm docs:build` builds it and checks every link and anchor. A push to `main`
+publishes it.
+
+- **A feature change updates its page** in `site/chrome-deck/`, `site/zen-deck/` or
+  `site/_shared/` (text both apps show).
+- **Every feature is listed once**, in `site/.vitepress/features.mjs`, with the first
+  preset that has it. The slider on the site reads it, and `pnpm docs:features`
+  writes the list in both READMEs. Never edit that list in a README.
+- **Pictures and clips are the apps' own** (`apps/*/docs`), shown with
+  `<Shot name="…" alt="…" />` and `<Clip name="…" alt="…" />`. A clip needs the MP4
+  in `docs/recordings/` and the GIF of the same name.
+- **`site/public/privacy/` must keep its address**: the Chrome Web Store links to it.
+- The AI agent pages show `apps/chrome-mcp/README.md` and
+  `apps/zen-deck/mcp/README.md`.
+
 ## Handoff
 
 At the end of every push, update `.agents/handoff.md`: a short recap of where
@@ -82,6 +102,11 @@ Deck tab is loaded. Plan: `.agents/deck-state-plan.md`. It replaces
 are reused, not its model).
 
 ## Releases
+
+**Release notes have one format, for both apps and every release, patches
+included.** Follow the `release-notes` skill
+(`.cursor/skills/release-notes/SKILL.md`; `.claude/skills/` points to it) and
+release with `--notes-file`, never `--generate-notes`.
 
 Each app releases from this repository with its own tag prefix, so they
 never collide: Zen Deck `vX.Y.Z` (`apps/zen-deck/scripts/release.mjs`,

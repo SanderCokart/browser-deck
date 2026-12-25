@@ -1,115 +1,110 @@
 # Contributing to Zen Deck
 
-Thanks for your interest in contributing. This project is a fork (with rewritten git history) of Anton Dobrovinskiy's original Zen Tab Search under the MIT license. Anton retains the copyright as per the MIT terms.
+[← Zen Deck](README.md)
 
-## Architecture
+Thanks for your interest. Zen Deck is `apps/zen-deck` in the Browser Deck
+monorepo. Before you add a feature, read [AGENTS.md](AGENTS.md) for the map of the
+code and the rules, or [architecture.md](architecture.md) for the longer story.
+The rules for the whole repository are in the [root AGENTS.md](../../AGENTS.md).
 
-See [CLAUDE.md](CLAUDE.md) for the directory layout, the layering rules and how the
-background script, UIs and content script talk to each other. Read it before adding
-a feature.
+## Build it
 
-## Development setup
-
-Prerequisites:
-
-- Node.js 18+
-- pnpm
-- Zen Browser (this extension is exclusive to Zen Browser)
-
-Zen Deck is `apps/zen-deck` in the browser-deck monorepo. Install dependencies
-once, at the repository root:
+You need Node.js, pnpm and Zen Browser.
 
 ```bash
-pnpm install
+git clone https://github.com/SanderCokart/browser-deck.git
+cd browser-deck
+pnpm install            # at the root only: one lockfile for the monorepo
+cd apps/zen-deck
+pnpm zip
 ```
 
-Then work from `apps/zen-deck` (or use `pnpm dev:zen` at the root).
+This writes `.output/zen-deck-demo-firefox.zip`. Install it like a
+[release](README.md#install).
 
-Start the development server:
+## Work on it
 
 ```bash
 pnpm dev
 ```
 
-While the dev server is running, WXT rebuilds and reloads the extension on file changes.
+Then load it in Zen:
 
-Debug logging is off by default (`WXT_DEBUG=false` in `.env`). Enable it in a gitignored `.env.local`:
+1. Set `extensions.experiments.enabled` to `true` in `about:config` and restart.
+2. Open `about:debugging` → **This Firefox** → **Load Temporary Add-on…**.
+3. Pick `.output/firefox-mv2/manifest.json`.
+
+The build updates while you work. For debug logs, put `WXT_DEBUG=true` in
+`.env.local`.
+
+| Command             | What it does                                                           |
+| :------------------ | :--------------------------------------------------------------------- |
+| `pnpm check`        | Types, ESLint and tests. Run it before you open a pull request         |
+| `pnpm verify:zen`   | Checks the extension in the real Zen Browser, with a throwaway profile |
+| `pnpm lint:web-ext` | Builds, then runs Mozilla's add-on linter                              |
+| `pnpm format`       | Formats the code                                                       |
+| `pnpm mcp:build`    | Builds the [MCP server](mcp/README.md)                                 |
+
+## Where things are
+
+| Path                                   | Holds                                                                        |
+| :------------------------------------- | :--------------------------------------------------------------------------- |
+| `entrypoints/`                         | Background, search page, settings, popups, content script                    |
+| `app/`                                 | Background code that spans features                                          |
+| `features/`                            | One folder per feature                                                       |
+| `shared/`                              | What only this app shares                                                    |
+| `public/experiment/`                   | The code that runs inside the browser: tabs, host overrides, backup, updates |
+| `mcp/`                                 | The MCP server for AI agents                                                 |
+| `screenshots/`, `scripts/`             | Screenshots, recordings, checks and the release script                       |
+| [`packages/deck`](../../packages/deck) | The search both apps share                                                   |
+
+## Screenshots and recordings
+
+They come from a mocked copy of the interface with demo data, never from a real
+browser.
 
 ```bash
-echo WXT_DEBUG=true > .env.local
+pnpm screenshots                      # docs/screenshots/, and dark/ for the dark theme
+pnpm screenshots:dev                  # look at one scene: http://127.0.0.1:4177/screenshots/index.html?scene=search-omnibar
+node scripts/record-gif.mjs <name>    # docs/gifs/ (needs ffmpeg)
 ```
-
-Load the extension temporarily:
-
-1. Open `about:debugging`
-2. Click **This Firefox**
-3. Click **Load Temporary Add-on…**
-4. Select `manifest.json` from `.output/firefox-mv2/`
-
-**Cursor users:** You can also run the [`/quick-start`](.cursor/commands/quick-start.md) command.
-
-## Quality gates (run before opening a PR)
-
-```bash
-pnpm check       # Typecheck + ESLint + Vitest — the main gate
-pnpm format      # Prettier (or use format:check to verify only)
-pnpm lint:web-ext  # Builds first, then runs web-ext lint on the output
-```
-
-`pnpm check` is the one to run while working; it wraps `pnpm typecheck`,
-`pnpm lint` (ESLint) and `pnpm test`, which can also be run individually.
-`pnpm check` at the repository root runs the same for every app and package.
-
-All checks should pass cleanly.
-
-## Why AMO publishing is not viable for this extension
-
-The extension declares `experiment_apis` in its manifest (see `wxt.config.ts` and `public/experiment/zenTabs/`). Mozilla intentionally disallows extensions using privileged Experiment APIs from being submitted to addons.mozilla.org, so this repository does not maintain an AMO signing flow.
-
-The supported way to distribute this extension is via GitHub Releases as a zip file, with the installation instructions documented in the README.
 
 ## Pull requests
 
-- Fork the repository and create a feature branch.
-- Make focused, well-scoped changes.
-- Run the quality gates above before opening a PR.
-- Use clear commit messages. Conventional commits are welcome but not required.
-- Reference any related issues in the PR description.
+- Keep each one about one thing, and run `pnpm check` first.
+- Mention the issue it belongs to.
+- Your work is licensed under the same [MIT license](LICENSE).
 
-## Reporting issues
+## Reporting a bug
 
-When filing a bug, please include:
+[Open an issue](https://github.com/SanderCokart/browser-deck/issues) with your
+Zen version, your Zen Deck version, the steps to repeat it, and any errors from
+the Browser Console (`Ctrl+Shift+J`).
 
-- Zen Browser version
-- Whether you have set `extensions.experiments.enabled` to `true` (and, for a release zip, `xpinstall.signatures.required` to `false`) in `about:config` and restarted
-- Steps to reproduce
-- Any relevant console output from the background page or popup
+## Why it is not on addons.mozilla.org
 
-For deeper diagnostics, you can send a `getDebugInfo` message to the background script (the background page listens for it and calls into the `zenTabs` experiment API when available).
+Mozilla does not accept add-ons that use experiment APIs (`experiment_apis` in
+the manifest). Zen's spaces and folders cannot be reached without them. GitHub
+releases are the only way Zen Deck is published.
 
-## Release process (for maintainers)
+## Release
 
-The primary distribution mechanism is GitHub Releases, not AMO.
+1. Write the notes in `docs/releases/vX.Y.Z.md` with the
+   [release-notes skill](../../.cursor/skills/release-notes/SKILL.md). Every
+   release uses that format, patches too.
+2. Commit everything, and log in with `gh auth login`. The script refuses a dirty
+   working tree.
+3. Preview, then release:
 
-Use the release helper from a clean working tree with an authenticated GitHub CLI session:
+   ```bash
+   pnpm release patch --dry-run --notes-file docs/releases/vX.Y.Z.md
+   pnpm release patch --notes-file docs/releases/vX.Y.Z.md
+   pnpm release minor --title "Short phrase" --notes-file docs/releases/vX.Y.Z.md
+   ```
 
-```bash
-pnpm release patch --message "Maintenance release"
-pnpm release minor --title "Dial in the deck" --notes-file ./RELEASE.md
-```
+4. Check that the release has both files: `zen-deck-vX.Y.Z-firefox.zip` and
+   `zen-deck-mcp.mjs`.
 
-The script bumps `package.json`, commits the version change, creates an annotated tag, builds the WXT zip, creates a GitHub Release, and attaches the zip. Pass `--canary` to publish that release as a prerelease.
-
-## Cursor commands
-
-The files under `.cursor/commands/` are Cursor-specific automation helpers for internal development (quick-start, release notes, upgrades). External contributors can ignore them unless they are also using Cursor.
-
-## License and attribution
-
-This project is released under the MIT license. The original work is copyright Anton Dobrovinskiy as per the MIT license from the upstream repository: https://github.com/AntonDobrovinskiy/Zen-Tab-Search.
-
-When contributing, you agree that your contributions will be licensed under the same MIT terms.
-
-## Questions?
-
-Open an issue or start a discussion. Be sure to check the README first for installation and usage details.
+The script raises the version, commits, tags `vX.Y.Z`, builds both files and
+publishes them. `--canary` makes it a prerelease. If it fails, follow the steps
+it prints before you try again.
