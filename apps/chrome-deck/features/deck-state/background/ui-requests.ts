@@ -10,7 +10,7 @@ import type {
 } from "@browser-deck/deck/shared/messaging/protocol";
 import { findTab, findTabByChromeId, windowSpaceId, type DeckEvent } from "../model/reducer";
 import type { DeckModel, DeckTab } from "../model/schema";
-import { deckFolderInfos, deckSpaceInfos, deckTabInfos } from "./snapshot";
+import { deckFolderInfos, deckSearchTabInfos, deckSpaceInfos, deckTabInfos } from "./snapshot";
 
 export const NOT_HANDLED = Symbol("not handled");
 
@@ -65,9 +65,9 @@ export async function handleDeckRequest(
   switch (message.type) {
     case "getSnapshot": {
       const model = await deps.read();
-      // Zen's Spaces grid: the Deck spaces, the window's own marked active.
+      // Alt+F searches every space; the empty overlay keeps the current one.
       return {
-        ...(await deps.compose(deckTabInfos(model, windowId))),
+        ...(await deps.compose(deckSearchTabInfos(model, windowId))),
         spaces: deckSpaceInfos(model, windowId),
       };
     }
@@ -79,7 +79,7 @@ export async function handleDeckRequest(
     case "getTabs":
       return (await deps.compose(deckTabInfos(await deps.read(), windowId))).tabs;
     case "getTab": {
-      const rows = (await deps.compose(deckTabInfos(await deps.read(), windowId))).tabs;
+      const rows = (await deps.compose(deckSearchTabInfos(await deps.read(), windowId))).tabs;
       const row = rows.find(
         (candidate) =>
           (message.deckTabId != null && candidate.domId === message.deckTabId) ||

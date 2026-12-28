@@ -52,13 +52,17 @@
   background: var(--zs-card);
 }
 
-.cd-row[data-active],
 .cd-row[data-lifted] {
   background: var(--zs-card-hi);
   box-shadow: 0 1px 2px var(--zs-shadow, rgb(0 0 0 / 20%));
 }
 
-.cd-essential[data-active],
+/* The tab on screen in the browser: the same orange ring Alt+F uses. */
+.cd-row[data-active],
+.cd-essential[data-active] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--zs-red) 55%, transparent);
+}
+
 .cd-essential[data-lifted] {
   background: var(--zs-card-hi);
   box-shadow: inset 0 0 0 1px var(--zs-line-strong, currentColor);
@@ -90,6 +94,11 @@ li.cd-row:active,
 
 .cd-essential[data-picked] {
   box-shadow: inset 0 0 0 2px var(--zs-ink-2);
+}
+
+.cd-row[data-active][data-picked],
+.cd-essential[data-active][data-picked] {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--zs-red) 55%, transparent);
 }
 
 /* The arrow-key cursor row, in the accent colour so it reads apart from a pick. */

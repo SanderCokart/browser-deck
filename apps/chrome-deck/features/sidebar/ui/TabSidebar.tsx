@@ -254,6 +254,11 @@ export function TabSidebar() {
   const activeTab = tabs.find((tab) => tab.active);
   const activePickId = activeTab ? tabListId(activeTab) : undefined;
 
+  useEffect(() => {
+    if (!activePickId) return;
+    setCursorId(activePickId);
+  }, [activePickId]);
+
   /** The current pick, in display order: what the sidebar menu acts on. */
   const selectedTabs = tabsForIds(selection.ids);
   const pickSize = selection.ids.size;

@@ -249,8 +249,9 @@ export type SearchInteraction = {
    */
   sidebarLayout?: boolean;
   /**
-   * The app lists the tabs of every space (Zen), so with nothing typed
-   * `sidebarLayout` leaves out those of the other spaces.
+   * The app lists the tabs of every space (Zen and Chrome Deck Alt+F), so with
+   * nothing typed `sidebarLayout` leaves out those of the other spaces. The
+   * side panel still lists the current space only.
    */
   browseActiveSpace?: boolean;
   /** Essentials cannot be put in order: a dropped tab always goes last (Zen). */
@@ -295,6 +296,7 @@ export const CHROME_SEARCH_INTERACTION: SearchInteraction = {
   manageDeckFolders: true,
   renameTabs: true,
   sidebarLayout: true,
+  browseActiveSpace: true,
   listBackgroundMenu: true,
   setupIntro:
     "Your open tabs are in TabDeck now: tabs you had pinned are pins, the rest are normal tabs. They are listed in the side panel (Alt+S), where Deck's tabs live from now on.",

@@ -1,7 +1,16 @@
 # Handoff
 
-Updated 2026-12-25 — replaces earlier entries; git history is the log.
+Updated 2026-12-28 — replaces earlier entries; git history is the log.
 Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
+
+## Chrome Deck: Alt+F across spaces, sidebar current tab (2026-12-28)
+
+Pushed on `cursor/chrome-search-across-spaces-a630`.
+
+- **Alt+F** `getSnapshot` lists every Deck tab with `workspaceId`. Empty overlay still shows the current space (`browseActiveSpace` on `CHROME_SEARCH_INTERACTION`). Typing searches other spaces, as in Zen. The **side panel** still uses `getTabs` (current space only).
+- **Sidebar orange ring** is `data-active` (same `--zs-red` mix as Alt+F's current-tab ring). The keyboard cursor moves to the browser's active tab when that tab changes.
+
+Gotcha: do not space-filter `getSnapshot` again; the sidebar is the place that lists one space.
 
 ## State
 

@@ -1476,6 +1476,35 @@ describe("SearchApp", () => {
       root.remove();
     });
 
+    it("Chrome Deck Alt+F also lists the active space only, and every space while searching", async () => {
+      const { root } = mountSearchApp(
+        vi.fn(),
+        zenTabs,
+        "overlay",
+        undefined,
+        zenSpaces,
+        [],
+        [],
+        undefined,
+        [],
+        false,
+        undefined,
+        undefined,
+        CHROME_SEARCH_INTERACTION,
+      );
+      await vi.waitFor(() => expect(root.textContent).toContain("Tab news"));
+      expect(root.querySelector("[data-deck-id='docs']")).not.toBeNull();
+      expect(root.querySelector("[data-deck-id='home']")).toBeNull();
+
+      const input = root.querySelector<HTMLInputElement>("[data-testid='zen-search-input']")!;
+      input.value = "tab home";
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      await vi.waitFor(() => expect(listed(root)[0]).toBe("home"));
+      expect(find(root, "home").textContent).toContain("Home");
+      render(null, root);
+      root.remove();
+    });
+
     it("copies the links of a picked set and closes it, and a pick opens no tab", async () => {
       const { root, sendMessage, writeText } = await mountZen();
       press(find(root, "docs"), { shiftKey: true });

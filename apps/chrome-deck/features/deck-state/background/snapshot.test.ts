@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckFolderInfos, deckTabInfos } from "./snapshot";
+import { deckFolderInfos, deckSearchTabInfos, deckTabInfos } from "./snapshot";
 import { essential, folder, model, normal, pinned, space } from "../model/test-helpers";
 
 describe("deckTabInfos", () => {
@@ -56,5 +56,25 @@ describe("deckTabInfos", () => {
     expect(deckFolderInfos(start(), 1)).toEqual([
       { id: "f1", name: "f1", spaceId: "s1", spaceName: "s1", collapsed: false, pinned: true },
     ]);
+  });
+
+  it("names the space on each row so Alt+F can search across spaces", () => {
+    const rows = deckTabInfos(start(), 1);
+    expect(rows.find((row) => row.domId === "n1")).toMatchObject({
+      workspaceId: "s1",
+      workspaceName: "s1",
+    });
+    expect(rows.find((row) => row.domId === "e1")?.workspaceId).toBeUndefined();
+  });
+
+  it("the search list includes every space; only the tab on screen is active", () => {
+    const rows = deckSearchTabInfos(start(), 1);
+    expect(rows.map((row) => row.domId)).toEqual(["e1", "p1", "p2", "n1", "other", "n2"]);
+    expect(rows.find((row) => row.domId === "other")).toMatchObject({
+      workspaceId: "s2",
+      workspaceName: "s2",
+      active: false,
+    });
+    expect(rows.filter((row) => row.active).map((row) => row.domId)).toEqual(["n1"]);
   });
 });

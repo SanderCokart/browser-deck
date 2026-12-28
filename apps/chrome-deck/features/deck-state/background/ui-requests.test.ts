@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleDeckRequest, NOT_HANDLED } from "./ui-requests";
-import { model, normal, essential } from "../model/test-helpers";
+import { model, normal, essential, space } from "../model/test-helpers";
 import type { DeckEvent } from "../model/reducer";
 
 const reload = vi.fn(async (_chromeTabId: number) => undefined);
@@ -97,5 +97,34 @@ describe("handleDeckRequest duplicate", () => {
       { type: "duplicate", deckTabIds: ["e", "a"], windowId: 1, open: false },
     ]);
     expect(duplicate.mock.calls).toEqual([[99]]);
+  });
+});
+
+describe("handleDeckRequest snapshot vs sidebar tabs", () => {
+  const current = model({
+    spaces: [space("s1"), space("s2")],
+    tabs: [normal("here", "s1"), normal("there", "s2")],
+    links: { here: 10 },
+    windows: { 1: "s1" },
+    active: { 1: 10 },
+  });
+
+  it("getTabs lists this space; getSnapshot lists every space", async () => {
+    const { deps: d } = deps(current);
+    const sidebar = (await handleDeckRequest({ type: "getTabs" }, 1, d)) as { domId?: string }[];
+    const snapshot = (await handleDeckRequest({ type: "getSnapshot" }, 1, d)) as {
+      tabs: { domId?: string; workspaceId?: string }[];
+    };
+    expect(sidebar.map((row) => row.domId)).toEqual(["here"]);
+    expect(snapshot.tabs.map((row) => row.domId)).toEqual(["here", "there"]);
+    expect(snapshot.tabs.find((row) => row.domId === "there")?.workspaceId).toBe("s2");
+  });
+
+  it("getTab finds a tab that lives in another space", async () => {
+    const { deps: d } = deps(current);
+    const row = (await handleDeckRequest({ type: "getTab", deckTabId: "there" }, 1, d)) as {
+      domId?: string;
+    };
+    expect(row.domId).toBe("there");
   });
 });

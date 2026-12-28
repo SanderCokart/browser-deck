@@ -1279,6 +1279,24 @@ describe("TabSidebar", () => {
     );
   });
 
+  it("the orange cursor follows the tab that is active in the browser", async () => {
+    const { root, showTabs } = await mount([
+      row("n1"),
+      row("n2", { active: true, id: 2 }),
+      row("n3"),
+    ]);
+    expect(findRow(root, "n2").getAttribute("data-active")).toBe("true");
+    expect(findRow(root, "n2").getAttribute("data-cursor")).toBe("true");
+    expect(findRow(root, "n1").getAttribute("data-active")).toBeNull();
+    expect(findRow(root, "n1").getAttribute("data-cursor")).toBeNull();
+
+    await showTabs([row("n1"), row("n2", { id: 2 }), row("n3", { active: true, id: 3 })]);
+    expect(findRow(root, "n3").getAttribute("data-active")).toBe("true");
+    expect(findRow(root, "n3").getAttribute("data-cursor")).toBe("true");
+    expect(findRow(root, "n2").getAttribute("data-active")).toBeNull();
+    expect(findRow(root, "n2").getAttribute("data-cursor")).toBeNull();
+  });
+
   it("arrow keys move the cursor row and Enter opens it plainly", async () => {
     const { root, sent } = await mount([row("n1"), row("n2"), row("n3")]);
     await key({ key: "ArrowDown" });

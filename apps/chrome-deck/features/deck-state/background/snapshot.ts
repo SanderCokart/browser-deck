@@ -1,8 +1,11 @@
 /**
- * Deck state as the rows the shared search UI draws (plan phase 3): the
- * side panel, popup and New Tab list Deck's tabs for the window's space,
- * loaded or not, in Deck's own order. Every window sees the same rows; only
- * the Chrome id (`id`) and `active` are per window.
+ * Deck state as the rows the shared search UI draws (plan phase 3).
+ *
+ * The side panel lists the window's space (essentials + that space). Alt+F's
+ * snapshot lists every space, the same as Zen: typing searches across spaces,
+ * and with nothing typed `browseActiveSpace` keeps the empty overlay on the
+ * current space. Every window sees the same Deck rows; only the Chrome id
+ * (`id`) and `active` are per window.
  *
  * `domId` is the Deck tab id, as Zen's unloaded tabs carry their DOM id, so
  * the UI's open, reorder, pin and folder actions send Deck ids. `id` is the
@@ -19,14 +22,24 @@ import type { DeckModel, DeckTab } from "../model/schema";
 
 const SECTION_ORDER: Record<DeckTab["kind"], number> = { essential: 0, pinned: 1, normal: 2 };
 
-/** The Deck tabs a window lists: essentials, then its space's pins and normal tabs. */
-export function deckTabsForWindow(model: DeckModel, windowId: number): DeckTab[] {
-  const spaceId = windowSpaceId(model.session, windowId) ?? model.state.lastSpaceId;
-  return model.state.tabs
-    .filter((tab) => tab.kind === "essential" || tab.spaceId === spaceId)
+function tabsInSectionOrder(tabs: readonly DeckTab[]): DeckTab[] {
+  return tabs
     .map((tab, index) => ({ tab, index }))
     .sort((a, b) => SECTION_ORDER[a.tab.kind] - SECTION_ORDER[b.tab.kind] || a.index - b.index)
     .map(({ tab }) => tab);
+}
+
+/** The Deck tabs a window lists: essentials, then its space's pins and normal tabs. */
+export function deckTabsForWindow(model: DeckModel, windowId: number): DeckTab[] {
+  const spaceId = windowSpaceId(model.session, windowId) ?? model.state.lastSpaceId;
+  return tabsInSectionOrder(
+    model.state.tabs.filter((tab) => tab.kind === "essential" || tab.spaceId === spaceId),
+  );
+}
+
+/** Every Deck tab, for Alt+F: search ranks across spaces; the empty list filters. */
+export function deckTabsForSearch(model: DeckModel): DeckTab[] {
+  return tabsInSectionOrder(model.state.tabs);
 }
 
 /** The Deck spaces as the search's Spaces grid wants them. */
@@ -58,35 +71,56 @@ export function chromeFaviconUrl(pageUrl: string, size = 32): string {
   }
 }
 
-export function deckTabInfos(model: DeckModel, windowId: number): TabInfo[] {
+function toTabInfo(
+  model: DeckModel,
+  windowId: number,
+  tab: DeckTab,
+  folders: ReadonlyMap<string, DeckModel["state"]["folders"][number]>,
+  spaces: ReadonlyMap<string, DeckModel["state"]["spaces"][number]>,
+): TabInfo {
   const view = model.session.windows[String(windowId)];
   const onScreen = view?.activeChromeTabId;
   const placeholderOnScreen =
     onScreen != null ? model.session.placeholders[String(onScreen)]?.deckTabId : undefined;
+  const link = model.session.links[tab.id];
+  const here = link != null && link.windowId === windowId ? link.chromeTabId : null;
+  const folder = tab.folderId ? folders.get(tab.folderId) : undefined;
+  const space = tab.spaceId ? spaces.get(tab.spaceId) : undefined;
+  return {
+    id: here,
+    domId: tab.id,
+    title: tab.title || tab.url || "Untitled",
+    url: tab.url,
+    favIconUrl: tab.favicon || chromeFaviconUrl(tab.url),
+    windowId,
+    ...(space ? { workspaceId: space.id, workspaceName: space.name } : {}),
+    ...(folder ? { folderId: folder.id, folderName: folder.name } : {}),
+    ...(tab.name ? { customLabel: tab.name } : {}),
+    ...(tab.pinnedUrl ? { pinnedUrl: tab.pinnedUrl } : {}),
+    deckOwned: true,
+    ...(tab.kind === "essential" ? { essential: true } : {}),
+    ...(tab.kind === "pinned" ? { pinned: true } : {}),
+    ...(tab.lastUsed > 0 ? { lastOpenedAt: tab.lastUsed } : {}),
+    active: (here != null && here === onScreen) || placeholderOnScreen === tab.id,
+    // Live in another window still counts: the tab is loaded, just not here.
+    loaded: link != null,
+  };
+}
+
+function tabInfosFor(model: DeckModel, windowId: number, tabs: readonly DeckTab[]): TabInfo[] {
   const folders = new Map(model.state.folders.map((folder) => [folder.id, folder]));
-  return deckTabsForWindow(model, windowId).map((tab) => {
-    const link = model.session.links[tab.id];
-    const here = link != null && link.windowId === windowId ? link.chromeTabId : null;
-    const folder = tab.folderId ? folders.get(tab.folderId) : undefined;
-    return {
-      id: here,
-      domId: tab.id,
-      title: tab.title || tab.url || "Untitled",
-      url: tab.url,
-      favIconUrl: tab.favicon || chromeFaviconUrl(tab.url),
-      windowId,
-      ...(folder ? { folderId: folder.id, folderName: folder.name } : {}),
-      ...(tab.name ? { customLabel: tab.name } : {}),
-      ...(tab.pinnedUrl ? { pinnedUrl: tab.pinnedUrl } : {}),
-      deckOwned: true,
-      ...(tab.kind === "essential" ? { essential: true } : {}),
-      ...(tab.kind === "pinned" ? { pinned: true } : {}),
-      ...(tab.lastUsed > 0 ? { lastOpenedAt: tab.lastUsed } : {}),
-      active: (here != null && here === onScreen) || placeholderOnScreen === tab.id,
-      // Live in another window still counts: the tab is loaded, just not here.
-      loaded: link != null,
-    };
-  });
+  const spaces = new Map(model.state.spaces.map((space) => [space.id, space]));
+  return tabs.map((tab) => toTabInfo(model, windowId, tab, folders, spaces));
+}
+
+/** Side panel: this window's space only. */
+export function deckTabInfos(model: DeckModel, windowId: number): TabInfo[] {
+  return tabInfosFor(model, windowId, deckTabsForWindow(model, windowId));
+}
+
+/** Alt+F: every space's tabs, with `workspaceId` so the empty list can match Zen. */
+export function deckSearchTabInfos(model: DeckModel, windowId: number): TabInfo[] {
+  return tabInfosFor(model, windowId, deckTabsForSearch(model));
 }
 
 /** Folders of the window's space, for the "Move to folder" menu. */
