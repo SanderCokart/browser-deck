@@ -89,6 +89,8 @@ export interface UseSearchResultsOptions {
   sectionOrder?: boolean;
   /** With `sectionOrder`: leave out the tabs of spaces other than the active one. */
   browseActiveSpace?: boolean;
+  /** Spaces as overlay switcher rows. Off: every space's tabs stay, the switcher goes. */
+  spaceSwitcher?: boolean;
   /** Chrome Deck: the navigator groups by issue (unmatched first, then per-issue sections). */
   groupByIssue?: boolean;
 }
@@ -125,6 +127,7 @@ export function useSearchResults({
   preserveTabOrder = false,
   sectionOrder = false,
   browseActiveSpace = false,
+  spaceSwitcher = true,
   groupByIssue = false,
 }: UseSearchResultsOptions) {
   const commandQuery = useMemo(() => parseSearchCommand(rawQuery), [rawQuery]);
@@ -357,10 +360,11 @@ export function useSearchResults({
         ? visibleTabs.filter((tab) => listedForgeTabs.has(tab))
         : visibleTabs;
     const searchable = excludePinnedSearchSources(forgeTabs, spaces, {
-      excludeSpaces: displaySettings.hideSpacesInOverlay,
+      excludeSpaces: displaySettings.hideSpacesInOverlay || !spaceSwitcher,
       excludeEssentials: displaySettings.hideEssentialsInOverlay,
       query: effectiveQuery,
     });
+    const listedSpaces = spaceSwitcher ? searchable.spaces : [];
     const spaceTabs =
       onlySpaceId === undefined
         ? searchable.tabs
@@ -374,7 +378,7 @@ export function useSearchResults({
     if (command && commandReskinsTabPane(command.name)) {
       return { tabs, spaces: [] };
     }
-    return { ...searchable, tabs };
+    return { spaces: listedSpaces, tabs };
   }, [
     command,
     displaySettings,
@@ -382,6 +386,7 @@ export function useSearchResults({
     forgeNavigatorQuery.active,
     listedForgeTabs,
     onlySpaceId,
+    spaceSwitcher,
     spaces,
     visibleTabs,
   ]);

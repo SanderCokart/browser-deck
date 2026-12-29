@@ -3,9 +3,9 @@
 Chrome already has a tab search. It finds an open tab and takes you there, and
 that is where it stops. Chrome Deck starts there.
 
-Press `Alt+F` and you get one deck with all your tabs, your GitHub and GitLab
-issues and requests, your todos and your timers. Search it, filter it, and act on
-everything you found at once.
+Press `Alt+F` and you get one deck with the tabs of every space, your GitHub and
+GitLab issues and requests, your todos and your timers. Search it, filter it, and
+act on everything you found at once.
 
 <Shot name="chrome-search" alt="The deck over a page in Chrome, with tabs, spaces, todos and the issue navigator" />
 

@@ -4,10 +4,10 @@
 
 <Clip name="overlay-open" alt="Alt+F opening the search over a page" />
 
-Until you type, you see the space you are in: essentials as tiles, pins, folders
-and tabs, with your spaces at the foot. Start typing and every space is searched,
-loaded and unloaded tabs alike, by title, address or
-[the name you gave a tab](./mark-tabs#names).
+The list is every space's tabs, loaded and unloaded, each row naming its space.
+Essentials are tiles, then pins, folders and tabs. Switch space in the
+[side panel](./side-panel); here, picking a tab takes you to its space. Type to
+filter by title, address or [the name you gave a tab](./mark-tabs#names).
 
 <Clip name="search-typing" alt="Typing filters tabs, issues and todos together" />
 

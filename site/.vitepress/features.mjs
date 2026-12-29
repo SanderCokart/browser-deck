@@ -148,7 +148,7 @@ export const GROUPS = [
       {
         title: "Spaces",
         text: {
-          chrome: "Separate tabs for work, home and every project.",
+          chrome: "The side panel is one space; Alt+F lists every space's tabs.",
           zen: "Your Zen spaces, in the search.",
         },
         sub: ["A colour and texture for each", "2,212 icons, any emoji or your own image"],

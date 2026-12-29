@@ -3,14 +3,19 @@
 Updated 2026-12-28 — replaces earlier entries; git history is the log.
 Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
 
-## Chrome Deck: Alt+F across spaces, sidebar current tab (2026-12-28)
+## Chrome Deck: Alt+F lists every space (2026-12-29)
 
-Pushed on `cursor/chrome-search-across-spaces-a630`.
+The previous overlay still hid other spaces until you typed (`browseActiveSpace`),
+and kept the space bar in Alt+F. That was not how it should feel.
 
-- **Alt+F** `getSnapshot` lists every Deck tab with `workspaceId`. Empty overlay still shows the current space (`browseActiveSpace` on `CHROME_SEARCH_INTERACTION`). Typing searches other spaces, as in Zen. The **side panel** still uses `getTabs` (current space only).
-- **Sidebar orange ring** is `data-active` (same `--zs-red` mix as Alt+F's current-tab ring). The keyboard cursor moves to the browser's active tab when that tab changes.
+- **Alt+F** lists every Deck tab, each row naming its space (`workspaceName`).
+  `CHROME_SEARCH_INTERACTION` has `browseActiveSpace: false` and
+  `spaceSwitcher: false` (no icon bar, no + space in the overlay). Picking a
+  tab still `open`s it and `showSpace`s that window.
+- **Side panel** is unchanged: `getTabs` is the current space, with the space bar.
 
-Gotcha: do not space-filter `getSnapshot` again; the sidebar is the place that lists one space.
+Gotcha: do not turn `browseActiveSpace` on for Chrome search again. Zen still
+filters the empty overlay to the space you are in.
 
 ## State
 
