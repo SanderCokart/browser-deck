@@ -1388,15 +1388,6 @@ describe("SearchApp", () => {
     const { root, sendMessage } = mountSearchApp(vi.fn(), tabs, "overlay", undefined, [
       { id: "space-a", name: "Work", isActive: true },
     ]);
-    render(
-      <SearchApp
-        onClose={vi.fn()}
-        layout="overlay"
-        searchInteraction={CHROME_SEARCH_INTERACTION}
-        spaceMenu={SpaceMenu}
-      />,
-      root,
-    );
     const add = await vi.waitFor(() => {
       const button = root.querySelector<HTMLButtonElement>("[data-testid='zen-space-add']");
       expect(button).toBeTruthy();
@@ -1476,7 +1467,7 @@ describe("SearchApp", () => {
       root.remove();
     });
 
-    it("Chrome Deck Alt+F also lists the active space only, and every space while searching", async () => {
+    it("Chrome Deck Alt+F lists every space's tabs, names the space, and has no switcher", async () => {
       const { root } = mountSearchApp(
         vi.fn(),
         zenTabs,
@@ -1493,8 +1484,11 @@ describe("SearchApp", () => {
         CHROME_SEARCH_INTERACTION,
       );
       await vi.waitFor(() => expect(root.textContent).toContain("Tab news"));
-      expect(root.querySelector("[data-deck-id='docs']")).not.toBeNull();
-      expect(root.querySelector("[data-deck-id='home']")).toBeNull();
+      expect(listed(root)).toEqual(["mail", "pin", "plan", "deep", "news", "docs", "home"]);
+      expect(find(root, "home").textContent).toContain("Home");
+      expect(find(root, "docs").textContent).toContain("Work");
+      expect(root.querySelector("[data-testid='zen-space-bar']")).toBeNull();
+      expect(root.querySelector("[data-testid='zen-space-add']")).toBeNull();
 
       const input = root.querySelector<HTMLInputElement>("[data-testid='zen-search-input']")!;
       input.value = "tab home";
@@ -2312,7 +2306,7 @@ describe("SearchApp", () => {
       return { ...mounted, run };
     }
 
-    it("lists the tabs as the side panel does, and as headed results while searching", async () => {
+    it("lists every space's tabs in the side panel's layout, without a space switcher", async () => {
       const essential = {
         ...{ id: 5, domId: "deck-mail", deckOwned: true, essential: true },
         ...{ title: "Mail", url: "https://mail.example.com/", favIconUrl: "", windowId: 1 },
@@ -2322,12 +2316,10 @@ describe("SearchApp", () => {
         [...root.querySelectorAll<HTMLElement>("[data-testid='zen-search-item']")].map(
           (row) => row.dataset.deckId ?? row.dataset.spaceId,
         );
-      expect(rows()).toEqual([
-        ...["deck-mail", "deck-pin", "deck-live", "deck-parked", "space-work", "space-home"],
-      ]);
-      expect(root.querySelector("[data-space-name]")?.textContent).toContain("Work");
+      expect(rows()).toEqual(["deck-mail", "deck-pin", "deck-live", "deck-parked"]);
+      expect(root.querySelector("[data-testid='zen-space-bar']")).toBeNull();
+      expect(root.querySelector("[data-space-name]")?.textContent).toContain("Tabs");
       expect(root.querySelector(".zs-section-label")).toBeNull();
-      // A tile and a space are icons; their names are tooltips.
       const tile = root.querySelector<HTMLElement>("[data-deck-id='deck-mail']")!;
       expect(tile.title).toBe("Mail");
       expect(tile.textContent).toBe("M");

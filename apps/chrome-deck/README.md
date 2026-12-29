@@ -181,7 +181,7 @@ the documentation.
   - [Drag to organise](https://sandercokart.github.io/browser-deck/chrome-deck/side-panel#drag-to-organise): Pin, reorder, file into folders, or move to another space.
   - [Pins that remember their page](https://sandercokart.github.io/browser-deck/chrome-deck/organise#pins): Close one and it unloads. It stays in the list and uses no memory.
   - [Essentials](https://sandercokart.github.io/browser-deck/chrome-deck/organise#essentials): Up to twelve tiles, shared by every space.
-  - [Spaces](https://sandercokart.github.io/browser-deck/chrome-deck/organise#spaces): Separate tabs for work, home and every project.
+  - [Spaces](https://sandercokart.github.io/browser-deck/chrome-deck/organise#spaces): The side panel is one space; Alt+F lists every space's tabs.
     - A colour and texture for each · 2,212 icons, any emoji or your own image
   - [Folders](https://sandercokart.github.io/browser-deck/chrome-deck/organise#folders): For pins and for normal tabs.
   - [Several tabs at once](https://sandercokart.github.io/browser-deck/chrome-deck/organise#several-tabs-at-once): Pick with `Ctrl`- or `Shift`-click, then act on all of them.

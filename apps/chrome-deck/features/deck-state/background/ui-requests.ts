@@ -65,7 +65,7 @@ export async function handleDeckRequest(
   switch (message.type) {
     case "getSnapshot": {
       const model = await deps.read();
-      // Alt+F searches every space; the empty overlay keeps the current one.
+      // Alt+F lists every space's tabs; the side panel stays on this window's.
       return {
         ...(await deps.compose(deckSearchTabInfos(model, windowId))),
         spaces: deckSpaceInfos(model, windowId),

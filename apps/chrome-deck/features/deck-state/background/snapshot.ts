@@ -2,9 +2,9 @@
  * Deck state as the rows the shared search UI draws (plan phase 3).
  *
  * The side panel lists the window's space (essentials + that space). Alt+F's
- * snapshot lists every space, the same as Zen: typing searches across spaces,
- * and with nothing typed `browseActiveSpace` keeps the empty overlay on the
- * current space. Every window sees the same Deck rows; only the Chrome id
+ * snapshot lists every space, with `workspaceId` on each row so the overlay
+ * can name the space. The empty overlay lists those rows too (no space
+ * switcher). Every window sees the same Deck rows; only the Chrome id
  * (`id`) and `active` are per window.
  *
  * `domId` is the Deck tab id, as Zen's unloaded tabs carry their DOM id, so

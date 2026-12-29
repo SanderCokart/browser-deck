@@ -389,6 +389,7 @@ export function SearchApp({
     preserveTabOrder: searchInteraction.preserveTabOrder,
     sectionOrder: searchInteraction.sidebarLayout,
     browseActiveSpace: searchInteraction.browseActiveSpace,
+    spaceSwitcher: searchInteraction.spaceSwitcher,
     groupByIssue,
   });
 
@@ -1832,7 +1833,7 @@ export function SearchApp({
                           headTools={asSidebar ? tabTools : undefined}
                           essentialRoom={essentialRoom}
                           essentialsLast={searchInteraction.essentialsLast}
-                          oneSpace={searchInteraction.browseActiveSpace}
+                          oneSpace={searchInteraction.browseActiveSpace === true}
                           onOpenTab={
                             searchInteraction.openTabAction
                               ? (tab) => activateTab(tabBrowserId(tab), tab.domId, "tab")
@@ -1844,9 +1845,14 @@ export function SearchApp({
                               : undefined
                           }
                           onContextMenu={openTabContextMenu}
-                          onSpaceContextMenu={SpaceMenu && openSpaceMenu}
+                          onSpaceContextMenu={
+                            searchInteraction.spaceSwitcher !== false && SpaceMenu
+                              ? openSpaceMenu
+                              : undefined
+                          }
                           onNewSpace={
-                            SpaceMenu || searchInteraction.addSpaces
+                            searchInteraction.spaceSwitcher !== false &&
+                            (SpaceMenu || searchInteraction.addSpaces)
                               ? () => setNamingSpace(true)
                               : undefined
                           }
