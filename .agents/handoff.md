@@ -42,10 +42,13 @@ filters the empty overlay to the space you are in.
   is already set).
 - **Chrome Web Store:** 1.0.1 is `chrome-deck@1.0.1`; the user submits it by
   hand with that tag's `store/listing.md`. Expected extension id
-  `fbfagdcgnkmanphipeceofighmnmdgee` (from the dashboard's public key). Putting
-  that key in our builds gives an unpacked copy a new id, so an **empty** Deck:
-  add export/import first (offered, not answered). The publisher id is still
-  needed for automatic uploads.
+  `fbfagdcgnkmanphipeceofighmnmdgee` (from the dashboard's public key). The
+  publisher id is still needed for automatic uploads.
+- **Our builds carry that key since 2026-12-30** (`STORE_PUBLIC_KEY` in
+  `wxt.config.ts`), so an unpacked build has the store's id. The user chose this
+  without export/import: their copy starts as an **empty** Deck once. `pnpm zip`
+  leaves the key out of the zip only (the store can refuse it) and puts it back in
+  the folder. Whether it stops the lost shortcuts is not confirmed.
 - **The privacy page already describes 1.1.0** (it is on `main`); the store update
   should follow.
 - **Only the user can check:** single-tab HTTPS with a trusted certificate in

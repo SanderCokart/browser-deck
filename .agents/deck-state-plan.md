@@ -317,7 +317,7 @@ same space at once: the last write wins for that space.
 **Fixed extension id.** An unpacked extension's id comes from its folder
 path unless the manifest has a `key`. Different paths give different ids,
 so `storage.sync` would not match between computers. Add a fixed `key` to
-the Chrome manifest (generate one keypair, commit the public key only).
+the Chrome manifest (done 2026-12-30, with the store's own public key).
 This also keeps the id the same when the beta is reinstalled from another
 folder.
 

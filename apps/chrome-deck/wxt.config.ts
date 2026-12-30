@@ -1,7 +1,8 @@
 import preact from "@preact/preset-vite";
 import tailwindcss from "@tailwindcss/vite";
+import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { defineConfig } from "wxt";
 import { buildHostHelper } from "chrome-host-helper/build";
 import { HOST_HELPER_FILE } from "./features/hosts/model/helper-setup";
@@ -17,8 +18,22 @@ const FONT_FILES = [
   { file: "inter", weights: [400, 500] },
 ];
 
+/**
+ * The Chrome Web Store's public key for this extension, so an unpacked build
+ * has the store's id (`fbfagdcgnkmanphipeceofighmnmdgee`) from any folder.
+ * Changing it changes the id: Chrome then starts an empty Deck without
+ * shortcuts. The store can refuse an upload with a key, so the zip hooks below
+ * leave it out of the release.
+ */
+const STORE_PUBLIC_KEY =
+  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxUhBjWfz1uFOEwmASGODN7EGLzclMSGCix2sjX8Pi7JcYh2BMwWssBPHjyxAup8sMCcKi3lze33unMmKzvWzJzz6jIcYC0BI5YngYeqz9rSm0DMV6cL+5cfD70WfgC/Pxw9By34fNNqn51XsBeC7cBWiKg9H6cAcp5B0GBZGsSNWPtu+GgB7wpGWEGq0gPi99ptEJE1MGCzZi+AlJaiEBtq06pY+zixmXNQwh/LrV4cAlC4SU1lpBXQX5yEPk79RN4YVcN0qGMawgmIg+eaTR6YClmjhK50zaF7iZDvI6/fow6jDrg7C6GIC45zUl5C6lUXLTzuzMVztbi8Ml2zrcwIDAQAB";
+
+/** The built manifest with its key, kept while the zip is made without it. */
+let keyedManifest: string | undefined;
+
 export default defineConfig({
   manifest: {
+    key: STORE_PUBLIC_KEY,
     // The store name: Google's branding rules forbid "Chrome" as an
     // extension's name, so the listing reads "TabDeck for Google Chrome™".
     // The code, repo, tags and release assets stay Chrome Deck.
@@ -85,6 +100,17 @@ export default defineConfig({
     // Settings instead; see features/search/toolbar-popup.ts.
     "build:manifestGenerated": (_wxt, manifest) => {
       delete manifest.action?.default_popup;
+    },
+    // Only the zip goes without the key: the folder keeps it, because it is the
+    // one loaded unpacked and must not change id after a `pnpm zip`.
+    "zip:extension:start": async (wxt) => {
+      const file = join(wxt.config.outDir, "manifest.json");
+      keyedManifest = await readFile(file, "utf8");
+      const { key: _key, ...manifest } = JSON.parse(keyedManifest);
+      await writeFile(file, JSON.stringify(manifest));
+    },
+    "zip:extension:done": async (wxt) => {
+      if (keyedManifest) await writeFile(join(wxt.config.outDir, "manifest.json"), keyedManifest);
     },
     "build:publicAssets": async (_wxt, files) => {
       files.push({ relativeDest: HOST_HELPER_FILE, contents: await buildHostHelper() });

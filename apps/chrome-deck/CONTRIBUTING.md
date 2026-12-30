@@ -21,8 +21,10 @@ pnpm build
 Then open `chrome://extensions`, turn on **Developer mode**, choose **Load
 unpacked** and pick `apps/chrome-deck/.output/chrome-mv3`.
 
-Chrome sees every folder as a separate extension with its own storage. Your own
-build therefore starts empty next to the release you may already use.
+Your own build has the Chrome Web Store's extension id, from any folder: the
+manifest `key` in `wxt.config.ts` fixes it. An unzipped GitHub release has no key,
+so Chrome gives it an id from its folder. The two are separate extensions, each
+with its own storage and shortcuts.
 
 ## Work on it
 
