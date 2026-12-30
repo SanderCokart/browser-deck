@@ -114,6 +114,12 @@ export type DeckEvent =
   /** Copy the rows, each next to its original. `open` puts the (last) copy on screen. */
   | { type: "duplicate"; deckTabIds: string[]; windowId: number; open: boolean }
   | { type: "resetPinnedUrl"; deckTabId: string }
+  /**
+   * Browser start, or the last window closed: every pin and essential goes
+   * back to its pinned URL. A second window beside one that is still open
+   * does not send this.
+   */
+  | { type: "resetPinsForSession" }
   /** No `url`: the page the tab shows now becomes its pinned URL. */
   | { type: "setPinnedUrl"; deckTabId: string; url?: string }
   /** The tab's own name, any kind; blank clears it. */
@@ -344,6 +350,8 @@ class Draft {
         return this.unload(event.deckTabIds);
       case "resetPinnedUrl":
         return this.resetPinnedUrl(event.deckTabId);
+      case "resetPinsForSession":
+        return this.resetPinsForSession();
       case "setPinnedUrl":
         return this.setPinnedUrl(event.deckTabId, event.url);
       case "removeTabs":
@@ -771,6 +779,17 @@ class Draft {
     const link = this.link(id);
     if (link)
       this.effects.push({ kind: "navigateTab", chromeTabId: link.chromeTabId, url: tab.url });
+  }
+
+  /** Pins and essentials return to the page they remember, as after closing one. */
+  private resetPinsForSession(): void {
+    for (const tab of this.state.tabs) {
+      if (!isKept(tab) || !tab.pinnedUrl || tab.url === tab.pinnedUrl) continue;
+      backToPin(tab);
+      const link = this.link(tab.id);
+      if (link)
+        this.effects.push({ kind: "navigateTab", chromeTabId: link.chromeTabId, url: tab.url });
+    }
   }
 
   private setPinnedUrl(id: string, url: string | undefined): void {
@@ -1279,6 +1298,9 @@ class Draft {
     for (const [chromeTabId, placeholder] of Object.entries(this.session.placeholders)) {
       if (placeholder.windowId === windowId) delete this.session.placeholders[chromeTabId];
     }
+    // Last window gone: the next start is a new session, so pins go home.
+    // Another window still open keeps the pages they had browsed to.
+    if (Object.keys(this.session.windows).length === 0) this.resetPinsForSession();
   }
 }
 

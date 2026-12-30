@@ -195,6 +195,15 @@ async function syncNow(force: boolean): Promise<void> {
   });
 }
 
+/**
+ * After Chrome starts, pins go back to the URL they remember. Linking runs
+ * first so a tab Chrome restored still finds its Deck row by the last URL.
+ */
+async function resetPinsAfterBrowserStart(): Promise<void> {
+  await syncNow(false);
+  await deckAdapter().dispatch({ type: "resetPinsForSession" });
+}
+
 /** Ctrl+W through the model. */
 export async function deckCtrlW(): Promise<boolean> {
   // Read the active tab now, at the key press, not when the queue gets to it.
@@ -340,6 +349,9 @@ export function registerDeckState(): void {
     if (deck !== false) send({ type: "windowClosed", windowId });
   });
   browser.windows.onFocusChanged.addListener(() => checkFocusSoon(FOCUS_QUIET_MS));
+  browser.runtime.onStartup.addListener(() => {
+    void enqueue(() => resetPinsAfterBrowserStart());
+  });
 
   void syncDeckStateWithChrome();
 }

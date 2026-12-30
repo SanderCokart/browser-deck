@@ -5,7 +5,9 @@ These work the same in the [side panel](./side-panel) and the [search](./search)
 ## Pins
 
 A pin remembers its page. Close it, and it unloads and goes back to that page,
-even if you had browsed somewhere else in it.
+even if you had browsed somewhere else in it. After Chrome restarts, pins and
+essentials go back to that page too. Opening another window beside one that is
+already open leaves them on the page they had.
 
 - **To unload it:** `Ctrl+W`, a middle-click, the button on its row, or **Unload**
   in its menu.

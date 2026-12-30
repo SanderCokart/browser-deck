@@ -1322,6 +1322,64 @@ describe("pins remember where they were pinned (Zen)", () => {
     expect(shut.model.state.tabs[0]?.url).toBe("https://elsewhere.test/");
   });
 
+  it("after a restart, pins and essentials go back to the page they remember", () => {
+    const start = model({
+      tabs: [
+        pinned("p", "s1", 0, {
+          url: "https://elsewhere.test/",
+          title: "Elsewhere",
+          pinnedTitle: "p",
+        }),
+        essential("e"),
+        normal("n", "s1"),
+      ],
+    });
+    start.state.tabs[1]!.url = "https://mail.test/inbox";
+    start.state.tabs[2]!.url = "https://news.test/";
+    const { model: after, effects } = run(start, [{ type: "resetPinsForSession" }]);
+    expect(after.state.tabs[0]).toMatchObject({
+      url: "https://x.test/p",
+      title: "p",
+      pinnedUrl: "https://x.test/p",
+    });
+    expect(after.state.tabs[1]?.url).toBe("https://x.test/e");
+    expect(after.state.tabs[2]?.url).toBe("https://news.test/");
+    expect(effects).toEqual([]);
+  });
+
+  it("a restored pin that is still loaded is sent back to its pinned URL", () => {
+    const start = model({
+      tabs: [pinned("p", "s1", 0, { url: "https://elsewhere.test/" })],
+      links: { p: 100 },
+    });
+    const { effects } = run(start, [{ type: "resetPinsForSession" }]);
+    expect(effects).toEqual([{ kind: "navigateTab", chromeTabId: 100, url: "https://x.test/p" }]);
+  });
+
+  it("closing the last window sends pins home; closing one of two does not", () => {
+    const one = model({
+      tabs: [pinned("p", "s1", 0, { url: "https://elsewhere.test/" })],
+      links: { p: 100 },
+    });
+    const last = run(one, [
+      { type: "chromeTabRemoved", chromeTabId: 100, windowClosing: true },
+      { type: "windowClosed", windowId: 1 },
+    ]);
+    expect(last.model.state.tabs[0]?.url).toBe("https://x.test/p");
+
+    const two = model({
+      tabs: [pinned("p", "s1", 0, { url: "https://elsewhere.test/" })],
+      links: { p: 100 },
+      windows: { 1: "s1", 2: "s1" },
+    });
+    const kept = run(two, [
+      { type: "chromeTabRemoved", chromeTabId: 100, windowClosing: true },
+      { type: "windowClosed", windowId: 1 },
+    ]);
+    expect(kept.model.state.tabs[0]?.url).toBe("https://elsewhere.test/");
+    expect(kept.model.session.windows["2"]).toEqual({ spaceId: "s1" });
+  });
+
   it("editing the pinned URL of an unloaded pin shows the new page", () => {
     const { model: after } = run(model({ tabs: [pinned("a", "s1")] }), [
       { type: "setPinnedUrl", deckTabId: "a", url: "https://new.test/" },

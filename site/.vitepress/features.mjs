@@ -130,7 +130,7 @@ export const GROUPS = [
       {
         title: "Pins that remember their page",
         text: {
-          chrome: "Close one and it unloads. It stays in the list and uses no memory.",
+          chrome: "Close one and it unloads. After a restart it is back on the page it remembers.",
           zen: "Change the page a pin or essential goes back to.",
         },
         level: { chrome: 0, zen: 1 },
