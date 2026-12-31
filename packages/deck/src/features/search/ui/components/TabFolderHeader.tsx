@@ -1,9 +1,23 @@
 import type { ComponentChildren } from "preact";
-import { useRef } from "preact/hooks";
 import { cn } from "@browser-deck/ui/cn";
 import { useSound } from "@browser-deck/ui/sound/SoundContext";
 
 const chevronClass = "zen-icon h-[calc(var(--zen-icon-sm)*0.85)] w-[calc(var(--zen-icon-sm)*0.85)]";
+
+const PRESS_ENDS = ["mouseup", "drop", "dragend"] as const;
+
+/**
+ * Gives focus back to where it is now once the mouse is let go. Not sooner: moving
+ * focus while the button is down makes the browser give up on the drag.
+ */
+function returnFocusAfterPress(): void {
+  const before = document.activeElement;
+  const restore = () => {
+    for (const type of PRESS_ENDS) document.removeEventListener(type, restore, true);
+    if (before instanceof HTMLElement && before.isConnected) before.focus();
+  };
+  for (const type of PRESS_ENDS) document.addEventListener(type, restore, true);
+}
 
 /**
  * The heading of a tab folder: the forge tree's slim chevron key, then the name,
@@ -40,7 +54,6 @@ export function TabFolderHeader({
   children: ComponentChildren;
 }) {
   const { play } = useSound();
-  const pressed = useRef(false);
 
   return (
     <button
@@ -58,14 +71,10 @@ export function TabFolderHeader({
       draggable={onDragStart !== undefined || undefined}
       onDragStart={onDragStart}
       onMouseDown={(event) => {
-        // Refusing the mouse-down keeps focus in the search box, but a drag starts with
-        // one too: then the focus goes back instead.
-        if (!onDragStart) event.preventDefault();
-        else pressed.current = true;
-      }}
-      onFocus={(event) => {
-        if (pressed.current) (event.relatedTarget as HTMLElement | null)?.focus();
-        pressed.current = false;
+        // Refusing the mouse-down keeps focus in the search box, but would refuse the
+        // drag that starts with it too.
+        if (onDragStart) returnFocusAfterPress();
+        else event.preventDefault();
       }}
       onContextMenu={onContextMenu}
       onClick={(event) => {
