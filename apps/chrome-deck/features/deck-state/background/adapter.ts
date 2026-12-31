@@ -10,6 +10,7 @@
 import { reduceDeck, type DeckContext, type DeckEffect, type DeckEvent } from "../model/reducer";
 import type { DeckModel } from "../model/schema";
 import { loadDeckModel, saveDeckModel, type DeckStoreAreas } from "./store";
+import { splitChromeTabs, unsplitChromeTabs } from "../split-view";
 import { STALE_SHOT_PREFIX } from "../stale-shot";
 
 export { STALE_SHOT_PREFIX };
@@ -31,6 +32,10 @@ export type DeckChromePort = {
   windowEndingWith(chromeTabId: number): Promise<number | undefined>;
   focusWindow(windowId: number): Promise<void>;
   moveTabs(chromeTabIds: number[], windowId: number): Promise<void>;
+  /** Side by side, moving the right one if needed. Nothing before Chrome 155. */
+  splitTabs(leftId: number, rightId: number): Promise<void>;
+  /** Nothing when the two are not split with each other. */
+  unsplitTabs(leftId: number, rightId: number): Promise<void>;
   tabIndex(chromeTabId: number): Promise<number | undefined>;
   /** JPEG data URL of what `windowId` shows, or undefined when Chrome refuses. */
   captureWindow(windowId: number): Promise<string | undefined>;
@@ -264,6 +269,21 @@ export function createDeckAdapter(deps: DeckAdapterDeps): DeckAdapter {
         return chrome.updateTab(effect.chromeTabId, { pinned: false });
       case "moveTabs":
         return chrome.moveTabs(effect.chromeTabIds, effect.windowId);
+      case "splitTabs": {
+        const { links } = (await current()).session;
+        const [left, right] = effect.deckTabIds.map((id) => links[id]);
+        if (!left || !right || left.windowId !== right.windowId) return;
+        // Without the split both tabs are still there: no reason to repair the model.
+        return chrome.splitTabs(left.chromeTabId, right.chromeTabId).catch((error: unknown) => {
+          if (isTabsBusy(error)) throw error;
+          warn("could not split the tabs", error);
+        });
+      }
+      case "unsplitTabs":
+        return chrome.unsplitTabs(...effect.chromeTabIds).catch((error: unknown) => {
+          if (isTabsBusy(error)) throw error;
+          warn("could not undo the split", error);
+        });
       case "openNewTab": {
         const tab = await chrome.createTab({ windowId: effect.windowId, active: true });
         if (effect.folderId && tab.id != null) {
@@ -326,6 +346,8 @@ export function browserDeckChromePort(): DeckChromePort {
     async moveTabs(chromeTabIds, windowId) {
       await browser.tabs.move(chromeTabIds, { windowId, index: -1 });
     },
+    splitTabs: splitChromeTabs,
+    unsplitTabs: unsplitChromeTabs,
     async tabIndex(chromeTabId) {
       return (await browser.tabs.get(chromeTabId)).index;
     },

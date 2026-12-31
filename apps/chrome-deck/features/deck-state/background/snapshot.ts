@@ -27,6 +27,7 @@ import {
   type DeckItem,
   type Section,
 } from "../model/order";
+import { splitOf } from "../model/splits";
 import type { DeckModel, DeckState, DeckTab } from "../model/schema";
 
 /** The essentials, then the pins of each space, then its normal tabs, as they are shown. */
@@ -95,6 +96,7 @@ function toTabInfo(
     onScreen != null ? model.session.placeholders[String(onScreen)]?.deckTabId : undefined;
   const link = model.session.links[tab.id];
   const here = link != null && link.windowId === windowId ? link.chromeTabId : null;
+  const split = splitOf(model.state, tab.id);
   const path = folderPath(model.state.folders, tab.folderId);
   const folder = path.at(-1);
   const space = tab.spaceId ? spaces.get(tab.spaceId) : undefined;
@@ -118,6 +120,7 @@ function toTabInfo(
     deckOwned: true,
     ...(tab.kind === "essential" ? { essential: true } : {}),
     ...(tab.kind === "pinned" ? { pinned: true } : {}),
+    ...(split ? { split } : {}),
     ...(tab.lastUsed > 0 ? { lastOpenedAt: tab.lastUsed } : {}),
     active: (here != null && here === onScreen) || placeholderOnScreen === tab.id,
     // Live in another window still counts: the tab is loaded, just not here.

@@ -118,6 +118,7 @@ async function mount(tabs: TabInfo[], timers: unknown[] = []) {
       },
       tabs: {
         create: vi.fn(async () => ({ id: 99 })),
+        createSplit: vi.fn(async () => 1),
       },
       bookmarks: {
         getTree: async () => [{ children: [{ id: "1", title: "Bookmarks bar", children: [] }] }],
@@ -1485,5 +1486,99 @@ describe("TabSidebar", () => {
       [{ timerId: "t", tabId: 0, domId: "pa", endAt, originalLabel: "", title: "", url: "" }],
     );
     expect(root.querySelector('[data-testid="cd-timer"]')?.textContent).toMatch(/[45]/);
+  });
+});
+
+describe("split view", () => {
+  const rowOf = (root: HTMLElement, name: string) =>
+    [...root.querySelectorAll<HTMLElement>("li.cd-row")].find((el) =>
+      el.textContent?.includes(`Title ${name}`),
+    )!;
+  /** At a part of the row's width and height; the test DOM has no layout of its own. */
+  const at = async (el: HTMLElement, name: "dragstart" | "dragover" | "drop", x = 0, y = 0) => {
+    el.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    await act(async () => {
+      el.dispatchEvent(
+        new MouseEvent(dragEvent(name), {
+          ...{ bubbles: true, cancelable: true },
+          ...{ clientX: x * 100, clientY: y * 100 },
+        }),
+      );
+    });
+  };
+  const slot = (root: HTMLElement) => root.querySelector('[data-testid="cd-split-slot"]');
+
+  it("a tab over the middle of another opens a place beside it at once, on that side", async () => {
+    const { root, sent } = await mount([row("a"), row("b")]);
+    await at(rowOf(root, "b"), "dragstart");
+    const target = rowOf(root, "a");
+    await at(target, "dragover", 0.8, 0.2);
+    expect(slot(root)).toBeNull();
+    expect(dropLine(root)).toEqual(["before Title a"]);
+    await at(target, "dragover", 0.8, 0.3);
+    expect(target.lastElementChild).toBe(slot(root));
+    expect(dropLine(root)).toEqual([]);
+    // Once open it takes more to leave it.
+    await at(target, "dragover", 0.8, 0.85);
+    expect(slot(root)).not.toBeNull();
+    await at(target, "dragover", 0.8, 0.95);
+    expect(slot(root)).toBeNull();
+    expect(dropLine(root)).toEqual(["after Title a"]);
+    await at(target, "dragover", 0.2, 0.7);
+    expect(target.firstElementChild).toBe(slot(root));
+    await at(target, "drop", 0.2, 0.7);
+    expect(slot(root)).toBeNull();
+    expect(sent).toContainEqual({ type: "splitDeckTabs", id: "b", withId: "a", side: "left" });
+    expect(sent.some((message) => message.type === "placeDeckItems")).toBe(false);
+  });
+
+  it("a pair is one row, with places only around it; dragged by its edge it stays one", async () => {
+    const split: [string, string] = ["a", "b"];
+    const { root, sent } = await mount([row("a", { split }), row("b", { split }), row("c")]);
+    const pair = root.querySelector<HTMLElement>('[data-testid="cd-split"]')!;
+    expect(pair.querySelectorAll(".cd-row")).toHaveLength(2);
+    await at(rowOf(root, "c"), "dragstart");
+    await at(rowOf(root, "b"), "dragover", 0.5, 0.2);
+    expect(pair.dataset.drop).toBe("before");
+    await at(rowOf(root, "a"), "dragover", 0.5, 0.9);
+    expect(pair.dataset.drop).toBe("after");
+    await at(rowOf(root, "b"), "drop", 0.5, 0.2);
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "placeDeckItems", item: { ids: ["c"] }, beforeId: "a" }),
+    );
+
+    await at(root.querySelector<HTMLElement>('[data-testid="cd-split"]')!, "dragstart");
+    await at(rowOf(root, "c"), "dragover", 0.5, 0.9);
+    await at(rowOf(root, "c"), "drop", 0.5, 0.9);
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "placeDeckItems", item: { ids: ["a", "b"] } }),
+    );
+  });
+
+  it("one half drags out by itself, and its own row is no place for it", async () => {
+    const split: [string, string] = ["a", "b"];
+    const { root, sent } = await mount([row("a", { split }), row("b", { split }), row("c")]);
+    const places = () => sent.filter((message) => message.type === "placeDeckItems");
+    await at(rowOf(root, "b"), "dragstart");
+    await at(rowOf(root, "a"), "dragover", 0.5, 0.9);
+    expect(dropLine(root)).toEqual([]);
+    await at(rowOf(root, "a"), "drop", 0.5, 0.9);
+    expect(places()).toEqual([]);
+
+    await at(rowOf(root, "b"), "dragstart");
+    await at(rowOf(root, "c"), "dragover", 0.5, 0.9);
+    await at(rowOf(root, "c"), "drop", 0.5, 0.9);
+    expect(places()).toEqual([expect.objectContaining({ item: { ids: ["b"] } })]);
+  });
+
+  it("the button at its right end separates a pair", async () => {
+    const split: [string, string] = ["a", "b"];
+    const { root, sent } = await mount([row("a", { split }), row("b", { split })]);
+    const pair = root.querySelector<HTMLElement>('[data-testid="cd-split"]')!;
+    const button = pair.querySelector<HTMLButtonElement>('[data-testid="cd-unsplit"]')!;
+    expect(pair.lastElementChild).toBe(button);
+    await act(async () => button.click());
+    expect(sent).toContainEqual({ type: "unsplitDeckTab", id: "a" });
+    expect(sent.some((message) => message.type === "switchTab")).toBe(false);
   });
 });

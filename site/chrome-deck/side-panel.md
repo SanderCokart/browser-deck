@@ -54,6 +54,25 @@ All of this works in the search as well, except the space icons, which it does n
 have. It lists every space, so a tab or folder dropped next to a row of another space
 moves to that space.
 
+## Split view
+
+Two tabs side by side, made by dragging as in Zen:
+
+1. Drag a tab onto the **middle** of another one. A place opens beside that tab, left or
+   right, whichever half you point at. Near the top or bottom edge of a row you get the
+   line, and the tab only moves.
+2. Let go. Both tabs are on screen next to each other, and share one row in the panel.
+
+Click either half to bring both back. You can also pick two tabs with `Ctrl`-click and
+choose **Open in split view** in the menu.
+
+To undo it, drag one half out to where you want it, or point at the pair and press the
+button at its right end. Separating them in Chrome itself works too. To move the pair as
+one, drag it by that button.
+
+This uses Chrome's own split view, so it needs Chrome 155 or newer. Set the width of each
+side in Chrome. Essentials cannot be split.
+
 ## Right-click
 
 Tabs, folders, spaces and the empty area each have their own menu.

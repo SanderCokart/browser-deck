@@ -137,8 +137,8 @@ li.cd-row:active,
 /* Where the dragged thing will land: Zen's insertion line, in the gap between two
    rows, with a ring at its left end. It starts where the row does, so it is as deep
    as the place it stands for. The dragged row itself stays as it was. */
-[data-drop="before"]:is(.cd-row, .cd-folder)::before,
-[data-drop="after"]:is(.cd-row, .cd-folder)::before {
+[data-drop="before"]:is(.cd-row, .cd-folder, .cd-split)::before,
+[data-drop="after"]:is(.cd-row, .cd-folder, .cd-split)::before {
   position: absolute;
   z-index: 2;
   top: -3px;
@@ -150,8 +150,8 @@ li.cd-row:active,
   pointer-events: none;
 }
 
-[data-drop="before"]:is(.cd-row, .cd-folder)::after,
-[data-drop="after"]:is(.cd-row, .cd-folder)::after {
+[data-drop="before"]:is(.cd-row, .cd-folder, .cd-split)::after,
+[data-drop="after"]:is(.cd-row, .cd-folder, .cd-split)::after {
   position: absolute;
   z-index: 2;
   top: -6px;
@@ -165,18 +165,86 @@ li.cd-row:active,
   pointer-events: none;
 }
 
-[data-drop="after"]:is(.cd-row, .cd-folder)::before {
+[data-drop="after"]:is(.cd-row, .cd-folder, .cd-split)::before {
   top: auto;
   bottom: -3px;
 }
 
-[data-drop="after"]:is(.cd-row, .cd-folder)::after {
+[data-drop="after"]:is(.cd-row, .cd-folder, .cd-split)::after {
   top: auto;
   bottom: -6px;
 }
 
 .cd-folder {
   position: relative;
+}
+
+/* Two tabs in split view: one row, shared (Zen). */
+.cd-split {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-radius: 8px;
+}
+
+.cd-split:hover {
+  background: var(--cd-hover);
+}
+
+.cd-split[data-active] {
+  background: var(--cd-selected);
+  box-shadow: 0 1px 1.5px rgb(0 0 0 / 12%);
+}
+
+/* Zen: at the right end of the pair, while the pointer is on it. */
+.cd-split:hover > .cd-unsplit,
+.cd-unsplit:focus-visible {
+  display: inline-flex;
+  margin-right: 5px;
+}
+
+.cd-split-tabs {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+
+.cd-split .cd-row {
+  height: 30px;
+  flex: 1 1 0;
+  gap: 7px;
+  padding: 0 5px 0 6px;
+  border-radius: 6px;
+}
+
+.cd-split .cd-row[data-active] {
+  background: var(--cd-hover);
+  box-shadow: none;
+}
+
+.cd-split .cd-row + .cd-row::after {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: -3px;
+  width: 1px;
+  background: var(--zs-hair);
+  content: "";
+}
+
+/* Where the held tab goes: it takes half of the row. */
+.cd-split-slot {
+  align-self: stretch;
+  flex: 0 0 calc(50% - 5px);
+  margin: 4px 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cd-line) 40%, transparent);
+  pointer-events: none;
 }
 
 .cd-title {

@@ -14,6 +14,7 @@ import { TabContextMenu } from "@browser-deck/deck/features/search/ui/components
 import { TextPromptDialog } from "@browser-deck/deck/features/search/ui/components/TextPromptDialog";
 import { useClampedPosition } from "@browser-deck/deck/features/search/ui/hooks/useClampedPosition";
 import { useResolvedTheme } from "@browser-deck/ui/theme";
+import { canSplitTabs } from "@/features/deck-state/split-view";
 import { rowLabels, rowTitle } from "../model/labels";
 import {
   foldersIn,
@@ -94,6 +95,15 @@ function duplicateTabs(picked: readonly TabInfo[]) {
     warn("could not duplicate"),
   );
 }
+
+type SplitPlace = { id: string; side: "left" | "right" };
+/**
+ * The part of a row's height, above and below, that still means a place in the list.
+ * Zen has 40% and a wait of half a second, which the user found hard to hit.
+ */
+const SPLIT_EDGE = 0.25;
+/** The same once the place beside the tab is open: it takes more to leave it. */
+const SPLIT_EDGE_OPEN = 0.12;
 
 type Menu =
   | { kind: "tab"; tab: TabInfo; x: number; y: number; pickedTabs: readonly TabInfo[] }
@@ -478,7 +488,36 @@ export function TabSidebar() {
     }
   };
 
+  /**
+   * One tab over the middle of another opens a place beside it at once, as the
+   * essentials do, on the side the pointer is.
+   */
+  const [splitAt, setSplitAt] = useState<SplitPlace | null>(null);
+  /** The place the pointer is over, if the dragged tab can be split with that row. */
+  const splitPlaceAt = (tab: TabInfo, event: DragEvent): SplitPlace | undefined => {
+    if (dragging?.kind !== "tab" || (dragging.ids?.length ?? 1) > 1 || !canSplitTabs()) return;
+    if (!tab.domId || tab.domId === dragging.id || tab.split) return;
+    const box = (event.currentTarget as Element).getBoundingClientRect();
+    const part = (event.clientY - box.top) / box.height;
+    const edge = splitAt?.id === tab.domId ? SPLIT_EDGE_OPEN : SPLIT_EDGE;
+    if (!(part >= edge && part <= 1 - edge)) return;
+    return { id: tab.domId, side: event.clientX < box.left + box.width / 2 ? "left" : "right" };
+  };
+  const splitTabs = (id: string, place: SplitPlace) =>
+    void sendExtensionMessage({
+      type: "splitDeckTabs",
+      id,
+      withId: place.id,
+      side: place.side,
+    }).catch(warn("could not split the tabs"));
+
+  /** A picked block takes both halves of a split along; one half by itself comes out of it. */
+  const withPartners = (ids: readonly string[]): string[] => [
+    ...new Set(ids.flatMap((id) => tabs.find((tab) => tab.domId === id)?.split ?? [id])),
+  ];
+
   const endDrag = () => {
+    setSplitAt(null);
     setDragging(null);
     setOver(null);
     setOverSpace(null);
@@ -668,7 +707,7 @@ export function TabSidebar() {
           const id = tabListId(tab);
           return selection.ids.has(id) ? [id] : [];
         });
-        setDragging({ kind: "tab", id: what.id, ids: block });
+        setDragging({ kind: "tab", id: what.id, ids: withPartners(block) });
         return;
       }
       setDragging(what);
@@ -690,8 +729,68 @@ export function TabSidebar() {
   const itemDropMark = (id: string) =>
     mark?.at === "item" && mark.id === id ? mark.edge : undefined;
 
+  /** Where a drop beside this row goes: a split pair is one row, with nothing in between. */
+  const rowTarget = (tab: TabInfo, id: string) => {
+    const [first, last] = tab.split ?? [id, id];
+    const drop = dropPropsAt((part) =>
+      part > 0.5 ? { kind: "after", id: last } : { kind: "before", id: first },
+    );
+    /** One half over its own pair: it is not out yet, so there is no place for it here. */
+    const isOwnPair =
+      dragging?.kind === "tab" &&
+      tab.split?.includes(dragging.id) === true &&
+      !withPartners([dragging.id]).every((half) => dragging.ids?.includes(half));
+    if (isOwnPair) {
+      return {
+        onDragOver: (event: DragEvent) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setOver(null);
+        },
+        onDrop: (event: DragEvent) => {
+          event.preventDefault();
+          event.stopPropagation();
+          endDrag();
+        },
+      };
+    }
+    return {
+      onDragOver: (event: DragEvent) => {
+        const place = splitPlaceAt(tab, event);
+        if (!place) {
+          setSplitAt(null);
+          drop.onDragOver(event);
+          return;
+        }
+        if (splitAt?.id !== place.id || splitAt.side !== place.side) setSplitAt(place);
+        setOver(null);
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      },
+      onDragLeave: (event: DragEvent) => {
+        const to = event.relatedTarget;
+        if (to instanceof Node && (event.currentTarget as Element).contains(to)) return;
+        setSplitAt(null);
+      },
+      onDrop: (event: DragEvent) => {
+        const place = splitPlaceAt(tab, event);
+        if (!place || dragging?.kind !== "tab") {
+          drop.onDrop(event);
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        const dragged = dragging.id;
+        endDrag();
+        splitTabs(dragged, place);
+      },
+    };
+  };
+
   const row = (tab: TabInfo) => {
     const id = tab.domId ?? `chrome:${tab.id}`;
+    const splitSide = splitAt?.id === id ? splitAt.side : undefined;
     const loaded = tab.loaded !== false;
     // A pin's × unloads it (or goes back to its pinned URL); only loaded pins have one.
     const canClose = !tab.pinned || loaded;
@@ -707,7 +806,7 @@ export function TabSidebar() {
         data-picked={selection.ids.has(tabListId(tab)) || undefined}
         data-unloaded={!loaded || undefined}
         data-named={labels.hover ? "" : undefined}
-        data-drop={itemDropMark(id)}
+        data-drop={tab.split ? undefined : itemDropMark(id)}
         data-dragging={isDraggingTab(tab.domId) || undefined}
         title={tab.url}
         onClick={rowClick(tab)}
@@ -716,8 +815,9 @@ export function TabSidebar() {
         }}
         onContextMenu={tabMenu(tab)}
         {...dragProps(tab.domId ? { kind: "tab", id: tab.domId } : undefined, tab.url)}
-        {...dropPropsAt((part) => ({ kind: part > 0.5 ? "after" : "before", id }))}
+        {...rowTarget(tab, id)}
       >
+        {splitSide === "left" && <span class="cd-split-slot" data-testid="cd-split-slot" />}
         <Favicon tab={tab} />
         <span class="cd-title">
           <span class="cd-title-main">{labels.main}</span>
@@ -745,6 +845,7 @@ export function TabSidebar() {
             {tab.pinned ? <UnloadIcon /> : <CloseIcon />}
           </button>
         )}
+        {splitSide === "right" && <span class="cd-split-slot" data-testid="cd-split-slot" />}
       </li>
     );
   };
@@ -757,8 +858,57 @@ export function TabSidebar() {
     );
   };
 
-  const items = (list: readonly SidebarItem[]) =>
-    list.map((item) => (item.kind === "tab" ? row(item.tab) : folderBlock(item)));
+  /** A split pair is one row with both tabs in it (Zen). */
+  const pairRow = (left: TabInfo, right: TabInfo) => (
+    <li
+      key={`split:${left.domId}`}
+      class="cd-split"
+      data-testid="cd-split"
+      data-active={left.active || right.active || undefined}
+      data-drop={
+        itemDropMark(left.domId!) === "before"
+          ? "before"
+          : itemDropMark(right.domId!) === "after"
+            ? "after"
+            : undefined
+      }
+      // By its edge or its button the pair moves as one; a half has its own drag.
+      {...dragProps({ kind: "tab", id: left.domId!, ids: [left.domId!, right.domId!] }, left.url)}
+    >
+      <ul class="cd-split-tabs">
+        {row(left)}
+        {row(right)}
+      </ul>
+      <button
+        type="button"
+        class="cd-close cd-unsplit"
+        aria-label="Separate split view"
+        title="Separate split view"
+        data-testid="cd-unsplit"
+        onClick={(event) => {
+          event.stopPropagation();
+          void sendExtensionMessage({ type: "unsplitDeckTab", id: left.domId! }).catch(
+            warn("could not undo the split"),
+          );
+        }}
+      >
+        <UnsplitIcon />
+      </button>
+    </li>
+  );
+
+  const items = (list: readonly SidebarItem[]) => {
+    const tabById = new Map(
+      list.flatMap((item) => (item.kind === "tab" ? [[item.tab.domId, item.tab] as const] : [])),
+    );
+    return list.map((item) => {
+      if (item.kind === "folder") return folderBlock(item);
+      const { tab } = item;
+      const [left, right] = (tab.split ?? []).map((id) => tabById.get(id));
+      if (!left || !right) return row(tab);
+      return tab === left ? pairRow(left, right) : null;
+    });
+  };
 
   const folderBlock = (entry: SidebarFolder): ComponentChildren => {
     const { folder } = entry;
@@ -806,7 +956,9 @@ export function TabSidebar() {
             </button>
           )}
         </div>
-        {kept.length > 0 && <ul class="cd-list cd-folder-kids">{kept.map(row)}</ul>}
+        {kept.length > 0 && (
+          <ul class="cd-list cd-folder-kids">{items(kept.map((tab) => ({ kind: "tab", tab })))}</ul>
+        )}
         <FolderPanel open={!folder.collapsed}>{() => items(entry.items)}</FolderPanel>
       </li>
     );
@@ -824,7 +976,7 @@ export function TabSidebar() {
         const target = event.target as Element | null;
         if (
           target?.closest(
-            ".cd-row, .cd-essential, .cd-folder-head, .cd-space, .cd-clear, button, input, [role='menu'], .zs-dialog",
+            ".cd-row, .cd-split, .cd-essential, .cd-folder-head, .cd-space, .cd-clear, button, input, [role='menu'], .zs-dialog",
           )
         )
           return;
@@ -1151,6 +1303,17 @@ export function TabSidebar() {
             setMenu(null);
             void sendExtensionMessage(reloadRequest(picked)).catch(warn("could not reload"));
           }}
+          {...(canSplitTabs()
+            ? {
+                onSplitTabs: ([left, right]: readonly TabInfo[]) => {
+                  setMenu(null);
+                  if (left?.domId && right?.domId) {
+                    clearPick();
+                    splitTabs(right.domId, { id: left.domId, side: "right" });
+                  }
+                },
+              }
+            : {})}
           onDuplicateTabs={(picked) => {
             setMenu(null);
             duplicateTabs(picked);
@@ -1701,6 +1864,16 @@ function CloseIcon() {
 
 /** A pin's hover button unloads it rather than closing it, so it wears the unload icon. */
 /** Zen's minus: the tab leaves memory, its row stays. */
+/** Lucide's "ungroup": two loose boxes. */
+function UnsplitIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="3" width="10" height="7" rx="2" />
+      <rect x="11" y="14" width="10" height="7" rx="2" />
+    </svg>
+  );
+}
+
 function UnloadIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">

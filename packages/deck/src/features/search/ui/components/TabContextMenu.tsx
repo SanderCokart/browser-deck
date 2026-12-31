@@ -104,6 +104,8 @@ export interface TabContextMenuProps {
   onReloadTabs?: (tabs: readonly TabInfo[]) => void;
   /** Duplicate one tab, or a picked set in bulk. */
   onDuplicateTabs?: (tabs: readonly TabInfo[]) => void;
+  /** Puts two picked tabs side by side. Absent where the browser cannot. */
+  onSplitTabs?: (tabs: readonly TabInfo[]) => void;
   /** Bookmark one tab, or a picked set in bulk. */
   onBookmarkTabs?: (tabs: readonly TabInfo[]) => void;
   /** Move a picked set into a folder at once. */
@@ -132,6 +134,15 @@ function CopyLinkIcon() {
     <MenuIcon>
       <path d="M10 13a5 5 0 0 0 7.54.54l2-2a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
       <path d="M14 11a5 5 0 0 0-7.54-.54l-2 2a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </MenuIcon>
+  );
+}
+
+function SplitIcon() {
+  return (
+    <MenuIcon>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M12 4v16" />
     </MenuIcon>
   );
 }
@@ -180,6 +191,7 @@ export function TabContextMenu({
   onReloadTab,
   onReloadTabs,
   onDuplicateTabs,
+  onSplitTabs,
   onBookmarkTabs,
   onMoveTabsToFolder,
   onCreateFolderForTabs,
@@ -377,6 +389,20 @@ export function TabContextMenu({
           Reload {pluralize(reachable.length, "tab")}
         </button>
       )}
+      {onSplitTabs &&
+        pickedTabs?.length === 2 &&
+        pickedTabs.every((item) => item.domId && !item.split && !item.essential) && (
+          <button
+            type="button"
+            class={itemClass}
+            role="menuitem"
+            data-testid="zen-split-tabs-menu"
+            onClick={() => onSplitTabs(pickedTabs)}
+          >
+            <SplitIcon />
+            Open in split view
+          </button>
+        )}
       {bulk && onDuplicateTabs && reachable.length > 0 && (
         <button
           type="button"

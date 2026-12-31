@@ -302,6 +302,18 @@ export async function handleDeckRequest(
     case "reorderDeckTabs":
       await deps.dispatch({ type: "reorder", deckTabIds: message.ids });
       return undefined;
+    case "splitDeckTabs":
+      await deps.dispatch({
+        type: "split",
+        deckTabId: message.id,
+        withId: message.withId,
+        side: message.side,
+        windowId,
+      });
+      return undefined;
+    case "unsplitDeckTab":
+      await deps.dispatch({ type: "unsplit", deckTabId: message.id });
+      return undefined;
     case "renameDeckTab":
       await deps.dispatch({ type: "renameTab", deckTabId: message.deckTabId, name: message.name });
       return undefined;

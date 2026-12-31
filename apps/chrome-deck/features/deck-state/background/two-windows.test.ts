@@ -327,3 +327,47 @@ describe("opening several tabs at once", () => {
     expect(chrome.tabs.has(100)).toBe(false);
   });
 });
+
+describe("a split pair in two windows", () => {
+  const A = "https://x.test/a";
+  const B = "https://x.test/b";
+  const C = "https://x.test/c";
+
+  it("moves to the other window as a pair, and stays one", async () => {
+    const chrome = new FakeChrome(
+      model({
+        tabs: [normal("a", "s1"), normal("b", "s1"), normal("c", "s1")].map((tab) => ({
+          ...tab,
+          url: `https://x.test/${tab.id}`,
+        })),
+        links: { a: 100, b: 101, c: 200 },
+        linkWindows: { c: 2 },
+        windows: { 1: "s1", 2: "s1" },
+        active: { 1: 100, 2: 200 },
+        focused: 1,
+      }),
+      [
+        { id: 100, windowId: 1, url: A, active: true },
+        { id: 101, windowId: 1, url: B },
+        { id: 200, windowId: 2, url: C, active: true },
+      ],
+    );
+    await chrome.deck.dispatch({
+      ...{ type: "split", windowId: 1 },
+      ...{ deckTabId: "b", withId: "a", side: "left" },
+    });
+    await chrome.settle();
+    expect(chrome.splits(1)).toEqual([[B, A]]);
+
+    await chrome.openFromList(2, "a");
+    expect(chrome.splits(2)).toEqual([[B, A]]);
+    expect(chrome.active(2)?.url).toBe(A);
+    expect((await chrome.deck.read()).state.splits).toEqual([["b", "a"]]);
+    await expectConsistent(chrome, ["a", "b"]);
+
+    const [tabId] = chrome.windows.get(2)!.tabs.filter((id) => chrome.tabs.get(id)?.url === A);
+    await chrome.unsplit(tabId!);
+    expect((await chrome.deck.read()).state.splits).toBeUndefined();
+    expect(chrome.log.filter((line) => line.startsWith("WARN"))).toEqual([]);
+  });
+});

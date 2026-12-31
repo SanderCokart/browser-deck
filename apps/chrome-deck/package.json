@@ -22,6 +22,7 @@
     "verify:mcp": "node scripts/verify-mcp.mjs",
     "verify:hosts": "node scripts/verify-hosts.mjs",
     "verify:host-tabs": "node scripts/verify-host-tabs.mjs",
+    "verify:split": "node scripts/verify-split.mjs",
     "verify:reuse": "node scripts/verify-reuse.mjs",
     "recordings": "node scripts/record-videos.mjs",
     "screenshots": "playwright install chromium && playwright test -c screenshots/playwright.config.ts",

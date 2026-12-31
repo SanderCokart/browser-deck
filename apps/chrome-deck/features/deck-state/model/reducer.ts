@@ -15,6 +15,7 @@
  *   placeholder, and focusing that window pulls the live tab over (story 11).
  */
 import type { SpaceLook } from "@browser-deck/deck/features/spaces/model/space-look";
+import { partnerOf, settleSplits, splitOf, type Split } from "./splits";
 import { ICON_REF_MAX } from "@browser-deck/deck/features/icons/model/icon-ref";
 import { normalizeComparableUrl } from "@browser-deck/core/search/reuse-url";
 import { MAX_DECK_ESSENTIALS } from "@browser-deck/deck/shared/types";
@@ -64,6 +65,10 @@ export type DeckEffect =
       chromeTabId: number;
       active: boolean;
     }
+  /** Side by side in Chrome's split view, once both are loaded. */
+  | { kind: "splitTabs"; deckTabIds: [left: string, right: string] }
+  /** Only while Chrome still has these two together. */
+  | { kind: "unsplitTabs"; chromeTabIds: [left: number, right: number] }
   /** Bring a window to the front (after Deck moved a tab into it). */
   | { kind: "focusWindow"; windowId: number }
   /** Give a duplicated tab what it needs before its page loads (host overrides). */
@@ -103,6 +108,21 @@ export type DeckEvent =
       chromeTabId?: number;
       deckTabId?: string;
       active: boolean;
+    }
+  /** The tab goes to `side` of another one, in that one's list, and both on screen (Zen). */
+  | { type: "split"; deckTabId: string; withId: string; side: "left" | "right"; windowId: number }
+  /** Both tabs of the pair go on by themselves. */
+  | { type: "unsplit"; deckTabId: string }
+  /**
+   * What Chrome has split in a window. `ended`: the tab that just left its split, so a
+   * pair with it that is no longer there was taken apart in Chrome.
+   */
+  | {
+      type: "chromeSplits";
+      windowId: number;
+      tabIds: number[];
+      pairs: [left: number, right: number][];
+      ended?: number;
     }
   | { type: "pin"; deckTabIds: string[] }
   | { type: "unpin"; deckTabIds: string[]; spaceId?: string }
@@ -343,7 +363,9 @@ function isKept(tab: DeckTab): boolean {
 export function reduceDeck(model: DeckModel, event: DeckEvent, ctx: DeckContext): DeckResult {
   const draft = new Draft(structuredClone(model), ctx);
   draft.apply(event);
+  settleSplits(draft.model.state);
   settleOrder(draft.model.state);
+  draft.endSplits(model.state.splits ?? []);
   return { model: draft.model, effects: draft.effects };
 }
 
@@ -387,6 +409,12 @@ class Draft {
         return this.load(event.deckTabIds, event.windowId);
       case "closeOrUnload":
         return this.closeOrUnload(event);
+      case "split":
+        return this.split(event);
+      case "unsplit":
+        return this.unsplit(event.deckTabId);
+      case "chromeSplits":
+        return this.chromeSplits(event);
       case "pin":
         return this.pin(event.deckTabIds);
       case "unpin":
@@ -680,7 +708,19 @@ class Draft {
    * the window it is live in (leaving a placeholder if it was on screen
    * there), or load it.
    */
-  private open(deckTabId: string, windowId: number): void {
+  private open(deckTabId: string, windowId: number, leaving?: ReadonlySet<string>): void {
+    this.show(deckTabId, windowId);
+    // Its other half comes along, except one that is on its way out.
+    const split = splitOf(this.state, deckTabId);
+    const partner = partnerOf(this.state, deckTabId);
+    if (!split || !partner || leaving?.has(partner) || !this.tab(partner)) return;
+    if (this.link(partner)) this.bring(partner, windowId);
+    else this.load([partner], windowId);
+    this.dropPlaceholders(partner, windowId);
+    this.effects.push({ kind: "splitTabs", deckTabIds: [...split] });
+  }
+
+  private show(deckTabId: string, windowId: number): void {
     const tab = this.tab(deckTabId);
     if (!tab) return;
     this.touch(tab);
@@ -697,27 +737,115 @@ class Draft {
       this.dropPlaceholders(tab.id, windowId);
       return;
     }
-    const moved = link.windowId !== windowId;
-    if (moved) {
-      const from = link.windowId;
-      // The other window keeps the tab, stale; on screen there or not.
-      this.effects.push({
-        kind: "createPlaceholder",
-        deckTabId: tab.id,
-        windowId: from,
-        chromeTabId: link.chromeTabId,
-        active: this.session.windows[String(from)]?.activeChromeTabId === link.chromeTabId,
-      });
-      this.effects.push({ kind: "moveTabs", chromeTabIds: [link.chromeTabId], windowId });
-      link.windowId = windowId;
-      this.session.movedAt = this.ctx.now;
-    }
+    const moved = this.bring(tab.id, windowId);
     this.effects.push({ kind: "activateTab", chromeTabId: link.chromeTabId, windowId });
     this.view(windowId).activeChromeTabId = link.chromeTabId;
     this.dropPlaceholders(tab.id, windowId);
     // Opening the placeholder in the other window can raise that window
     // (Windows does); focus stays where the user just clicked.
     if (moved) this.effects.push({ kind: "focusWindow", windowId });
+  }
+
+  /** Pulls a loaded tab over from another window, which keeps it stale. False: it is here. */
+  private bring(id: string, windowId: number): boolean {
+    const link = this.link(id);
+    if (!link || link.windowId === windowId) return false;
+    const from = link.windowId;
+    // On screen there or not.
+    this.effects.push({
+      kind: "createPlaceholder",
+      deckTabId: id,
+      windowId: from,
+      chromeTabId: link.chromeTabId,
+      active: this.session.windows[String(from)]?.activeChromeTabId === link.chromeTabId,
+    });
+    this.effects.push({ kind: "moveTabs", chromeTabIds: [link.chromeTabId], windowId });
+    link.windowId = windowId;
+    this.session.movedAt = this.ctx.now;
+    return true;
+  }
+
+  // ------------------------------------------------------------ split view
+
+  private split({ deckTabId, withId, side, windowId }: Extract<DeckEvent, { type: "split" }>) {
+    const target = this.tab(withId);
+    if (deckTabId === withId || !this.tab(deckTabId) || !target?.spaceId) return;
+    if (target.kind === "essential") return;
+    if (splitOf(this.state, withId)) return;
+    this.unsplit(deckTabId);
+    this.move([deckTabId], {
+      section: target.kind,
+      spaceId: target.spaceId,
+      ...(target.folderId ? { folderId: target.folderId } : {}),
+    });
+    const pair: Split = side === "left" ? [deckTabId, withId] : [withId, deckTabId];
+    this.joinSplit(pair, withId);
+    this.open(deckTabId, windowId);
+  }
+
+  /** `anchorId` keeps its place in the list; the other one comes beside it. */
+  private joinSplit(pair: Split, anchorId: string): void {
+    const other = this.tab(pair[0] === anchorId ? pair[1] : pair[0])!;
+    this.state.tabs = this.state.tabs.filter((tab) => tab !== other);
+    const at = this.state.tabs.findIndex((tab) => tab.id === anchorId);
+    this.state.tabs.splice(pair[0] === anchorId ? at + 1 : at, 0, other);
+    // In the list's own order too, or a folder could end up between the two.
+    for (const [key, ids] of Object.entries(this.state.order ?? {})) {
+      const rest = ids.filter((id) => id !== other.id);
+      const place = rest.indexOf(anchorId);
+      if (place !== -1) rest.splice(pair[0] === anchorId ? place + 1 : place, 0, other.id);
+      this.state.order![key] = rest;
+    }
+    this.state.splits = [...(this.state.splits ?? []), pair];
+  }
+
+  private unsplit(id: string): void {
+    this.state.splits = this.state.splits?.filter((split) => !split.includes(id));
+  }
+
+  private chromeSplits(event: Extract<DeckEvent, { type: "chromeSplits" }>): void {
+    const deckId = (chromeTabId: number) => findTabIdByChromeId(this.session, chromeTabId);
+    const pairs = event.pairs.flatMap(([left, right]): Split[] => {
+      const [a, b] = [deckId(left), deckId(right)];
+      return a && b ? [[a, b]] : [];
+    });
+    const ended = event.ended != null ? deckId(event.ended) : undefined;
+    if (ended) {
+      const here = new Set(event.tabIds.flatMap((id) => deckId(id) ?? []));
+      this.state.splits = this.state.splits?.filter(
+        ([left, right]) =>
+          (left !== ended && right !== ended) ||
+          !(here.has(left) && here.has(right)) ||
+          pairs.some((pair) => pair.includes(left) && pair.includes(right)),
+      );
+    }
+    for (const pair of pairs) {
+      const [left, right] = pair.map((id) => this.tab(id));
+      const known = pair.some((id) => splitOf(this.state, id));
+      // An essential has a tile, not a row: such a split is only Chrome's.
+      if (known || !left?.spaceId || !right || left.kind === "essential") continue;
+      if (right.kind === "essential") continue;
+      this.move([right.id], {
+        section: left.kind,
+        spaceId: left.spaceId,
+        ...(left.folderId ? { folderId: left.folderId } : {}),
+      });
+      this.joinSplit(pair, left.id);
+    }
+  }
+
+  /** Pairs that ended in this step end in Chrome too. */
+  endSplits(before: readonly Split[]): void {
+    for (const [left, right] of before) {
+      if (splitOf(this.state, left)?.includes(right)) continue;
+      const links = [this.link(left), this.link(right)];
+      if (links[0] && links[1]) {
+        this.effects.push({
+          kind: "unsplitTabs",
+          chromeTabIds: [links[0].chromeTabId, links[1].chromeTabId],
+        });
+      }
+    }
   }
 
   // ------------------------------------------------------------ Ctrl+W
@@ -744,13 +872,20 @@ class Draft {
   /** Ctrl+W's landing spot, opened before the current tab goes (story 4). */
   private land(leaving: DeckTab, windowId: number, excludeIds?: ReadonlySet<string>): void {
     const spaceId = windowSpaceId(this.session, windowId) ?? leaving.spaceId;
+    const gone = new Set([leaving.id, ...(excludeIds ?? [])]);
+    // Half a split closed: the other half has the screen.
+    const partner = partnerOf(this.state, leaving.id);
+    if (partner && !gone.has(partner) && this.link(partner)?.windowId === windowId) {
+      this.open(partner, windowId, gone);
+      return;
+    }
     const landing = ctrlWLanding({
       leaving,
       spaceTabs: spaceTabs(this.state, spaceId),
       isLoaded: (id) => this.link(id) != null,
       excludeIds,
     });
-    if (landing) this.open(landing.id, windowId);
+    if (landing) this.open(landing.id, windowId, gone);
     else this.effects.push({ kind: "openNewTab", windowId });
   }
 
@@ -1012,6 +1147,11 @@ class Draft {
     } else {
       ids = item.deckTabIds.filter((id) => this.tab(id));
       if (ids.length === 0 || (beforeId && ids.includes(beforeId))) return;
+      // One half put somewhere by itself is taken out of its split, also in the same list.
+      for (const id of ids) {
+        const partner = partnerOf(this.state, id);
+        if (partner && !ids.includes(partner)) this.unsplit(id);
+      }
       this.move(ids, { section, spaceId, ...(parentId ? { folderId: parentId } : {}) });
     }
 

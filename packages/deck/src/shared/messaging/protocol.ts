@@ -22,6 +22,8 @@ export const tabInfoSchema = v.object({
   domId: v.optional(v.string()),
   title: v.fallback(v.string(), "Untitled"),
   customLabel: v.optional(v.string()),
+  /** Chrome Deck: the Deck ids of the tabs it shares the screen with, itself included, left first. */
+  split: v.optional(v.tuple([v.string(), v.string()])),
   url: v.fallback(v.string(), ""),
   favIconUrl: v.fallback(v.string(), ""),
   windowId: v.fallback(v.number(), -1),
@@ -596,6 +598,17 @@ export const extensionRequestSchema = v.variant("type", [
     folderId: v.pipe(v.string(), v.minLength(1)),
   }),
   v.object({
+    /** Split view: the tab goes to `side` of `withId`, and both are on screen. */
+    type: v.literal("splitDeckTabs"),
+    id: v.pipe(v.string(), v.minLength(1)),
+    withId: v.pipe(v.string(), v.minLength(1)),
+    side: v.picklist(["left", "right"]),
+  }),
+  v.object({
+    type: v.literal("unsplitDeckTab"),
+    id: v.pipe(v.string(), v.minLength(1)),
+  }),
+  v.object({
     /** Names a Deck pin; blank clears the name. */
     type: v.literal("renameDeckTab"),
     deckTabId: v.pipe(v.string(), v.minLength(1)),
@@ -916,6 +929,8 @@ export const EXTENSION_REQUEST_TYPES = [
   "arrangeDeckTabs",
   "toggleDeckFolder",
   "placeDeckItems",
+  "splitDeckTabs",
+  "unsplitDeckTab",
   "newTabInFolder",
   "renameDeckTab",
   "moveDeckTabsToFolder",
@@ -1048,6 +1063,8 @@ export type ExtensionSuccessMap = {
   arrangeDeckTabs: void;
   toggleDeckFolder: void;
   placeDeckItems: void;
+  splitDeckTabs: void;
+  unsplitDeckTab: void;
   newTabInFolder: void;
   renameDeckTab: void;
   moveDeckTabsToFolder: void;
@@ -1235,6 +1252,8 @@ export function parseExtensionSuccess<T extends ExtensionRequestType>(
     case "arrangeDeckTabs":
     case "toggleDeckFolder":
     case "placeDeckItems":
+    case "splitDeckTabs":
+    case "unsplitDeckTab":
     case "newTabInFolder":
     case "renameDeckTab":
     case "moveDeckTabsToFolder":

@@ -247,6 +247,8 @@ export function installBrowserMock(
       case "moveTabToFolder":
       case "reorderDeckTabs":
       case "toggleDeckFolder":
+      case "splitDeckTabs":
+      case "unsplitDeckTab":
       case "placeDeckItems":
       case "newTabInFolder":
       case "renameDeckTab":

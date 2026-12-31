@@ -28,7 +28,7 @@ const RAISE_MS = 300;
 const DRAG_MS = 150;
 const BUSY = "Tabs cannot be edited right now (user may be dragging a tab).";
 
-type FakeTab = { id: number; windowId: number; url: string; title: string };
+type FakeTab = { id: number; windowId: number; url: string; title: string; split?: number };
 type FakeWindow = { tabs: number[]; active?: number };
 
 function memoryArea(initial: Record<string, unknown> = {}): StorageArea {
@@ -115,10 +115,55 @@ export class FakeChrome {
     const window = this.window(tab.windowId);
     const index = window.tabs.indexOf(tabId);
     window.tabs.splice(index, 1);
+    this.breakSplit(tab);
     if (window.active === tabId) {
       window.active = undefined;
       this.activate(tab.windowId, window.tabs[index] ?? window.tabs[index - 1]);
     }
+  }
+
+  /** Chrome: a split ends when one of its tabs closes or moves. */
+  private breakSplit(tab: FakeTab): void {
+    const { split, windowId } = tab;
+    if (split === undefined) return;
+    for (const other of this.tabs.values()) {
+      if (other.split !== split) continue;
+      delete other.split;
+      this.splitChanges.push({ windowId, ended: other.id });
+    }
+  }
+
+  /** The tabs in split view, by url, left first. */
+  splits(windowId: number): string[][] {
+    const views = new Map<number, string[]>();
+    for (const id of this.window(windowId).tabs) {
+      const { split, url } = this.tabs.get(id)!;
+      if (split !== undefined) views.set(split, [...(views.get(split) ?? []), url]);
+    }
+    return [...views.values()];
+  }
+
+  private splitChanges: { windowId: number; ended?: number }[] = [];
+
+  /** As `register.ts`: what Chrome has is asked when the event is handled, not when it came. */
+  private async reportSplits(): Promise<boolean> {
+    const change = this.splitChanges.shift();
+    if (!change) return false;
+    const { windowId } = change;
+    const { tabs } = this.window(windowId);
+    const views = new Map<number, number[]>();
+    for (const id of tabs) {
+      const split = this.tabs.get(id)!.split;
+      if (split !== undefined) views.set(split, [...(views.get(split) ?? []), id]);
+    }
+    await this.deck.dispatch({
+      type: "chromeSplits",
+      windowId,
+      tabIds: [...tabs],
+      pairs: [...views.values()] as [number, number][],
+      ...(change.ended !== undefined ? { ended: change.ended } : {}),
+    });
+    return true;
   }
 
   private busy(): void {
@@ -211,6 +256,22 @@ export class FakeChrome {
         this.focused = windowId;
         this.focusDirty = true;
       },
+      splitTabs: async (leftId, rightId) => {
+        this.busy();
+        const [left, right] = [this.tabs.get(leftId)!, this.tabs.get(rightId)!];
+        if (left.split !== undefined && left.split === right.split) return;
+        const { tabs } = this.window(left.windowId);
+        tabs.splice(tabs.indexOf(rightId), 1);
+        tabs.splice(tabs.indexOf(leftId) + 1, 0, rightId);
+        left.split = right.split = this.nextId++;
+        this.log.push(`split ${leftId} ${rightId}`);
+        this.splitChanges.push({ windowId: left.windowId });
+      },
+      unsplitTabs: async (leftId, rightId) => {
+        this.busy();
+        const [left, right] = [this.tabs.get(leftId), this.tabs.get(rightId)];
+        if (left && left.split === right?.split) this.breakSplit(left);
+      },
       tabIndex: async (id) => {
         const tab = this.tabs.get(id);
         return tab ? this.window(tab.windowId).tabs.indexOf(id) : undefined;
@@ -243,6 +304,7 @@ export class FakeChrome {
         await this.deck.dispatch(event);
         continue;
       }
+      if (await this.reportSplits()) continue;
       if (this.raised != null && this.focused !== this.raised) this.focusDirty = true;
       if (!this.focusDirty && !recheck) return;
       this.clock += recheck ? FOCUS_RECHECK_MS : FOCUS_QUIET_MS;
@@ -287,6 +349,12 @@ export class FakeChrome {
     this.raised = undefined;
     await this.settle();
     return id!;
+  }
+
+  /** Separate the tabs in Chrome's own split menu. */
+  async unsplit(tabId: number): Promise<void> {
+    this.breakSplit(this.tabs.get(tabId)!);
+    await this.settle();
   }
 
   /** Type an address in a tab's omnibox. */

@@ -49,6 +49,8 @@ function fakeChrome() {
     }),
     placeholderUrl: (id, title) => `stale:${id}:${title}`,
     tabWindow: vi.fn(async () => 1),
+    splitTabs: vi.fn(async () => undefined),
+    unsplitTabs: vi.fn(async () => undefined),
     sleep: vi.fn(async () => undefined),
   };
   return { port, calls };

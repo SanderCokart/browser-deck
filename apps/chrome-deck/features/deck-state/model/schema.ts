@@ -11,6 +11,7 @@
  */
 import * as v from "valibot";
 import { spaceLookSchema } from "@browser-deck/deck/features/spaces/model/space-look";
+import { settleSplits, type Split } from "./splits";
 import { repairParents, settleOrder } from "./order";
 
 export const DECK_STATE_VERSION = 1;
@@ -79,6 +80,7 @@ const deckStateEnvelopeSchema = v.object({
   folders: v.array(v.unknown()),
   tabs: v.array(v.unknown()),
   order: v.fallback(v.optional(v.record(v.string(), v.array(v.string()))), undefined),
+  splits: v.fallback(v.optional(v.array(v.tuple([idSchema, idSchema]))), undefined),
   lastSpaceId: v.optional(idSchema),
   closedTabs: v.optional(v.array(v.unknown()), []),
 });
@@ -99,6 +101,8 @@ export type DeckState = {
   tabs: DeckTab[];
   /** Tab and folder ids of each list that has folders. */
   order?: Record<string, string[]>;
+  /** Tabs in split view, left then right (`splits.ts`). */
+  splits?: Split[];
   /** The space the last focused window showed; the first window after a restart gets it. */
   lastSpaceId?: string;
   /**
@@ -198,9 +202,11 @@ export function parseDeckState(raw: unknown): DeckState | undefined {
     folders,
     tabs,
     ...(envelope.output.order ? { order: envelope.output.order } : {}),
+    ...(envelope.output.splits ? { splits: envelope.output.splits } : {}),
     ...(lastSpaceId && spaceIds.has(lastSpaceId) ? { lastSpaceId } : {}),
     closedTabs: parseItems(envelope.output.closedTabs, deckTabSchema).slice(-MAX_CLOSED_TABS),
   };
+  settleSplits(state);
   settleOrder(state);
   return state;
 }

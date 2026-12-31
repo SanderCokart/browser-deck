@@ -21,6 +21,7 @@ import {
   type DeckState,
 } from "../model/schema";
 import { readDisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
+import { splitsAmong, hasSplitChange, splitViewIdOf } from "../split-view";
 import { isExternalOpen, isRestored } from "./external";
 import { createOpenedTabs } from "./opened-tabs";
 import { FOCUS_QUIET_MS, FOCUS_RECHECK_MS, focusedShowsPlaceholder } from "./focus";
@@ -193,6 +194,11 @@ async function syncNow(force: boolean): Promise<void> {
         ...(tab.pinned ? { pinned: true } : {}),
       });
     }
+    await deck.dispatch({
+      type: "chromeSplits",
+      windowId: window.id,
+      ...splitsAmong(window.tabs ?? []),
+    });
   }
   const focused = windows.find((window) => window.focused && !window.incognito);
   await deck.dispatch({
@@ -327,6 +333,20 @@ export function registerDeckState(): void {
   browser.tabs.onUpdated.addListener((tabId, change, tab) => {
     if (change.pinned === true && !tab.incognito)
       send({ type: "chromeTabPinned", chromeTabId: tabId }, tab.windowId);
+    // Split or taken apart, by the user or by Deck: asked once Deck's own steps are done.
+    if (hasSplitChange(change) && !tab.incognito) {
+      const { windowId } = tab;
+      const ended = splitViewIdOf(change) === undefined;
+      send(
+        async () => ({
+          type: "chromeSplits",
+          windowId,
+          ...splitsAmong(await browser.tabs.query({ windowId })),
+          ...(ended ? { ended: tabId } : {}),
+        }),
+        windowId,
+      );
+    }
     if (change.url == null && change.title == null && change.favIconUrl == null) return;
     sendTab(tab);
   });

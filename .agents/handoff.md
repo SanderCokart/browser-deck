@@ -34,10 +34,21 @@ filters the empty overlay to the space you are in.
 - **Before the next store upload:** paste the changed texts of `store/listing.md`. The
   privacy page goes live with the push to `main`; do that first.
 
-## Chrome Deck: duplicate shortcut (2026-12-31)
+## Chrome Deck: duplicate shortcut, and split view (2026-12-31)
 
 - `8-duplicate-tab`, Alt+Shift+D, bound by hand like the others: Chrome's four suggested
   keys are used up. The user wants more shortcuts; which ones is not said yet.
+- **Split view** follows Zen's sidebar, but not its hold (middle 20% of a row, 500 ms):
+  the user found that hard to hit. The place opens at once over the middle half, as the
+  essentials slot does, and stays open a bit further out. The half decides the side.
+  Not on essentials or a tab already split. Chrome needs the two side by side on its
+  strip and same window, so Deck moves the right one; no API for the width.
+- Chrome ends a split when a half moves, closes or unloads. Only `splitViewId: -1` on a
+  tab whose other half is still in the window counts as the user separating them.
+- Alt+F lists the two halves as ordinary rows; not asked for there.
+- The user wants one half to drag out by itself, and a button instead of a menu item to
+  separate. The pair moves as one by its button or edge.
+- **Unverified:** what Chrome restores of a split after a restart. Opening the pair splits it again.
 
 ## Chrome MCP: connecting (2026-12-31)
 

@@ -128,6 +128,13 @@ export const GROUPS = [
         page: { chrome: "side-panel#drag-to-organise", zen: "organise#drag-tabs" },
       },
       {
+        title: "Split view",
+        text: "Drop a tab on another one to see both side by side.",
+        level: 0,
+        page: "side-panel#split-view",
+        only: "chrome",
+      },
+      {
         title: "Pins that remember their page",
         text: {
           chrome: "Close one and it unloads. After a restart it is back on the page it remembers.",
