@@ -1,3 +1,4 @@
+import { keepIcon, readIcon } from "@browser-deck/deck/features/icons/model/icon-transfer";
 import type { WorkspaceAdapter } from "@/features/zen/adapter";
 import type { ForgeDetection } from "@/features/forge/background/label-command";
 import { applyEssentialTabNames } from "@browser-deck/deck/features/search/model/essential-tab-names";
@@ -44,6 +45,7 @@ export type BridgeWorkspace = Pick<
   | "getTab"
   | "createSpace"
   | "renameSpace"
+  | "setSpaceIcon"
   | "moveFolder"
   | "deleteFolders"
   | "deleteSpaces"
@@ -203,6 +205,12 @@ function matchesListFilter(tab: TabInfo, filter: { spaceId?: string; folderId?: 
     return false;
   }
   return true;
+}
+
+async function findSpace(workspace: BridgeWorkspace, spaceId: string) {
+  const space = (await workspace.listSpaces()).find((candidate) => candidate.id === spaceId);
+  if (!space) throw new Error(`Space not found: ${spaceId}`);
+  return space;
 }
 
 type OpenTabCommand = Extract<BridgeCommand, { type: "openTab" }>;
@@ -576,6 +584,16 @@ export function createBridgeCommandHandler(
       case "renameSpace":
         await workspace.renameSpace(command.spaceId, command.name);
         return { spaceId: command.spaceId, name: command.name };
+
+      case "getSpaceIcon":
+        return readIcon((await findSpace(workspace, command.spaceId)).icon);
+
+      case "setSpaceIcon": {
+        await findSpace(workspace, command.spaceId);
+        const icon = await keepIcon(command.icon, command.drawing, { isZen: true });
+        await workspace.setSpaceIcon(command.spaceId, icon);
+        return { spaceId: command.spaceId, icon };
+      }
 
       case "moveFolder":
         await workspace.moveFolder(command.folderId, {

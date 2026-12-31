@@ -1,4 +1,6 @@
 import * as v from "valibot";
+import { ICON_REF_MAX } from "../../features/icons/model/icon-ref";
+import { iconDrawingSchema } from "../../features/icons/model/icon-drawing";
 import {
   folderInfoSchema,
   hostOverrideListSchema,
@@ -22,7 +24,7 @@ export const BRIDGE_ENABLED_STORAGE_KEY = "mcpBridgeEnabled";
 /** Zen Deck's add-on id, as in `wxt.config.ts`. */
 export const ZEN_DECK_EXTENSION_ID = "zen-deck@extension.example";
 // Bump when a command is added or changed, so mismatched releases say so.
-export const BRIDGE_PROTOCOL_VERSION = 11;
+export const BRIDGE_PROTOCOL_VERSION = 12;
 
 const tabIdSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
 const tabIdsSchema = v.pipe(v.array(tabIdSchema), v.minLength(1), v.maxLength(200));
@@ -99,6 +101,14 @@ export const bridgeCommandSchema = v.variant("type", [
     type: v.literal("renameSpace"),
     spaceId: idSchema,
     name: spaceNameSchema,
+  }),
+  v.object({ type: v.literal("getSpaceIcon"), spaceId: idSchema }),
+  v.object({
+    type: v.literal("setSpaceIcon"),
+    spaceId: idSchema,
+    /** A reference (`features/icons/model/icon-ref.ts`); empty takes the icon away. */
+    icon: v.pipe(v.string(), v.trim(), v.maxLength(ICON_REF_MAX)),
+    drawing: v.optional(iconDrawingSchema),
   }),
   v.object({
     type: v.literal("moveFolder"),

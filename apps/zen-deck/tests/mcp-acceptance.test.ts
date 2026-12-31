@@ -33,7 +33,7 @@ interface FakeTab {
 
 /** An in-memory Zen with two spaces. New tabs stay at about:blank, like a tab that has not loaded yet. */
 function createFakeZen() {
-  const spaces = [
+  const spaces: { id: string; name: string; isActive: boolean; icon?: string }[] = [
     { id: "general", name: "General", isActive: true },
     { id: "work", name: "Work", isActive: false },
   ];
@@ -118,6 +118,9 @@ function createFakeZen() {
       const id = `space-${spaces.length + 1}`;
       spaces.push({ id, name, isActive: false });
       return id;
+    },
+    setSpaceIcon: async (spaceId, icon) => {
+      spaces.find((space) => space.id === spaceId)!.icon = icon;
     },
     renameSpace: async (spaceId, name) => {
       const space = spaces.find((entry) => entry.id === spaceId);
@@ -312,6 +315,7 @@ const MCP_TOOLS = [
   "zen_delete_space",
   "zen_detect_forge_tabs",
   "zen_get_pinned_url",
+  "zen_get_space_icon",
   "zen_list_custom_todos",
   "zen_list_folders",
   "zen_list_tabs",
@@ -321,6 +325,7 @@ const MCP_TOOLS = [
   "zen_open_tab",
   "zen_set_color",
   "zen_set_pinned_url",
+  "zen_set_space_icon",
   "zen_set_timer",
   "zen_set_todo",
   "zen_status",
@@ -413,6 +418,36 @@ describe("MCP acceptance", () => {
       nodes: [{ type: "tab", url: "https://example.com/patched" }],
     });
     expect(results).toEqual([expect.objectContaining({ type: "tab", status: "created" })]);
+  });
+
+  it("sets a space's icon, and shows it in the space list", async () => {
+    const stored: Record<string, unknown> = { zenIcons: { cart: "M0 0L1 1" } };
+    vi.stubGlobal("browser", {
+      storage: {
+        local: {
+          get: async (key: string) => ({ [key]: stored[key] }),
+          set: async (values: object) => void Object.assign(stored, values),
+        },
+      },
+    });
+    await call("zen_set_space_icon", { spaceId: "work", icon: "Shopping cart" });
+    expect(stored.savedIcons).toHaveProperty("shopping-cart");
+    const listed = await call("zen_list_tabs", { fields: "counts" });
+    expect(listed.tabsBySpace).toContainEqual(
+      expect.objectContaining({ spaceId: "work", icon: "lucide:shopping-cart" }),
+    );
+    await call("zen_set_space_icon", { spaceId: "work", icon: "zen:cart" });
+    expect(await call("zen_get_space_icon", { spaceId: "work" })).toEqual({
+      icon: "zen:cart",
+      path: "M0 0L1 1",
+    });
+    await expect(
+      call("zen_set_space_icon", { spaceId: "work", icon: "zen:none", path: "M0 0" }),
+    ).rejects.toThrow(/Zen has no icon called none/);
+    await expect(call("zen_set_space_icon", { spaceId: "work", icon: "cartt" })).rejects.toThrow(
+      /No Lucide icon is called "cartt"/,
+    );
+    vi.unstubAllGlobals();
   });
 
   it("creates a nested layout with zen_apply_patch, then closes and deletes", async () => {

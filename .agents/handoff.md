@@ -40,7 +40,12 @@ filters the empty overlay to the space you are in.
   first server owns the port, later ones join it and pass calls on; when the owner
   exits they race for the port. Replaced the old "newest server takes the port".
   A server from before this does not share, so restart old sessions after an update.
-- **Zen Deck has all of it too** (bridge protocol 11): the switch, the looking, sharing
+- An agent's tab is a `newTab` reducer event, not a bare `tabs.create`: that one went
+  through "Reuse tab" and took over an unloaded pin with the same page (2026-12-31).
+- `*_get_space_icon` and `*_set_space_icon` (Chrome protocol 3, Zen 12). A reference
+  only names a drawing, so the drawing travels with it (`icon-transfer.ts`): Chrome Deck
+  keeps the path of a `zen:` icon in `zenIcons`. The servers hold Lucide's drawings.
+- **Zen Deck has all of it too**: the switch, the looking, sharing
   and `zen_open_tab`, through the shared `packages/mcp-bridge`. The one difference:
   Firefox's extension origins are random per install, so the server accepts any
   extension that says it is Zen Deck. Zen users have to turn the switch on again.

@@ -349,6 +349,29 @@ try {
     await until(async () => ((await find(opened.deckId))?.active ? true : null), "the new tab");
   });
 
+  await check("space icons: a Lucide name, an emoji, and one of Zen's with its path", async () => {
+    const spaceId = (await callTool("chrome_list_tabs", { fields: "counts" })).tabsBySpace[0]
+      .spaceId;
+    const path = "M64 64L448 64L448 448L64 448Z";
+    for (const [input, expected, selector] of [
+      [{ icon: "shopping-cart" }, { icon: "lucide:shopping-cart" }, "svg circle"],
+      [{ icon: "🛒" }, { icon: "🛒" }, null],
+      [{ icon: "zen:box", path }, { icon: "zen:box", path }, `path[d="${path}"]`],
+    ]) {
+      await callTool("chrome_set_space_icon", { spaceId, ...input });
+      const got = await callTool("chrome_get_space_icon", { spaceId });
+      if (JSON.stringify(got) !== JSON.stringify(expected)) {
+        throw new Error(`got ${JSON.stringify(got)}, expected ${JSON.stringify(expected)}`);
+      }
+      const panel = await context.newPage();
+      await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+      if (selector) await panel.locator(selector).first().waitFor({ timeout: 5_000 });
+      else await panel.getByText("🛒").first().waitFor({ timeout: 5_000 });
+      await panel.close();
+    }
+    await callTool("chrome_set_space_icon", { spaceId, icon: "" });
+  });
+
   await check("chrome_apply_patch dry-run plans without executing", async () => {
     const planned = await callTool("chrome_apply_patch", {
       dryRun: true,

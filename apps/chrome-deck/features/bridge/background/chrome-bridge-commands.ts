@@ -7,6 +7,7 @@
  * stores, which already key by Deck id. Dependencies are injected so the
  * executor is unit-testable without a browser.
  */
+import { keepIcon, readIcon } from "@browser-deck/deck/features/icons/model/icon-transfer";
 import {
   buildForgeLabel,
   parseForgeUrl,
@@ -259,6 +260,14 @@ export async function executeChromeBridgeCommand(
       requireSpace(model, command.spaceId);
       await deps.dispatch({ type: "renameSpace", spaceId: command.spaceId, name: command.name });
       return { renamed: command.spaceId };
+    case "getSpaceIcon":
+      return readIcon(requireSpace(model, command.spaceId).icon);
+    case "setSpaceIcon": {
+      requireSpace(model, command.spaceId);
+      const icon = await keepIcon(command.icon, command.drawing, { isZen: false });
+      await deps.dispatch({ type: "setSpaceIcon", spaceId: command.spaceId, icon });
+      return { spaceId: command.spaceId, icon };
+    }
     case "deleteSpace": {
       for (const id of command.spaceIds) requireSpace(model, id);
       for (const id of command.spaceIds) {

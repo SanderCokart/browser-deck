@@ -37,6 +37,7 @@ function workspace(partial: Partial<BridgeWorkspace> = {}): BridgeWorkspace {
     getTab: async (tabId) => tab({ id: tabId, url: "about:blank", workspaceId: "work" }),
     createSpace: async () => "space-1",
     renameSpace: async () => undefined,
+    setSpaceIcon: async () => undefined,
     moveFolder: async () => undefined,
     deleteFolders: async () => undefined,
     deleteSpaces: async () => undefined,

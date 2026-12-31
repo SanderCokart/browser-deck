@@ -34,6 +34,7 @@ function workspace(tabs: TabInfo[] = []): BridgeWorkspace {
     closeTabs: async () => undefined,
     createSpace: async () => "space-1",
     renameSpace: async () => undefined,
+    setSpaceIcon: async () => undefined,
     moveFolder: async () => undefined,
     deleteFolders: async () => undefined,
     deleteSpaces: async () => undefined,

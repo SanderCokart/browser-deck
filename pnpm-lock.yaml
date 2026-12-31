@@ -543,6 +543,12 @@ importers:
 
   packages/mcp-bridge:
     dependencies:
+      '@browser-deck/deck':
+        specifier: workspace:*
+        version: link:../deck
+      lucide-static:
+        specifier: 1.96.0
+        version: 1.96.0
       ws:
         specifier: ^8.22.0
         version: 8.22.0

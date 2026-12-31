@@ -270,29 +270,31 @@ the tunnel is up. Only use the tunnel on a server where you trust everyone with 
 
 ## Tools
 
-| Tool                     | What it does                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| `zen_status`             | Whether Zen is connected; if not, why (see [Troubleshooting](#troubleshooting))                 |
-| `zen_list_tabs`          | Totals per space and folder, then tabs (space IDs live here; there is no list-spaces tool)      |
-| `zen_list_folders`       | Folders, including empty ones, with space, parent, and `path` (`Work / repo / master`)          |
-| `zen_apply_patch`        | Create, rename and move spaces, folders and tabs as a tree; `dryRun` returns the plan           |
-| `zen_open_tab`           | Open a URL in a new tab and show it; only `url` is needed                                       |
-| `zen_activate_tab`       | Focus a tab, switching space if needed                                                          |
-| `zen_close_tab`          | Close tabs (`tabIds`)                                                                           |
-| `zen_delete_folder`      | Delete empty folders (`folderIds`); nested empties are removed innermost first                  |
-| `zen_delete_space`       | Delete spaces and the tabs in them (essentials kept); cannot delete the last space              |
-| `zen_move_tab`           | Place a tab directly before or after another tab in the same space                              |
-| `zen_get_pinned_url`     | Stored restore URL of a pinned or essential tab, plus the page currently open there             |
-| `zen_set_pinned_url`     | Set that stored URL (`tabId` + http(s) `url`); does not navigate the tab                        |
-| `zen_list_timers`        | Running tab timers with the tab, its label and when it ends                                     |
-| `zen_set_timer`          | Set a timer (`tabIds` + `when`, such as `45m` or `every 25 minutes`); omit `when` to clear      |
-| `zen_list_todos`         | Tabs marked as todo, with title, URL and where they sit                                         |
-| `zen_set_todo`           | Mark tabs as todo, or `"done"` to clear them                                                    |
-| `zen_list_custom_todos`  | Tabless todos (title, timer, status)                                                            |
-| `zen_add_custom_todo`    | Create a tabless todo (`title`, optional `when` like `20m` or `every weekday at 9am`)           |
-| `zen_delete_custom_todo` | Delete tabless todos by `ids` from `zen_list_custom_todos`                                      |
-| `zen_set_color`          | Traffic light: `red`, `orange`, `green`, or `none` to clear                                     |
-| `zen_detect_forge_tabs`  | Label every open GitHub and GitLab tab (issue, PR or MR number and title); `dryRun` previews it |
+| Tool                     | What it does                                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `zen_status`             | Whether Zen is connected; if not, why (see [Troubleshooting](#troubleshooting))                                                  |
+| `zen_list_tabs`          | Totals per space and folder, then tabs (space IDs live here; there is no list-spaces tool)                                       |
+| `zen_list_folders`       | Folders, including empty ones, with space, parent, and `path` (`Work / repo / master`)                                           |
+| `zen_apply_patch`        | Create, rename and move spaces, folders and tabs as a tree; `dryRun` returns the plan                                            |
+| `zen_open_tab`           | Open a URL in a new tab and show it; only `url` is needed                                                                        |
+| `zen_activate_tab`       | Focus a tab, switching space if needed                                                                                           |
+| `zen_close_tab`          | Close tabs (`tabIds`)                                                                                                            |
+| `zen_delete_folder`      | Delete empty folders (`folderIds`); nested empties are removed innermost first                                                   |
+| `zen_delete_space`       | Delete spaces and the tabs in them (essentials kept); cannot delete the last space                                               |
+| `zen_get_space_icon`     | A space's icon, with its drawing where another browser needs it                                                                  |
+| `zen_set_space_icon`     | Set a space's icon: an emoji, a [Lucide](https://lucide.dev/icons) name, or an icon copied from the other Deck; empty removes it |
+| `zen_move_tab`           | Place a tab directly before or after another tab in the same space                                                               |
+| `zen_get_pinned_url`     | Stored restore URL of a pinned or essential tab, plus the page currently open there                                              |
+| `zen_set_pinned_url`     | Set that stored URL (`tabId` + http(s) `url`); does not navigate the tab                                                         |
+| `zen_list_timers`        | Running tab timers with the tab, its label and when it ends                                                                      |
+| `zen_set_timer`          | Set a timer (`tabIds` + `when`, such as `45m` or `every 25 minutes`); omit `when` to clear                                       |
+| `zen_list_todos`         | Tabs marked as todo, with title, URL and where they sit                                                                          |
+| `zen_set_todo`           | Mark tabs as todo, or `"done"` to clear them                                                                                     |
+| `zen_list_custom_todos`  | Tabless todos (title, timer, status)                                                                                             |
+| `zen_add_custom_todo`    | Create a tabless todo (`title`, optional `when` like `20m` or `every weekday at 9am`)                                            |
+| `zen_delete_custom_todo` | Delete tabless todos by `ids` from `zen_list_custom_todos`                                                                       |
+| `zen_set_color`          | Traffic light: `red`, `orange`, `green`, or `none` to clear                                                                      |
+| `zen_detect_forge_tabs`  | Label every open GitHub and GitLab tab (issue, PR or MR number and title); `dryRun` previews it                                  |
 
 Tool results are JSON. Tab lists leave out favicons, which are large data URLs an agent has no
 use for.

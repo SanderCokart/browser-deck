@@ -1,3 +1,4 @@
+import { SPACE_ICON_HELP, spaceIcon } from "@browser-deck/mcp-bridge/space-icon";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
 import * as v from "valibot";
@@ -392,6 +393,27 @@ export function registerZenTools(server: McpServer, bridge: ZenBridge): void {
         request: (command) => bridge.request(command),
       });
     },
+  );
+
+  tool(
+    "zen_get_space_icon",
+    "A space's icon, with its drawing where another browser would need it: pass all of it to the other Deck's set_space_icon to copy the icon.",
+    { spaceId },
+    readOnly,
+    (input) => ({ type: "getSpaceIcon", spaceId: input.spaceId }),
+  );
+
+  tool(
+    "zen_set_space_icon",
+    "Set a space's icon, or remove it with an empty one.",
+    {
+      spaceId,
+      icon: z.string().max(64).describe(SPACE_ICON_HELP),
+      path: z.string().max(20_000).optional().describe("With a zen: icon, its path"),
+      image: z.string().max(40_000).optional().describe("With an image: icon, its data URL"),
+    },
+    idempotentWrites,
+    ({ spaceId, ...icon }) => ({ type: "setSpaceIcon", spaceId, ...spaceIcon(icon) }),
   );
 
   tool(

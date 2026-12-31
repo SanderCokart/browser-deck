@@ -1,47 +1,27 @@
 import * as v from "valibot";
+import { iconNodesSchema, imageDataSchema, zenIconSchema, type IconNodes } from "./icon-drawing";
 import { imageRef, lucideRef } from "./icon-ref";
+
+export { iconNodesSchema, type IconNodes };
 
 /** The Lucide drawings in use, by name: showing one does not load the whole set. Backed up. */
 export const SAVED_ICONS_KEY = "savedIcons";
 /** The user's own images, by id. Backed up. */
 export const CUSTOM_ICONS_KEY = "customIcons";
 /**
- * Zen Deck: the icons Zen itself offers for a space, by name, each one path on a
- * 512 grid. Read from the installed Zen at every start, so not backed up.
+ * The icons Zen itself offers for a space, by name, each one path on a 512 grid.
+ * Zen Deck reads them from the installed Zen at every start, so they are not backed
+ * up. Chrome Deck keeps those that came with a space copied from Zen.
  */
 export const ZEN_ICONS_KEY = "zenIcons";
 
 /** Chrome gives an extension 10 MB in all; an image is a few KB. */
 export const CUSTOM_ICONS_MAX = 100;
-const IMAGE_DATA_MAX = 40_000;
 const IMAGE_NAME_MAX = 60;
-
-// prettier-ignore
-const DRAWING_ATTRIBUTES = [
-  "d", "points", "x", "y", "width", "height", "rx", "ry", "cx", "cy", "r",
-  "x1", "x2", "y1", "y2", "fill",
-] as const;
-const drawingValue = v.union([v.number(), v.pipe(v.string(), v.maxLength(4_000))]);
-
-/** Only shapes and their sizes, since a backup or another program can write storage too. */
-export const iconNodesSchema = v.pipe(
-  v.array(
-    v.tuple([
-      v.picklist(["path", "rect", "circle", "line", "ellipse", "polyline", "polygon"]),
-      v.record(v.picklist(DRAWING_ATTRIBUTES), drawingValue),
-    ]),
-  ),
-  v.minLength(1),
-);
-export type IconNodes = v.InferOutput<typeof iconNodesSchema>;
 
 const customIconSchema = v.object({
   name: v.fallback(v.string(), ""),
-  data: v.pipe(
-    v.string(),
-    v.maxLength(IMAGE_DATA_MAX),
-    v.regex(/^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/),
-  ),
+  data: imageDataSchema,
 });
 export type CustomIcon = v.InferOutput<typeof customIconSchema>;
 
@@ -57,7 +37,6 @@ function parseMap<T>(raw: unknown, schema: v.GenericSchema<unknown, T>): Record<
 }
 
 export const parseSavedIcons = (raw: unknown) => parseMap(raw, iconNodesSchema);
-const zenIconSchema = v.pipe(v.string(), v.regex(/^[\d\s,.eMLHVCSQTAZ+-]+$/i), v.maxLength(20_000));
 export const parseZenIcons = (raw: unknown) => parseMap(raw, zenIconSchema);
 export const parseCustomIcons = (raw: unknown) => parseMap(raw, customIconSchema);
 

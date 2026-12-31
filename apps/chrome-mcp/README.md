@@ -233,33 +233,35 @@ Anyone who can log in to the server can reach the bridge port, and could drive y
 
 ## Tools
 
-| Tool                                     | What it does                                                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `chrome_status`                          | Whether Chrome Deck is connected; if not, why (see [Troubleshooting](#troubleshooting))           |
-| `chrome_list_tabs`                       | Totals per space and folder, then tabs (Deck IDs live here; loaded and unloaded alike)            |
-| `chrome_list_folders`                    | Folders, including empty ones, with space and section                                             |
-| `chrome_apply_patch`                     | Create, rename and move spaces, folders and tabs as a tree; `dryRun` returns the plan             |
-| `chrome_open_tab`                        | Open a URL in a new tab and show it; only `url` is needed                                         |
-| `chrome_activate_tab`                    | Focus a tab (loads it first if unloaded, switches space/window if needed)                         |
-| `chrome_close_tab`                       | Delete tabs entirely (`deckTabIds`); pins and essentials included                                 |
-| `chrome_unload_tab`                      | Unload tabs; the Deck row stays, keeping name, timers and todos                                   |
-| `chrome_delete_folder`                   | Delete folders **and every tab in them** (`folderIds`)                                            |
-| `chrome_delete_space`                    | Delete spaces and the tabs in them (essentials kept); cannot delete the last space                |
-| `chrome_move_tab`                        | Place a tab directly after another tab in the same space section or folder                        |
-| `chrome_get_pinned_url`                  | Stored restore URL of a pinned or essential tab, plus the page currently open there               |
-| `chrome_set_pinned_url`                  | Set that stored URL (`deckTabId` + http(s) `url`); does not navigate the tab                      |
-| `chrome_replace_pinned_url_with_current` | Store the page the tab shows now as its restore URL                                               |
-| `chrome_list_timers`                     | Running tab timers with the tab, its label and when it ends                                       |
-| `chrome_set_timer`                       | Set a timer (`deckTabIds` + `when`, such as `45m` or `every 25 minutes`); omit `when` to clear    |
-| `chrome_list_todos`                      | Tabs marked as todo, with title, URL and where they sit                                           |
-| `chrome_set_todo`                        | Mark tabs as todo, or `"done"` to clear them                                                      |
-| `chrome_list_custom_todos`               | Tabless todos (title, timer, status)                                                              |
-| `chrome_add_custom_todo`                 | Create a tabless todo (`title`, optional `when` like `20m` or `every weekday at 9am`)             |
-| `chrome_delete_custom_todo`              | Delete tabless todos by `ids` from `chrome_list_custom_todos`                                     |
-| `chrome_set_color`                       | Traffic light: `red`, `orange`, `green`, or `none` to clear                                       |
-| `chrome_list_tags`                       | Tag definitions (id, name, color) configured in Chrome Deck settings                              |
-| `chrome_set_tags`                        | Replace the tags on tabs with the given tag IDs (`[]` clears)                                     |
-| `chrome_detect_forge_tabs`               | Label every loaded GitHub and GitLab tab (issue, PR or MR number and title); `dryRun` previews it |
+| Tool                                     | What it does                                                                                                                     |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `chrome_status`                          | Whether Chrome Deck is connected; if not, why (see [Troubleshooting](#troubleshooting))                                          |
+| `chrome_list_tabs`                       | Totals per space and folder, then tabs (Deck IDs live here; loaded and unloaded alike)                                           |
+| `chrome_list_folders`                    | Folders, including empty ones, with space and section                                                                            |
+| `chrome_apply_patch`                     | Create, rename and move spaces, folders and tabs as a tree; `dryRun` returns the plan                                            |
+| `chrome_open_tab`                        | Open a URL in a new tab and show it; only `url` is needed                                                                        |
+| `chrome_activate_tab`                    | Focus a tab (loads it first if unloaded, switches space/window if needed)                                                        |
+| `chrome_close_tab`                       | Delete tabs entirely (`deckTabIds`); pins and essentials included                                                                |
+| `chrome_unload_tab`                      | Unload tabs; the Deck row stays, keeping name, timers and todos                                                                  |
+| `chrome_delete_folder`                   | Delete folders **and every tab in them** (`folderIds`)                                                                           |
+| `chrome_delete_space`                    | Delete spaces and the tabs in them (essentials kept); cannot delete the last space                                               |
+| `chrome_get_space_icon`                  | A space's icon, with its drawing where another browser needs it                                                                  |
+| `chrome_set_space_icon`                  | Set a space's icon: an emoji, a [Lucide](https://lucide.dev/icons) name, or an icon copied from the other Deck; empty removes it |
+| `chrome_move_tab`                        | Place a tab directly after another tab in the same space section or folder                                                       |
+| `chrome_get_pinned_url`                  | Stored restore URL of a pinned or essential tab, plus the page currently open there                                              |
+| `chrome_set_pinned_url`                  | Set that stored URL (`deckTabId` + http(s) `url`); does not navigate the tab                                                     |
+| `chrome_replace_pinned_url_with_current` | Store the page the tab shows now as its restore URL                                                                              |
+| `chrome_list_timers`                     | Running tab timers with the tab, its label and when it ends                                                                      |
+| `chrome_set_timer`                       | Set a timer (`deckTabIds` + `when`, such as `45m` or `every 25 minutes`); omit `when` to clear                                   |
+| `chrome_list_todos`                      | Tabs marked as todo, with title, URL and where they sit                                                                          |
+| `chrome_set_todo`                        | Mark tabs as todo, or `"done"` to clear them                                                                                     |
+| `chrome_list_custom_todos`               | Tabless todos (title, timer, status)                                                                                             |
+| `chrome_add_custom_todo`                 | Create a tabless todo (`title`, optional `when` like `20m` or `every weekday at 9am`)                                            |
+| `chrome_delete_custom_todo`              | Delete tabless todos by `ids` from `chrome_list_custom_todos`                                                                    |
+| `chrome_set_color`                       | Traffic light: `red`, `orange`, `green`, or `none` to clear                                                                      |
+| `chrome_list_tags`                       | Tag definitions (id, name, color) configured in Chrome Deck settings                                                             |
+| `chrome_set_tags`                        | Replace the tags on tabs with the given tag IDs (`[]` clears)                                                                    |
+| `chrome_detect_forge_tabs`               | Label every loaded GitHub and GitLab tab (issue, PR or MR number and title); `dryRun` previews it                                |
 
 Tool results are JSON. Tab lists leave out favicons, which are large data URLs an agent has no use for.
 

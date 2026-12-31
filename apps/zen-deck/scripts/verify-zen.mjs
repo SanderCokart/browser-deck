@@ -304,6 +304,16 @@ try {
     const opened = await second.call("zen_open_tab", { url: pageUrl("ByAgent") });
     ids.ByAgent = opened.id;
     await expectTab("ByAgent", { name: "ByAgent", selected: true });
+
+    const [space] = await zenTabs("getSpaces", -1);
+    const zenIcon = Object.keys(await zenTabs("listSpaceIcons"))[0];
+    for (const icon of ["lucide:shopping-cart", `zen:${zenIcon}`, "🛒", ""]) {
+      await second.call("zen_set_space_icon", { spaceId: space.id, icon });
+      await expectEqual(async () => (await zenTabs("getSpaces", -1))[0].icon, icon, "space icon");
+      const read = await second.call("zen_get_space_icon", { spaceId: space.id });
+      await expectEqual(() => read.icon, icon, "icon read back");
+      if (icon.startsWith("zen:") && !read.path) throw new Error("no path for a Zen icon");
+    }
     await second.end();
     await zen.inBrowser(OVERLAY, () => browser.storage.local.set({ mcpBridgeEnabled: false }));
     await zen.inBrowser(OVERLAY, (id) => browser.tabs.remove(id), ids.ByAgent);

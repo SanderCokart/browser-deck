@@ -1,4 +1,6 @@
 import * as v from "valibot";
+import { ICON_REF_MAX } from "../../features/icons/model/icon-ref";
+import { iconDrawingSchema } from "../../features/icons/model/icon-drawing";
 import { folderInfoSchema, TRAFFIC_LIGHTS, timerRepeatSchema } from "./protocol";
 
 /**
@@ -30,7 +32,7 @@ export const CHROME_BRIDGE_PORT = 47653;
 export const CHROME_BRIDGE_URL = `ws://127.0.0.1:${CHROME_BRIDGE_PORT}`;
 
 /** Bump when a command is added or changed, so mismatched builds say so. */
-export const CHROME_BRIDGE_PROTOCOL_VERSION = 2;
+export const CHROME_BRIDGE_PROTOCOL_VERSION = 3;
 
 const deckIdSchema = v.pipe(v.string(), v.minLength(1));
 const deckIdsSchema = v.pipe(v.array(deckIdSchema), v.minLength(1), v.maxLength(200));
@@ -131,6 +133,14 @@ export const chromeBridgeCommandSchema = v.variant("type", [
   v.object({ type: v.literal("createSpace"), name: spaceNameSchema }),
   v.object({ type: v.literal("renameSpace"), spaceId: idSchema, name: spaceNameSchema }),
   v.object({ type: v.literal("deleteSpace"), spaceIds: idsSchema }),
+  v.object({ type: v.literal("getSpaceIcon"), spaceId: idSchema }),
+  v.object({
+    type: v.literal("setSpaceIcon"),
+    spaceId: idSchema,
+    /** A reference (`features/icons/model/icon-ref.ts`); empty takes the icon away. */
+    icon: v.pipe(v.string(), v.trim(), v.maxLength(ICON_REF_MAX)),
+    drawing: v.optional(iconDrawingSchema),
+  }),
   v.object({
     type: v.literal("createFolder"),
     name: folderNameSchema,
@@ -197,7 +207,11 @@ export const chromeBridgeCommandSchema = v.variant("type", [
     light: v.picklist([...TRAFFIC_LIGHTS, "none"]),
   }),
   v.object({ type: v.literal("listTags") }),
-  v.object({ type: v.literal("setTabTags"), deckTabIds: deckIdsSchema, tagIds: v.array(v.string()) }),
+  v.object({
+    type: v.literal("setTabTags"),
+    deckTabIds: deckIdsSchema,
+    tagIds: v.array(v.string()),
+  }),
   v.object({ type: v.literal("getPinnedUrl"), deckTabId: deckIdSchema }),
   v.object({ type: v.literal("setPinnedUrl"), deckTabId: deckIdSchema, url: webUrlSchema }),
   v.object({ type: v.literal("replacePinnedUrlWithCurrent"), deckTabId: deckIdSchema }),

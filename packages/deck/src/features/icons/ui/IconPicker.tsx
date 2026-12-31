@@ -58,6 +58,8 @@ function useCatalog(): Catalog | undefined {
 function startTab(value: string | undefined, first: Tab): Tab {
   const ref = value ? parseIconRef(value) : undefined;
   if (ref?.kind === "text") return typedEmoji(ref.text) ? "emoji" : first;
+  // Chrome Deck can show an icon copied from Zen, but has no tab for them.
+  if (ref?.kind === "zen" && first !== "zen") return first;
   return ref?.kind ?? first;
 }
 

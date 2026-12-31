@@ -26,6 +26,7 @@ interface FolderCount {
 interface SpaceCount {
   spaceId: string;
   spaceName: string;
+  icon?: string;
   active?: true;
   tabCount: number;
   folders: FolderCount[];
@@ -157,6 +158,7 @@ function countBySpace(tabs: ChromeTabSummary[], spaces: SpaceInfo[], filtered: b
     counts.set(space.id, {
       spaceId: space.id,
       spaceName: space.name,
+      ...(space.icon ? { icon: space.icon } : {}),
       ...(space.isActive ? { active: true as const } : {}),
       tabCount: 0,
       folders: [],
