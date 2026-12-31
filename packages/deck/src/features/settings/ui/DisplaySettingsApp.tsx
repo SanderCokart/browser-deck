@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { debugError } from "@browser-deck/core/debug";
 import { settingsKeyClass } from "@browser-deck/ui/button-styles";
 import { cn } from "@browser-deck/ui/cn";
@@ -28,8 +28,10 @@ import {
   MIN_BACKGROUND_OPACITY,
   MIN_OPEN_TRANSITION_MS,
   OPEN_TRANSITION_MS_STEP,
+  parseDisplaySettings,
   readDisplaySettings,
   saveDisplaySettings,
+  subscribeToDisplaySettingsChanged,
   OPEN_TRANSITION_OPTIONS,
   type DisplaySettings,
   type ThemeColorKey,
@@ -48,10 +50,7 @@ import {
   MIN_UI_SCALE,
   type GapSettingKey,
 } from "../model/ui-scale";
-import {
-  type SettingsCapabilities,
-  ZEN_SETTINGS_CAPABILITIES,
-} from "../model/complexity";
+import { type SettingsCapabilities, ZEN_SETTINGS_CAPABILITIES } from "../model/complexity";
 import { ColorPickerField } from "./ColorPickerField";
 import { ComplexitySettings } from "./ComplexitySettings";
 
@@ -242,6 +241,8 @@ export type DisplaySettingsAppProps = {
   productName?: string;
   /** The Data module's wipe hint. Chrome has no profile backup file. */
   wipeHint?: string;
+  /** App-only controls at the top of the Data module. */
+  data?: ComponentChildren;
   credits?: ComponentChildren;
   /** App-only modules that need the live settings, such as Zen's MCP bridge. */
   extra?: (settings: DisplaySettings) => ComponentChildren;
@@ -249,12 +250,16 @@ export type DisplaySettingsAppProps = {
   capabilities?: SettingsCapabilities;
 };
 
+/** How long storage can take to report a save back to the page that made it. */
+const OWN_SAVE_MS = 2_000;
+
 const DEFAULT_WIPE_HINT =
   "Clears storage and the profile backup. Uninstalling the add-on does not, so onboarding would not run again.";
 
 export function DisplaySettingsApp({
   productName = "Zen Deck",
   wipeHint = DEFAULT_WIPE_HINT,
+  data,
   credits,
   extra,
   capabilities = ZEN_SETTINGS_CAPABILITIES,
@@ -273,6 +278,7 @@ export function DisplaySettingsApp({
       initial={stored}
       productName={productName}
       wipeHint={wipeHint}
+      data={data}
       credits={credits}
       extra={extra}
       capabilities={capabilities}
@@ -284,6 +290,7 @@ function SettingsPage({
   initial,
   productName,
   wipeHint,
+  data,
   credits,
   extra,
   capabilities,
@@ -291,6 +298,7 @@ function SettingsPage({
   initial: DisplaySettings;
   productName: string;
   wipeHint: string;
+  data?: ComponentChildren;
   credits?: ComponentChildren;
   extra?: (settings: DisplaySettings) => ComponentChildren;
   capabilities: SettingsCapabilities;
@@ -315,12 +323,27 @@ function SettingsPage({
     };
   }, []);
 
+  // Changed elsewhere, by an import or by sync: a later change here must build on that.
+  // This page's own saves come back too, late enough to undo a slider that moved on.
+  const ownSaves = useRef(new Set<string>());
+  useEffect(
+    () =>
+      subscribeToDisplaySettingsChanged((changed) => {
+        if (!ownSaves.current.has(JSON.stringify(changed))) setSettings(changed);
+      }),
+    [],
+  );
+
   const updateSettings = (changes: Partial<DisplaySettings>) => {
     const next = {
       ...settings,
       ...changes,
     };
     setSettings(next);
+    const saved = JSON.stringify(parseDisplaySettings(next));
+    ownSaves.current.add(saved);
+    // One that changed nothing in storage is never heard back.
+    setTimeout(() => ownSaves.current.delete(saved), OWN_SAVE_MS);
     void saveDisplaySettings(next);
   };
 
@@ -742,6 +765,7 @@ function SettingsPage({
             {extra?.(settings)}
 
             <Module title="Data" wide>
+              {data}
               <HintCopy label="Wipe extension data" hint={wipeHint} />
               <WipeExtensionDataButton />
             </Module>

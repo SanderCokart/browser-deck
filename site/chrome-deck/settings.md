@@ -27,5 +27,40 @@ The side panel, with its pins, spaces and folders, is there in every preset.
 
 <Clip name="settings-scroll" alt="Scrolling through the settings" />
 
-**Wipe extension data**, at the bottom, deletes your tabs, spaces and settings from
-Chrome Deck. It cannot be undone.
+## Move to another browser or account
+
+**Export**, under **Data** at the bottom of the settings, saves one file with your
+settings, tags, todos, timers, icons, spaces, folders and tabs. It works between
+different Google accounts, and it is your backup. The file holds the addresses of your
+tabs, so keep it private.
+
+**Import** shows what is in a file and then asks what you want:
+
+- **Settings only** replaces your settings and adds the file's tags and icons. Your
+  tabs stay as they are.
+- **Everything** also replaces all spaces, folders, saved tabs, todos and timers.
+  Pages you have open stay open. It cannot be undone, so export first.
+
+Some things you set up again in each browser: the switch for
+[AI agents](./ai-agents), the certificates of [host overrides](./host-overrides) and
+the overrides of single tabs. Overrides for all tabs are in the file, and come in
+turned off.
+
+## Sync your settings
+
+**Sync settings with your Google account** keeps your display settings, quick actions
+and tags the same in every Chrome that uses the same account. It is off until you turn
+it on, in each browser.
+
+- If the account already has settings, they replace the ones in the browser you turn it
+  on in. Tags are put together.
+- Tabs, spaces, todos, your own images and host overrides are not synced. Use an export
+  for those.
+- Chrome's own sync has to be on. Chrome does the syncing, and allows 8 KB each for
+  display settings, quick actions and tags.
+- It does not work between different accounts.
+
+## Wipe everything
+
+**Wipe extension data** deletes your tabs, spaces and settings from Chrome Deck, and
+the synced settings in your account while sync is on. It cannot be undone.

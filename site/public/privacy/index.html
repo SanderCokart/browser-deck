@@ -9,12 +9,13 @@
   <body>
     <main>
       <h1>Privacy policy</h1>
-      <p class="meta">TabDeck for Google Chrome™ (Chrome Deck) · last updated 24 December 2026</p>
+      <p class="meta">TabDeck for Google Chrome™ (Chrome Deck) · last updated 31 December 2026</p>
 
       <p>
         TabDeck is a tab manager. It does not collect, sell or share your data. It has no account,
         no analytics, no tracking and no server of its own. Everything it keeps stays in your
-        browser's extension storage on your computer.
+        browser's extension storage on your computer, unless you export it to a file or turn on sync
+        for your settings.
       </p>
 
       <h2>What TabDeck reads and stores</h2>
@@ -32,9 +33,13 @@
         </li>
       </ul>
       <p>
-        This data is used only to show and manage your tabs. It is never sent to the developer or to
-        anyone else, and it is removed when you uninstall the extension or use "Wipe extension data"
-        in the settings.
+        This data is used only to show and manage your tabs. It is never sent to the developer, and
+        only to others in the cases listed below. It is removed when you uninstall the extension or
+        use "Wipe extension data" in the settings.
+      </p>
+      <p>
+        "Export" in the settings saves this data, with the addresses of your tabs, in a file on your
+        computer. TabDeck sends that file nowhere. Who gets it is up to you.
       </p>
       <p>
         The optional helper program for host overrides is separate. Removing TabDeck does not remove
@@ -67,6 +72,16 @@
         <tr>
           <td>You click "Download" for the MCP server in the settings</td>
           <td>The file is downloaded from this project's GitHub releases.</td>
+        </tr>
+        <tr>
+          <td>You turn on "Sync settings with your Google account" (off by default)</td>
+          <td>
+            Your display settings, quick actions and tags go to your own Google account through
+            Chrome's sync, so your other browsers with that account can use them. Google handles
+            them under its own privacy policy. Tabs, spaces, todos, images and host overrides are
+            not synced. Turning sync off keeps the copy in your account; "Wipe extension data" while
+            sync is on deletes it.
+          </td>
         </tr>
         <tr>
           <td>You turn on the MCP bridge (off by default)</td>

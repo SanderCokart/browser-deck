@@ -52,6 +52,58 @@ describe("DisplaySettingsApp", () => {
     root.remove();
   });
 
+  it("follows settings changed elsewhere, but not its own saves coming back late", async () => {
+    type Listener = (changes: Record<string, { newValue: unknown }>, area: string) => void;
+    let report: Listener = () => {};
+    const set = vi.fn(async (_items: Record<string, unknown>) => undefined);
+    Object.assign(globalThis, {
+      browser: {
+        storage: {
+          local: { get: vi.fn(async () => ({ displaySettings: DEFAULT_DISPLAY_SETTINGS })), set },
+          onChanged: {
+            // The settings page listens last; its children listen for other keys.
+            addListener: (listener: Listener) => {
+              const before = report;
+              report = (...change) => {
+                before(...change);
+                listener(...change);
+              };
+            },
+            removeListener: vi.fn(),
+          },
+        },
+      },
+    });
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    render(<DisplaySettingsApp />, root);
+    const field = (name: string) =>
+      root.querySelector<HTMLInputElement>(`[data-testid='zen-${name}']`)!;
+    await vi.waitFor(() => expect(field("truncateTabTitles")).toBeTruthy());
+    const saves = () =>
+      set.mock.calls.flatMap(([items]) =>
+        items.displaySettings ? [items.displaySettings as typeof DEFAULT_DISPLAY_SETTINGS] : [],
+      );
+
+    const { truncateTabTitles, truncateIssueTitles } = DEFAULT_DISPLAY_SETTINGS;
+    field("truncateTabTitles").click();
+    await vi.waitFor(() => expect(saves()).toHaveLength(1));
+    field("truncateIssueTitles").click();
+    await vi.waitFor(() => expect(saves()).toHaveLength(2));
+    // The first save is reported only now.
+    report({ displaySettings: { newValue: saves()[0] } }, "local");
+    await vi.waitFor(() => expect(field("truncateIssueTitles").checked).toBe(!truncateIssueTitles));
+
+    report({ displaySettings: { newValue: { ...saves()[1], fontSize: 19 } } }, "local");
+    await vi.waitFor(() => expect(field("fontSize").value).toBe("19"));
+    field("truncateTabTitles").click();
+    await vi.waitFor(() => expect(saves()).toHaveLength(3));
+    expect(saves()[2]).toMatchObject({ fontSize: 19, truncateTabTitles });
+
+    render(null, root);
+    root.remove();
+  });
+
   it("disables subfolder grouping when folder grouping is disabled", async () => {
     const set = vi.fn(async () => undefined);
     Object.assign(globalThis, {
@@ -560,7 +612,9 @@ describe("DisplaySettingsApp", () => {
     render(<DisplaySettingsApp />, root);
 
     const input = await vi.waitFor(() => {
-      const element = root.querySelector<HTMLInputElement>("[data-testid='zen-filterTodosFromTabs']");
+      const element = root.querySelector<HTMLInputElement>(
+        "[data-testid='zen-filterTodosFromTabs']",
+      );
       expect(element?.disabled).toBe(false);
       expect(element?.checked).toBe(true);
       return element!;

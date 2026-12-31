@@ -8,10 +8,10 @@ it never does, and how to check.
 
 ## In short
 
-- Your tabs, names, todos and settings stay in this browser, on your computer.
+- Your tabs, names, todos and settings stay in this browser, on your computer, unless
+  you export them or turn on sync for your settings.
 - There is no account, no analytics, no tracking and no server of ours.
-- The parts that go deeper, host overrides and AI agents, are off until you turn
-  them on.
+- Sync, host overrides and AI agents are off until you turn them on.
 - The code is open, so you can check all of this.
 
 ## What it keeps
@@ -30,6 +30,7 @@ it never does, and how to check.
 | You click **Download MCP server**                                     | A normal download from this project's GitHub releases                                                 |
 | A list shows a site's icon                                            | A request for that icon's address, when Chrome does not have it stored                                |
 | You turn on a [host override](./host-overrides)                       | Requests for the hostnames you listed go to the IP you chose                                          |
+| You turn on [sync](./settings#sync-your-settings)                     | Your display settings, quick actions and tags go to your own Google account, through Chrome's sync    |
 | You turn on [AI agents](./ai-agents)                                  | Tab data goes to a program on your own computer. What the AI client does with it is up to that client |
 
 None of it goes to the developer.
@@ -56,7 +57,7 @@ every permission and what it is for.
 
 | Permission                | Why                                                                              |
 | :------------------------ | :------------------------------------------------------------------------------- |
-| `storage`                 | To keep your tabs and settings on your computer                                  |
+| `storage`                 | To keep your tabs and settings, and to sync settings if you turn that on         |
 | `alarms`, `notifications` | For timers                                                                       |
 | `bookmarks`               | For **Bookmark**. It looks in the bookmarks bar only to find the folder you name |
 | `clipboardWrite`          | For **Copy link**. It can write to the clipboard, not read it                    |

@@ -1,11 +1,6 @@
 import * as v from "valibot";
 import { DEFAULT_SEARCH_ENGINE, SEARCH_ENGINE_IDS } from "@browser-deck/core/search/web-search";
-import {
-  clampFontSize,
-  clampGap,
-  clampGapPaddingRatio,
-  clampUiScale,
-} from "./ui-scale";
+import { clampFontSize, clampGap, clampGapPaddingRatio, clampUiScale } from "./ui-scale";
 import { clampVolume, DEFAULT_SOUND_VOLUME } from "@browser-deck/ui/sound/engine";
 import { snapClamp } from "@browser-deck/core/number";
 import { THEME_PREFERENCES } from "@browser-deck/ui/theme";
@@ -329,7 +324,7 @@ export type DisplaySettings = v.InferOutput<typeof displaySettingsSchema>;
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = DEFAULTS;
 
 /** Never throws: every field and the object itself carry a fallback. */
-function parseDisplaySettings(value: unknown): DisplaySettings {
+export function parseDisplaySettings(value: unknown): DisplaySettings {
   const settings = v.parse(displaySettingsSchema, value);
   return inheritsDevForgeLabels(value, settings) ? { ...settings, forgeLabels: true } : settings;
 }

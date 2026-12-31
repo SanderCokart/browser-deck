@@ -17,6 +17,19 @@ and kept the space bar in Alt+F. That was not how it should feel.
 Gotcha: do not turn `browseActiveSpace` on for Chrome search again. Zen still
 filters the empty overlay to the space you are in.
 
+## Chrome Deck: export, import and settings sync (2026-12-31)
+
+- The user wanted both: a file for different accounts, `storage.sync` within one.
+  Sync is off by default, as the privacy policy says data stays in the browser.
+- Sync covers display settings, quick actions (with their Lucide drawings) and tags.
+  When both sides changed, the account wins; tags are merged for a browser that joins.
+- The settings page now follows `displaySettings` changed elsewhere (both apps). It
+  ignores its own saves coming back, or a moving slider would jump.
+- **Unverified:** real sync between two computers. `verify:backup` only plays the
+  account by writing `storage.sync` itself.
+- **Before the next store upload:** paste the changed texts of `store/listing.md`. The
+  privacy page goes live with the push to `main`; do that first.
+
 ## Chrome MCP: connecting (2026-12-31)
 
 - Calls take a few milliseconds; the wait was the connection. Chrome closed the

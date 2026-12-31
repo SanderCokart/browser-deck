@@ -301,6 +301,20 @@ export const GROUPS = [
         level: 0,
         page: "settings#sound",
       },
+      {
+        title: "Export and import",
+        text: "Everything in one file, for another account or as a backup.",
+        level: 0,
+        page: "settings#move-to-another-browser-or-account",
+        only: "chrome",
+      },
+      {
+        title: "Settings sync",
+        text: "The same settings, quick actions and tags in every Chrome with your account. Off until you turn it on.",
+        level: 0,
+        page: "settings#sync-your-settings",
+        only: "chrome",
+      },
     ],
   },
   {

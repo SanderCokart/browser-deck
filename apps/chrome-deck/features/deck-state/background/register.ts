@@ -13,7 +13,13 @@ import {
 } from "./adapter";
 import { findTabByChromeId, isPlaceholderUrl, type DeckEvent } from "../model/reducer";
 import { isDeckNewTabTab, olderNewTabs } from "@/features/search/deck-new-tab";
-import type { DeckModel } from "../model/schema";
+import {
+  DECK_SESSION_KEY,
+  DECK_STATE_KEY,
+  emptyDeckSession,
+  type DeckModel,
+  type DeckState,
+} from "../model/schema";
 import { readDisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
 import { isExternalOpen, isRestored } from "./external";
 import { createOpenedTabs } from "./opened-tabs";
@@ -192,6 +198,41 @@ async function syncNow(force: boolean): Promise<void> {
   await deck.dispatch({
     type: "windowFocused",
     ...(focused?.id != null ? { windowId: focused.id } : {}),
+  });
+}
+
+/**
+ * An import: Deck goes on with another state. What Chrome has open is linked again, as
+ * after a restart; a page the new state does not know becomes a tab in it. `beside` is
+ * stored in the same step.
+ */
+export function deckReplaceState(
+  state: DeckState,
+  beside: { set: Record<string, unknown>; remove: string[] },
+): Promise<void> {
+  return enqueue(async () => {
+    const { placeholders } = (await deckAdapter().read()).session;
+    const known = new Set(state.tabs.map((tab) => tab.id));
+    const isKept = ([, row]: [string, { deckTabId: string }]) => known.has(row.deckTabId);
+    const rows = Object.entries(placeholders);
+    await browser.storage.local.set({ ...beside.set, [DECK_STATE_KEY]: state });
+    await browser.storage.local.remove(beside.remove);
+    await browser.storage.session.set({
+      [DECK_SESSION_KEY]: {
+        ...emptyDeckSession(),
+        placeholders: Object.fromEntries(rows.filter(isKept)),
+      },
+    });
+    // The next one loads what was just stored.
+    adapter = undefined;
+    // A page standing in for a tab that is gone. Closing it could close its window.
+    for (const [chromeTabId] of rows.filter((row) => !isKept(row))) {
+      await browser.tabs
+        .update(Number(chromeTabId), { url: "chrome://newtab/" })
+        .catch(() => undefined);
+    }
+    await syncNow(true);
+    notifyDeckChanged();
   });
 }
 

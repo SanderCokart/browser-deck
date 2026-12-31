@@ -21,13 +21,15 @@ No. The search works on its own. The side panel is there for when you want to
 ### What happens to my tabs if I remove it?
 
 Tabs that are loaded stay open in Chrome. Everything else, such as unloaded pins,
-spaces, folders and names, is deleted with the extension. There is no export yet.
-To keep a list, select tabs in the side panel, right-click and choose **Bookmark**
-first.
+spaces, folders and names, is deleted with the extension.
+[Export](./settings#move-to-another-browser-or-account) first to keep them.
 
 ### Does it sync between computers?
 
-No. Your tabs and settings stay in this browser profile.
+Your settings can, between browsers with the same Google account:
+[turn on sync](./settings#sync-your-settings). Tabs and spaces do not. An
+[export file](./settings#move-to-another-browser-or-account) moves everything, also to
+another account.
 
 ### Does it work in Incognito?
 
