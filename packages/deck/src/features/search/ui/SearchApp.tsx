@@ -1126,86 +1126,18 @@ export function SearchApp({
         .catch((error) => fail("Could not open tabs:", error));
       return;
     }
-    if (plan.type === "group") {
-      if (searchInteraction.manageDeckFolders) {
-        void (async () => {
-          const plainIds = plainBrowserIdsOf(plan.tabs);
-          if (plainIds.length > 0) {
-            await sendExtensionMessage({ type: "groupTabs", tabIds: plainIds, name: plan.name });
-          }
-          const deckIds = deckIdsOf(plan.tabs);
-          if (deckIds.length > 0) {
-            // The new folder takes the section its tabs live in, as a folder
-            // made for a tab in the panel menu does.
-            const pinned = plan.tabs.some((tab) => tab.pinned === true || isEssentialTab(tab));
-            const created = await sendExtensionMessage({
-              type: "createDeckFolder",
-              name: plan.name,
-              pinned,
-            });
-            await sendExtensionMessage({
-              type: "moveDeckTabsToFolder",
-              ids: deckIds,
-              folderId: created.id,
-            });
-          }
-        })()
-          .then(() => finish("success"))
-          .catch((error) => fail("Could not group tabs:", error));
-        return;
-      }
-      void sendExtensionMessage({ type: "groupTabs", tabIds: plan.tabIds, name: plan.name })
-        .then(() => finish("success"))
-        .catch((error) => fail("Could not group tabs:", error));
-      return;
-    }
-    if (plan.type === "space") {
-      if (deckOwnedMode) {
-        void (async () => {
-          const plainIds = plainBrowserIdsOf(plan.tabs);
-          if (plainIds.length > 0) {
-            await sendExtensionMessage({
-              type: "moveTabsToNamedSpace",
-              tabIds: plainIds,
-              name: plan.name,
-            });
-          }
-          const deckIds = deckIdsOf(plan.tabs);
-          if (deckIds.length > 0) {
-            const byName = (list: readonly SpaceInfo[]) =>
-              list.find((space) => space.name.toLowerCase() === plan.name.toLowerCase());
-            const wasActiveId = spaces.find((space) => space.isActive)?.id;
-            let space = byName(spaces);
-            if (!space) {
-              await sendExtensionMessage({ type: "createDeckSpace", name: plan.name });
-              const fresh = await sendExtensionMessage({ type: "getSpaces" }).catch(
-                () => [] as SpaceInfo[],
-              );
-              space = byName(fresh);
-              if (!space) throw new Error(`Space “${plan.name}” was not created.`);
-            }
-            await sendExtensionMessage({
-              type: "moveDeckTabsToSpace",
-              ids: deckIds,
-              spaceId: space.id,
-            });
-            // Creating a Deck space switches this window to it; put the window back.
-            if (wasActiveId && wasActiveId !== space.id) {
-              await sendExtensionMessage({ type: "switchSpace", spaceId: wasActiveId });
-            }
-          }
-        })()
-          .then(() => finish("success"))
-          .catch((error) => fail("Could not move tabs:", error));
-        return;
-      }
+    if (plan.type === "group" || plan.type === "space") {
+      // One message: the background makes the folder or space when there is none.
+      const group = plan.type === "group";
       void sendExtensionMessage({
-        type: "moveTabsToNamedSpace",
-        tabIds: plan.tabIds,
+        type: group ? "groupTabs" : "moveTabsToNamedSpace",
+        ...(deckOwnedMode
+          ? { tabIds: plainBrowserIdsOf(plan.tabs), deckTabIds: deckIdsOf(plan.tabs) }
+          : { tabIds: plan.tabIds }),
         name: plan.name,
       })
         .then(() => finish("success"))
-        .catch((error) => fail("Could not move tabs:", error));
+        .catch((error) => fail(`Could not ${group ? "group" : "move"} tabs:`, error));
       return;
     }
     if (plan.type === "todo") {

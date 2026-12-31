@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleDeckRequest, NOT_HANDLED } from "./ui-requests";
-import { model, normal, essential, space } from "../model/test-helpers";
+import { essential, folder, model, normal, pinned, run, space } from "../model/test-helpers";
 import type { DeckEvent } from "../model/reducer";
 
 const reload = vi.fn(async (_chromeTabId: number) => undefined);
@@ -126,5 +126,64 @@ describe("handleDeckRequest snapshot vs sidebar tabs", () => {
       domId?: string;
     };
     expect(row.domId).toBe("there");
+  });
+});
+
+describe("handleDeckRequest for >group and >space", () => {
+  /** A Deck that runs the events. */
+  function live() {
+    let current = model({
+      spaces: [space("s1"), space("s2", "Other")],
+      folders: [folder("f", "s2", "Work")],
+      tabs: [normal("a", "s1"), pinned("b", "s2"), normal("c", "s2"), essential("e")],
+    });
+    const { deps: base } = deps(current);
+    return {
+      state: () => current.state,
+      deps: {
+        ...base,
+        read: async () => current,
+        dispatch: async (event: DeckEvent) => {
+          current = run(current, [event]).model;
+        },
+      },
+    };
+  }
+  const all = { tabIds: [], deckTabIds: ["a", "b", "c", "e"] };
+
+  it("groups per space, in the folder of that name when there is one", async () => {
+    const deck = live();
+    await handleDeckRequest({ type: "groupTabs", ...all, name: "work" }, 1, deck.deps);
+    const { folders, tabs } = deck.state();
+    expect(folders.map((row) => [row.spaceId, row.name, row.pinned])).toEqual([
+      ["s2", "Work", true],
+      ["s1", "work", false],
+    ]);
+    const made = folders[1]!.id;
+    expect(tabs.map((tab) => [tab.id, tab.folderId])).toEqual(
+      expect.arrayContaining([
+        ["a", made],
+        ["b", "f"],
+        ["c", "f"],
+        ["e", undefined],
+      ]),
+    );
+  });
+
+  it("moves to the space of that name, or makes it without going there", async () => {
+    const deck = live();
+    const move = (name: string, ...deckTabIds: string[]) =>
+      handleDeckRequest(
+        { type: "moveTabsToNamedSpace", tabIds: [], deckTabIds, name },
+        1,
+        deck.deps,
+      );
+    const spaceOf = (id: string) => deck.state().tabs.find((tab) => tab.id === id)?.spaceId;
+    await move("other", "a");
+    expect(spaceOf("a")).toBe("s2");
+    await move("Voyage", "a", "b");
+    const made = deck.state().spaces.find((row) => row.name === "Voyage")!;
+    expect([spaceOf("a"), spaceOf("b"), spaceOf("c")]).toEqual([made.id, made.id, "s2"]);
+    expect((await deck.deps.read()).session.windows["1"]?.spaceId).toBe("s1");
   });
 });

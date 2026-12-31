@@ -560,16 +560,32 @@ export const extensionRequestSchema = v.variant("type", [
       "No tabs to unload.",
     ),
   ),
-  v.object({
-    type: v.literal("groupTabs"),
-    tabIds: v.pipe(v.array(tabIdSchema), v.minLength(1)),
-    name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)),
-  }),
-  v.object({
-    type: v.literal("moveTabsToNamedSpace"),
-    tabIds: v.pipe(v.array(tabIdSchema), v.minLength(1)),
-    name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)),
-  }),
+  v.pipe(
+    v.object({
+      type: v.literal("groupTabs"),
+      tabIds: v.array(tabIdSchema),
+      /** Chrome Deck: Deck tabs, loaded or not. */
+      deckTabIds: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
+      name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)),
+    }),
+    v.check(
+      (message) => message.tabIds.length > 0 || (message.deckTabIds?.length ?? 0) > 0,
+      "No tabs to group.",
+    ),
+  ),
+  v.pipe(
+    v.object({
+      type: v.literal("moveTabsToNamedSpace"),
+      tabIds: v.array(tabIdSchema),
+      /** Chrome Deck: Deck tabs, loaded or not. */
+      deckTabIds: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
+      name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)),
+    }),
+    v.check(
+      (message) => message.tabIds.length > 0 || (message.deckTabIds?.length ?? 0) > 0,
+      "No tabs to move.",
+    ),
+  ),
   v.object({
     type: v.literal("getFolders"),
     anchorTabId: optionalTabIdSchema,

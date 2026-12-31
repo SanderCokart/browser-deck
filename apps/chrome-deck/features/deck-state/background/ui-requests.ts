@@ -1,3 +1,4 @@
+import { sectionOf } from "../model/order";
 /**
  * The search UI's tab-list requests, answered from Deck state while Deck
  * owns the tabs (plan phase 3). `handleDeckRequest` returns `NOT_HANDLED`
@@ -28,6 +29,26 @@ export type DeckRequestDeps = {
   /** The window's active tab when it is Deck's New Tab page. */
   newTabIn(windowId: number): Promise<number | undefined>;
 };
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Pins stay pins, normal tabs stay normal; an essential lands as a pin. */
+async function moveToSpace(
+  ids: readonly string[],
+  spaceId: string,
+  deps: DeckRequestDeps,
+): Promise<void> {
+  const { state } = await deps.read();
+  for (const id of ids) {
+    const tab = findTab(state, id);
+    if (!tab || tab.spaceId === spaceId) continue;
+    await deps.dispatch({
+      type: "move",
+      deckTabIds: [id],
+      to: { section: tab.kind === "normal" ? "normal" : "pinned", spaceId },
+    });
+  }
+}
 
 /** Whether the tab is the one on screen in the window it is live in. */
 export function isOnScreen(model: DeckModel, deckTabId: string): boolean {
@@ -156,18 +177,51 @@ export async function handleDeckRequest(
       });
       return undefined;
     case "moveDeckTabsToSpace": {
-      const model = await deps.read();
-      // Pins stay pins, normal tabs stay normal; an essential lands as a pin.
-      for (const id of message.ids) {
-        const tab = findTab(model.state, id);
-        if (!tab || tab.spaceId === message.spaceId) continue;
+      await moveToSpace(message.ids, message.spaceId, deps);
+      return undefined;
+    }
+    case "moveTabsToNamedSpace": {
+      if (!message.deckTabIds?.length) return NOT_HANDLED;
+      const byName = async () =>
+        (await deps.read()).state.spaces.find((space) => sameName(space.name, message.name));
+      // No window id: a space made for the tabs is not switched to.
+      if (!(await byName())) await deps.dispatch({ type: "createSpace", name: message.name });
+      const space = await byName();
+      if (!space) throw new Error(`Space “${message.name}” was not created.`);
+      await moveToSpace(message.deckTabIds, space.id, deps);
+      return message.tabIds.length > 0 ? NOT_HANDLED : undefined;
+    }
+    case "groupTabs": {
+      if (!message.deckTabIds?.length) return NOT_HANDLED;
+      const wanted = new Set(message.deckTabIds);
+      const tabs = (await deps.read()).state.tabs.filter(
+        (tab) => wanted.has(tab.id) && tab.kind !== "essential",
+      );
+      // A folder is in one space: tabs of several get one in each (Zen).
+      for (const spaceId of new Set(tabs.flatMap((tab) => tab.spaceId ?? []))) {
+        const own = tabs.filter((tab) => tab.spaceId === spaceId);
+        const folders = async () =>
+          (await deps.read()).state.folders.filter(
+            (folder) => folder.spaceId === spaceId && sameName(folder.name, message.name),
+          );
+        if ((await folders()).length === 0) {
+          await deps.dispatch({
+            type: "createFolder",
+            spaceId,
+            name: message.name,
+            // With a pin among them the folder goes above the divider.
+            pinned: own.some((tab) => tab.kind === "pinned"),
+          });
+        }
+        const [folder] = await folders();
+        if (!folder) throw new Error("Could not create the folder.");
         await deps.dispatch({
           type: "move",
-          deckTabIds: [id],
-          to: { section: tab.kind === "normal" ? "normal" : "pinned", spaceId: message.spaceId },
+          deckTabIds: own.map((tab) => tab.id),
+          to: { section: sectionOf(folder), spaceId, folderId: folder.id },
         });
       }
-      return undefined;
+      return message.tabIds.length > 0 ? NOT_HANDLED : undefined;
     }
     case "setDeckTabsEssential": {
       if (message.essential) {
@@ -198,6 +252,7 @@ export async function handleDeckRequest(
       if (!message.deckTabIds?.length) return NOT_HANDLED;
       const model = await deps.read();
       const chromeIds: number[] = [];
+      const unloaded: string[] = [];
       for (const id of message.deckTabIds) {
         const link = model.session.links[id];
         if (link) chromeIds.push(link.chromeTabId);
@@ -253,7 +308,6 @@ export async function handleDeckRequest(
     case "placeDeckItems": {
       // Placed in this window's space: what was brought over from another space
       // (held on its icon while dragging) moves here. The search lists every space
-      const unloaded: string[] = [];
       // and says which.
       const model = await deps.read();
       const spaceId =

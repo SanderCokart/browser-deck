@@ -2445,59 +2445,22 @@ describe("SearchApp", () => {
       root.remove();
     });
 
-    it("files tabs into a new Deck folder with >group", async () => {
+    it("hands >group and >space over whole, so they finish without this page", async () => {
       const { root, sendMessage, run } = await mountChromeCommandTabs();
       await run("settings >group -- Trips");
+      const tabs = { tabIds: [], deckTabIds: ["deck-parked"] };
+      await vi.waitFor(() =>
+        expect(sendMessage).toHaveBeenCalledWith({ type: "groupTabs", ...tabs, name: "Trips" }),
+      );
+      await run("settings >space -- Voyage");
       await vi.waitFor(() =>
         expect(sendMessage).toHaveBeenCalledWith({
-          type: "createDeckFolder",
-          name: "Trips",
-          pinned: false,
+          ...{ type: "moveTabsToNamedSpace", ...tabs, name: "Voyage" },
         }),
       );
-      await vi.waitFor(() =>
-        expect(sendMessage).toHaveBeenCalledWith({
-          type: "moveDeckTabsToFolder",
-          ids: ["deck-parked"],
-          folderId: "new-folder",
-        }),
-      );
-      expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "groupTabs" }));
-      render(null, root);
-      root.remove();
-    });
-
-    it("moves tabs to a named Deck space with >space, creating it when missing", async () => {
-      const { root, sendMessage, run } = await mountChromeCommandTabs();
-      await run("settings >space -- Home");
-      await vi.waitFor(() =>
-        expect(sendMessage).toHaveBeenCalledWith({
-          type: "moveDeckTabsToSpace",
-          ids: ["deck-parked"],
-          spaceId: "space-home",
-        }),
-      );
-      await run("roadmap >space -- Trips");
-      await vi.waitFor(() =>
-        expect(sendMessage).toHaveBeenCalledWith({ type: "createDeckSpace", name: "Trips" }),
-      );
-      await vi.waitFor(() =>
-        expect(sendMessage).toHaveBeenCalledWith({
-          type: "moveDeckTabsToSpace",
-          ids: ["deck-pin"],
-          spaceId: "space-created",
-        }),
-      );
-      // Creating the space switched the window to it; the command switches back.
-      await vi.waitFor(() =>
-        expect(sendMessage).toHaveBeenCalledWith({
-          type: "switchSpace",
-          spaceId: "space-work",
-        }),
-      );
-      expect(sendMessage).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: "moveTabsToNamedSpace" }),
-      );
+      for (const type of ["createDeckFolder", "createDeckSpace", "switchSpace"]) {
+        expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type }));
+      }
       render(null, root);
       root.remove();
     });
@@ -2525,7 +2488,6 @@ describe("SearchApp", () => {
           url: "https://github.com/acme/app/pull/8",
           favIconUrl: "",
           windowId: 1,
-      // In one request: the first tab to show would take this page away.
         },
         {
           // A todo-marked issue: filtered out of the navigator list, but
@@ -2563,6 +2525,7 @@ describe("SearchApp", () => {
       expect(root.querySelector("[data-testid='zen-organize-forge']")).toBeNull();
       expect(root.querySelector("[data-testid='zen-issue-folder']")?.textContent).toContain("#4");
       root.querySelector<HTMLButtonElement>("[data-testid='zen-open-all-forge']")!.click();
+      // In one request: the first tab to show would take this page away.
       await vi.waitFor(() =>
         expect(sendMessage).toHaveBeenCalledWith({
           type: "openTabs",
