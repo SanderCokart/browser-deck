@@ -71,7 +71,6 @@ export interface ChromeBridgeDeps {
   overlayLabels(): Promise<Map<number, string>>;
   readCustomTodos(): Promise<CustomTodo[]>;
   writeCustomTodos(todos: CustomTodo[]): Promise<void>;
-  createChromeTab(url: string, active: boolean): Promise<number>;
   getChromeTab(
     tabId: number,
   ): Promise<{ id: number; url?: string; title?: string; status?: string } | undefined>;
@@ -392,20 +391,14 @@ export async function executeChromeBridgeCommand(
     case "openTab": {
       if (command.spaceId) requireSpace(model, command.spaceId);
       if (command.folderId) requireFolder(model, command.folderId);
-      const chromeTabId = await deps.createChromeTab(command.url, command.active);
-      let deckTabId: string | undefined;
-      for (let attempt = 0; attempt < 20 && !deckTabId; attempt += 1) {
-        const current = await deps.readModel();
-        deckTabId = Object.entries(current.session.links).find(
-          ([, link]) => link.chromeTabId === chromeTabId,
-        )?.[0];
-        if (!deckTabId) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-      }
-      if (!deckTabId) {
-        throw new Error("Chrome Deck did not adopt the new tab.");
-      }
+      const deckTabId = deps.newId();
+      await deps.dispatch({
+        type: "newTab",
+        deckTabId,
+        url: command.url,
+        windowId,
+        active: command.active,
+      });
       const after = await deps.readModel();
       const tab = requireTab(after, deckTabId);
       if (command.folderId) {
@@ -421,7 +414,7 @@ export async function executeChromeBridgeCommand(
       if (command.pinned && !command.folderId) {
         await deckReq({ type: "setDeckTabsPinned", ids: [deckTabId], pinned: true });
       }
-      return { deckTabId, chromeTabId };
+      return { deckTabId, chromeTabId: after.session.links[deckTabId]?.chromeTabId ?? null };
     }
     case "listTimers": {
       const byChromeId = new Map<string, string>();

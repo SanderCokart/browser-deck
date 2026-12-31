@@ -62,6 +62,40 @@ describe("story 3: opening a tab", () => {
   });
 });
 
+describe("a new tab an agent asks for", () => {
+  const pin = pinned("p", "s1", 5);
+
+  it("is its own row when an unloaded pin already has the page", () => {
+    const { model: after, effects } = run(model({ tabs: [pin] }), [
+      { type: "newTab", deckTabId: "n", url: pin.url, windowId: 1, active: false },
+      { type: "linked", deckTabId: "n", chromeTabId: 100, windowId: 1 },
+      {
+        type: "chromeTabChanged",
+        chromeTabId: 100,
+        windowId: 1,
+        url: pin.url,
+        title: "Page",
+        active: false,
+        external: true,
+      },
+    ]);
+    expect(effects).toEqual([
+      { kind: "createTab", deckTabId: "n", windowId: 1, url: pin.url, active: false },
+    ]);
+    expect(after.state.tabs.find((tab) => tab.id === "p")).toEqual(pin);
+    expect(after.session.links).toEqual({ n: { chromeTabId: 100, windowId: 1 } });
+  });
+
+  it("comes to the front when asked", () => {
+    const { effects } = run(model(), [
+      { type: "newTab", deckTabId: "n", url: "https://x.test/n", windowId: 1, active: true },
+    ]);
+    expect(effects).toEqual([
+      { kind: "createTab", deckTabId: "n", windowId: 1, url: "https://x.test/n", active: true },
+    ]);
+  });
+});
+
 describe("story 4: Ctrl+W lands where Zen lands", () => {
   const ctrlW = (chromeTabId: number) =>
     ({ type: "closeOrUnload", windowId: 1, chromeTabId, active: true }) as const;

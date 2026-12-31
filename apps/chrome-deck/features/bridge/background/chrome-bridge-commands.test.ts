@@ -79,6 +79,17 @@ function fakeDeps(model: DeckModel) {
     readModel: async () => model,
     dispatch: async (event) => {
       calls.dispatches.push(event);
+      if (event.type === "newTab") {
+        model.state.tabs.push({
+          id: event.deckTabId,
+          url: event.url,
+          title: event.url,
+          kind: "normal",
+          spaceId: "s1",
+          lastUsed: 0,
+        });
+        model.session.links[event.deckTabId] = { chromeTabId: 555, windowId: 1 };
+      }
       if (event.type === "createSpace") {
         model.state.spaces.push({ id: "s-new", name: event.name });
       }
@@ -154,18 +165,6 @@ function fakeDeps(model: DeckModel) {
     readCustomTodos: async () => customTodos,
     writeCustomTodos: async (todos) => {
       customTodos = todos;
-    },
-    createChromeTab: async () => {
-      model.state.tabs.push({
-        id: "d-new",
-        url: "https://example.com/new",
-        title: "",
-        kind: "normal",
-        spaceId: "s1",
-        lastUsed: 0,
-      });
-      model.session.links["d-new"] = { chromeTabId: 555, windowId: 1 };
-      return 555;
     },
     getChromeTab: async (id) => ({
       id,
@@ -280,7 +279,7 @@ describe("executeChromeBridgeCommand", () => {
     expect(reorder).toMatchObject({ type: "reorder", deckTabIds: ["d-issue", "d-beta"] });
   });
 
-  it("adopts a created tab and files it into the requested folder", async () => {
+  it("creates a tab of its own and files it into the requested folder", async () => {
     const { deps, calls } = fakeDeps(fakeModel());
     const created = (await executeChromeBridgeCommand(
       {
@@ -293,7 +292,7 @@ describe("executeChromeBridgeCommand", () => {
       },
       deps,
     )) as { deckTabId: string; chromeTabId: number };
-    expect(created).toEqual({ deckTabId: "d-new", chromeTabId: 555 });
+    expect(created).toEqual({ deckTabId: "custom-1", chromeTabId: 555 });
     expect(calls.dispatches).toContainEqual(
       expect.objectContaining({
         type: "move",

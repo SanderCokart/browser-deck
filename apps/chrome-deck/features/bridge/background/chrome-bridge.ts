@@ -162,17 +162,6 @@ export function createDefaultChromeBridgeDeps(): ChromeBridgeDeps {
         (await browser.storage.local.get(CUSTOM_TODOS_STORAGE_KEY))[CUSTOM_TODOS_STORAGE_KEY],
       ),
     writeCustomTodos: (todos) => browser.storage.local.set({ [CUSTOM_TODOS_STORAGE_KEY]: todos }),
-    createChromeTab: async (url, active) => {
-      const win = await browser.windows
-        .getLastFocused({ windowTypes: ["normal"] })
-        .catch(() => undefined);
-      const tab = await browser.tabs.create({
-        url,
-        active,
-        ...(win?.id != null ? { windowId: win.id } : {}),
-      });
-      return tab.id!;
-    },
     getChromeTab: async (tabId) => {
       const tab = await browser.tabs.get(tabId).catch(() => undefined);
       return tab ? { id: tab.id!, url: tab.url, title: tab.title, status: tab.status } : undefined;

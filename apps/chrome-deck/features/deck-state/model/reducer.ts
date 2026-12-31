@@ -113,6 +113,11 @@ export type DeckEvent =
   | { type: "reopenClosedTab"; windowId: number }
   /** Copy the rows, each next to its original. `open` puts the (last) copy on screen. */
   | { type: "duplicate"; deckTabIds: string[]; windowId: number; open: boolean }
+  /**
+   * A new tab Deck makes itself, for an agent. Unlike a tab that appears in Chrome,
+   * it never takes over a row that already has this page.
+   */
+  | { type: "newTab"; deckTabId: string; url: string; windowId: number; active: boolean }
   | { type: "resetPinnedUrl"; deckTabId: string }
   /**
    * Browser start, or the last window closed: every pin and essential goes
@@ -358,6 +363,8 @@ class Draft {
         return this.removeTabs(event.deckTabIds.flatMap((id) => this.tab(id) ?? []));
       case "reopenClosedTab":
         return this.reopenClosedTab(event.windowId);
+      case "newTab":
+        return this.newTab(event);
       case "duplicate":
         return this.duplicate(event.deckTabIds, event.windowId, event.open);
       case "renameTab":
@@ -543,6 +550,16 @@ class Draft {
       });
     }
     if (shown) this.open(shown.copy.id, windowId);
+  }
+
+  private newTab(event: Extract<DeckEvent, { type: "newTab" }>): void {
+    const { deckTabId, url, windowId, active } = event;
+    const spaceId = windowSpaceId(this.session, windowId) ?? this.ensureWindowSpace(windowId);
+    if (!spaceId) return;
+    const tab: DeckTab = { id: deckTabId, url, title: url, kind: "normal", spaceId, lastUsed: 0 };
+    this.insertAtTop([tab], (row) => row.kind === "normal" && row.spaceId === spaceId);
+    if (active) this.open(deckTabId, windowId);
+    else this.effects.push({ kind: "createTab", deckTabId, windowId, url, active });
   }
 
   private showSpace(windowId: number, spaceId: string): void {

@@ -335,6 +335,20 @@ try {
     }, "the opened tab to be in front");
   });
 
+  await check("opening a page an unloaded pin already has leaves the pin alone", async () => {
+    const find = async (id) =>
+      (await callTool("chrome_list_tabs", { fields: "full", groupBy: "none" })).tabs.find(
+        (tab) => tab.deckId === id,
+      );
+    await callTool("chrome_unload_tab", { deckTabIds: [gamma.domId] });
+    const before = await find(gamma.domId);
+    const opened = await callTool("chrome_open_tab", { url: before.url });
+    if (opened.deckId === gamma.domId) throw new Error("the pin was taken over");
+    const after = await find(gamma.domId);
+    if (after.loaded || !after.pinned) throw new Error(`the pin changed: ${JSON.stringify(after)}`);
+    await until(async () => ((await find(opened.deckId))?.active ? true : null), "the new tab");
+  });
+
   await check("chrome_apply_patch dry-run plans without executing", async () => {
     const planned = await callTool("chrome_apply_patch", {
       dryRun: true,
