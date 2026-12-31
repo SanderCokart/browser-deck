@@ -88,7 +88,12 @@ export function installBrowserMock(
     changed();
   };
   /** Puts tabs last in a section, in this order; Zen's folders only hold pins. */
-  const placeTabs = (ids: readonly string[], pinned: boolean, folderId?: string) => {
+  const placeTabs = (
+    ids: readonly string[],
+    pinned: boolean,
+    folderId?: string,
+    beforeId?: string,
+  ) => {
     const folder = DEMO_FOLDERS.find((item) => item.id === folderId);
     const placed = ids.flatMap((id): TabInfo[] => {
       const tab = snapshot.tabs.find((item) => item.domId === id);
@@ -109,10 +114,9 @@ export function installBrowserMock(
         },
       ];
     });
-    snapshot.tabs = [
-      ...snapshot.tabs.filter((tab) => !tab.domId || !ids.includes(tab.domId)),
-      ...placed,
-    ];
+    const rest = snapshot.tabs.filter((tab) => !tab.domId || !ids.includes(tab.domId));
+    const at = beforeId ? rest.findIndex((tab) => tab.domId === beforeId) : -1;
+    snapshot.tabs = rest.toSpliced(at === -1 ? rest.length : at, 0, ...placed);
     changed();
   };
 
@@ -223,7 +227,6 @@ export function installBrowserMock(
       case "moveTabToFolder":
       case "reorderDeckTabs":
       case "toggleDeckFolder":
-      case "placeDeckItems":
       case "newTabInFolder":
       case "renameDeckTab":
       case "setDeckTabsPinned":
@@ -259,6 +262,11 @@ export function installBrowserMock(
         return undefined;
       case "moveDeckTabsToFolder":
         placeTabs(message.ids, true, message.folderId);
+        return undefined;
+      case "placeDeckItems":
+        if ("ids" in message.item) {
+          placeTabs(message.item.ids, true, message.parentId, message.beforeId);
+        }
         return undefined;
       case "createDeckFolder":
         return { id: "folder" };

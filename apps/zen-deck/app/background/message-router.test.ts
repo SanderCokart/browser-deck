@@ -172,7 +172,7 @@ describe("dispatchExtensionMessage", () => {
     await send(space);
     expect(api.changeTabList).toHaveBeenNthCalledWith(1, drag, 9);
     expect(api.changeTabList).toHaveBeenNthCalledWith(2, space, 9);
-    const folder = { type: "placeDeckItems", item: { folderId: "f" }, pinned: false } as const;
+    const folder = { type: "toggleDeckFolder", folderId: "f" } as const;
     await expect(send(folder)).rejects.toThrow("does not support");
   });
 

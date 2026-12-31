@@ -8,7 +8,8 @@ once.
 Drag a tab, or everything you picked. A line shows where it will land.
 
 - **Above or below the divider** pins or unpins it.
-- **On a folder** files it there.
+- **On a folder's name** files it there. **Between the tabs in a folder** puts it at
+  that place.
 - **On the tiles** makes it an essential. It always goes last, because Zen offers
   add-ons no way to put essentials in order.
 - **On a space icon** moves it to that space.

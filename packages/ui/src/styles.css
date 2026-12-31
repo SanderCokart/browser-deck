@@ -1239,6 +1239,11 @@
     position: relative;
   }
 
+  /* The line at the first or last row of a folder is just outside the folder's box. */
+  .zs-acc-clip:has([data-drop]) {
+    overflow: visible;
+  }
+
   /* The dragged tab goes into this folder. */
   .zs-acc[data-drop-into] {
     border-radius: var(--zen-radius);

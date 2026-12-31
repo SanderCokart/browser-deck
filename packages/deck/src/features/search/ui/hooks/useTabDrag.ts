@@ -55,23 +55,32 @@ function rowTarget(listbox: Element, { clientY: y }: Point): TabDropTarget | und
   return { kind: y > middle(box) ? "after" : "before", id: deckId! };
 }
 
-/** Folders take a tab in as a whole; loose rows take it above or below. */
+/** Rows take a tab above or below, in a folder too; the rest of a folder takes it in. */
 function flatRowTarget(listbox: Element, point: Point): TabDropTarget | undefined {
   const { clientY: y } = point;
   const folder = [...listbox.querySelectorAll<HTMLElement>("[data-folder-id]")]
     .filter((element) => contains(element.getBoundingClientRect(), point))
     .at(-1);
-  if (folder) return { kind: "folder", folderId: folder.dataset.folderId! };
+  // Inside a folder its rows and headings compete; outside, a folder's rows do not reach out.
+  const candidates = folder
+    ? [...folder.querySelectorAll<HTMLElement>("[data-deck-id], [data-folder-head]")].filter(
+        // The rows of a shut folder are still there, behind its heading.
+        (row) => !row.closest("[inert]"),
+      )
+    : listbox.querySelectorAll<HTMLElement>("[data-loose]");
 
-  let nearest: { id: string; box: DOMRect; distance: number } | undefined;
-  for (const element of listbox.querySelectorAll<HTMLElement>("[data-loose]")) {
+  let nearest: { element: HTMLElement; box: DOMRect; distance: number } | undefined;
+  for (const element of candidates) {
     const row = element.getBoundingClientRect();
     const distance = Math.max(row.top - y, y - row.bottom, 0);
     if (distance <= ROW_REACH_PX && (!nearest || distance < nearest.distance)) {
-      nearest = { id: element.dataset.deckId!, box: row, distance };
+      nearest = { element, box: row, distance };
     }
   }
-  return nearest && { kind: y > middle(nearest.box) ? "after" : "before", id: nearest.id };
+  const { deckId, folderHead } = nearest?.element.dataset ?? {};
+  if (nearest && deckId) return { kind: y > middle(nearest.box) ? "after" : "before", id: deckId };
+  const folderId = folderHead ?? folder?.dataset.folderId;
+  return folderId ? { kind: "folder", folderId } : undefined;
 }
 
 /** The essential the drop goes before, skipping the dragged ones. */

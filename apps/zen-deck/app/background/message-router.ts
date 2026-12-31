@@ -296,6 +296,7 @@ function handleParsedRequest(
         ? handlers.linkOpensNewTab(sender.tab.id, message.url)
         : Promise.resolve();
     case "arrangeDeckTabs":
+    case "placeDeckItems":
     case "moveDeckTabsToFolder":
     case "moveDeckTabsToSpace":
     case "setDeckTabsPinned":
@@ -305,7 +306,6 @@ function handleParsedRequest(
       return handlers.changeTabList(message, anchorTabId);
     case "reorderDeckTabs":
     case "toggleDeckFolder":
-    case "placeDeckItems":
     case "newTabInFolder":
     case "renameDeckTab":
     case "closeDeckTabs":

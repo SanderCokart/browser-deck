@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dropMark, dropPlan, essentialColumns, MAX_ESSENTIALS, type DropSections } from "./drop";
+import {
+  dropMark,
+  dropPlan,
+  dropRequests,
+  essentialColumns,
+  MAX_ESSENTIALS,
+  type DropSections,
+} from "./drop";
 
 const rows = (...ids: string[]) => ids.map((domId) => ({ domId }));
 const list = (parts: Partial<DropSections>): DropSections => ({
@@ -43,14 +50,48 @@ describe("dropPlan", () => {
     });
   });
 
-  it("a folder header or a row inside a folder moves the tab into that folder", () => {
+  it("a folder header moves the tab into that folder", () => {
     expect(
       dropPlan(sections, { kind: "tab", id: "n1" }, { kind: "folder", folderId: "f1" }),
     ).toEqual({ kind: "folder", folderId: "f1", ids: ["n1"] });
-    expect(dropPlan(sections, { kind: "tab", id: "n1" }, { kind: "before", id: "pf" })).toEqual({
-      kind: "folder",
-      folderId: "f1",
-      ids: ["n1"],
+  });
+
+  it("a row inside a folder takes the tab above or below it, in that folder", () => {
+    const folder = list({
+      pinnedFolders: [
+        {
+          folder: { id: "f" },
+          tabs: [...rows("a", "b", "c"), { domId: "s", folderId: "sub" }],
+        },
+      ],
+      normal: rows("n"),
+    });
+    const drop = (id: string, kind: "before" | "after", onto: string) =>
+      dropPlan(folder, { kind: "tab", id }, { kind, id: onto });
+    const inF = { kind: "inFolder", folderId: "f", pinned: true };
+    expect(drop("c", "before", "a")).toEqual({ ...inF, ids: ["c"], beforeId: "a" });
+    expect(drop("a", "after", "b")).toEqual({ ...inF, ids: ["a"], beforeId: "c" });
+    expect(drop("n", "after", "c")).toEqual({ ...inF, ids: ["n"] });
+    // Never before itself.
+    expect(drop("b", "after", "a")).toEqual({ ...inF, ids: ["b"], beforeId: "c" });
+    // A sub-folder's tab takes it into the sub-folder.
+    expect(drop("a", "before", "s")).toEqual({
+      ...inF,
+      folderId: "sub",
+      ids: ["a"],
+      beforeId: "s",
+    });
+    expect(dropRequests(drop("c", "before", "a")!)).toEqual([
+      {
+        type: "placeDeckItems",
+        item: { ids: ["c"] },
+        pinned: true,
+        parentId: "f",
+        beforeId: "a",
+      },
+    ]);
+    expect(dropMark(folder, { kind: "tab", id: "c" }, { kind: "before", id: "a" })).toEqual({
+      ...{ at: "row", id: "a", edge: "before" },
     });
   });
 
@@ -151,9 +192,9 @@ describe("dragging a picked block", () => {
       dropPlan(sections, block("n1", ["p1", "n1"]), { kind: "folder", folderId: "f1" }),
     ).toEqual({ kind: "folder", folderId: "f1", ids: ["p1", "n1"] });
     expect(dropPlan(sections, block("n1", ["p1", "n1"]), { kind: "before", id: "pf" })).toEqual({
-      kind: "folder",
-      folderId: "f1",
+      ...{ kind: "inFolder", folderId: "f1", pinned: true },
       ids: ["p1", "n1"],
+      beforeId: "pf",
     });
   });
 

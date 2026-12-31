@@ -214,7 +214,7 @@ bridge protocol is unchanged (1).
   fallback overlay cannot change them (icon data). Zen's list shows
   the active space while nothing is typed; `features/zen/list-requests.ts`
   carries out drags on Zen's own tabs.
-- **`pnpm verify:zen`** (in `apps/zen-deck`) runs 20 checks in the real Zen with
+- **`pnpm verify:zen`** (in `apps/zen-deck`) runs 23 checks in the real Zen with
   a throwaway profile. Zen's quirks when moving tabs: that app's `AGENTS.md`.
 - **Media:** Chrome screenshots, Chrome recordings, Zen screenshots and
   `scripts/record-gif.mjs` can run at the same time (about 3 minutes); the store
@@ -259,6 +259,10 @@ bridge protocol is unchanged (1).
   overlay's frame), dragging whole folders, and holding a tab on a space icon
   to go there (switching space closes the overlay).
 - While searching, rows only drag onto the essentials.
+- **Zen, in a folder (2026-12-31):** a row in a folder takes a tab above or below it
+  (`inFolder` in `drop.ts` → `placeDeckItems` → `placeInFolder` in
+  `features/zen/list-requests.ts`); the folder's heading files it last. Zen Deck still
+  cannot drag folders in the search, or drop a tab beside one.
 - No NOW text anywhere; the ring marks the current tab. README screenshots
   still show the old labels.
 

@@ -114,7 +114,7 @@ describe("tabDropTargetAt", () => {
   });
 });
 
-describe("tabDropTargetAt with folders in place (Chrome Deck)", () => {
+describe("tabDropTargetAt with folders", () => {
   /** Folder `f`, open, with tab `in` and the shut folder `g`, whose tab is hidden. */
   function folders() {
     const list = add(document.body, [0, 0, 400, 400]);
@@ -131,6 +131,20 @@ describe("tabDropTargetAt with folders in place (Chrome Deck)", () => {
   }
   const over = (y: number) =>
     tabDropTargetAt(folders(), at(50, y), { ...limits("x"), placeFolders: true });
+  const inZen = (y: number) => tabDropTargetAt(folders(), at(50, y), limits("x"));
+
+  it("in Zen a heading takes the drop in whole, and rows take it by half", () => {
+    expect(inZen(43)).toEqual({ kind: "folder", folderId: "f" });
+    expect(inZen(78)).toEqual({ kind: "folder", folderId: "f" });
+    expect(inZen(90)).toEqual({ kind: "before", id: "in" });
+    expect(inZen(120)).toEqual({ kind: "after", id: "in" });
+    // The gap between the row and the sub-folder is still the row's.
+    expect(inZen(125)).toEqual({ kind: "after", id: "in" });
+    expect(inZen(150)).toEqual({ kind: "folder", folderId: "g" });
+    // Past the shut sub-folder: its hidden row takes nothing, and a row does not reach out.
+    expect(inZen(172)).toEqual({ kind: "folder", folderId: "g" });
+    expect(inZen(184)).toEqual({ kind: "pinnedEnd" });
+  });
 
   it("a heading takes the drop inside, its edges beside it", () => {
     expect(over(43)).toEqual({ kind: "before", id: "f" });

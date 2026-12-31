@@ -156,6 +156,33 @@ describe("folders and spaces", () => {
     ]);
   });
 
+  it("puts tabs at a place in a folder, and does nothing for one already there", async () => {
+    const place = async (ids: string[], beforeId?: string) =>
+      (
+        await run({
+          ...{ type: "placeDeckItems", item: { ids }, pinned: true, parentId: "F" },
+          ...(beforeId ? { beforeId } : {}),
+        })
+      ).calls;
+    expect(await place(["f2"], "f1")).toEqual([["moveTab", "f2", "before f1"]]);
+    expect(await place(["f1"])).toEqual([["moveTab", "f1", "after f2"]]);
+    expect(await place(["f1"], "f2")).toEqual([]);
+    expect(await place(["f2"])).toEqual([]);
+    expect(await place(["n1", "mail"], "f2")).toEqual([
+      ["clearEssential", ["mail"]],
+      ["moveTabsToFolder", ["n1", "mail"], "F"],
+      ["moveTab", "n1", "after f1"],
+      ["moveTab", "mail", "after n1"],
+    ]);
+  });
+
+  it("refuses to place a folder, or a tab outside one", async () => {
+    const request = { type: "placeDeckItems", pinned: true } as const;
+    const error = "Zen Deck can only place tabs inside a folder.";
+    expect(await run({ ...request, item: { folderId: "F" } })).toEqual({ calls: [], error });
+    expect(await run({ ...request, item: { ids: ["n1"] } })).toEqual({ calls: [], error });
+  });
+
   it("touches nothing when the folder or space is gone", async () => {
     const ids = ["mail", "n1"];
     const folder = await run({ type: "moveDeckTabsToFolder", ids, folderId: "gone" });

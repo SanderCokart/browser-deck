@@ -15,6 +15,7 @@ export type ListRequest = Extract<
   {
     type:
       | "arrangeDeckTabs"
+      | "placeDeckItems"
       | "moveDeckTabsToFolder"
       | "moveDeckTabsToSpace"
       | "setDeckTabsPinned"
@@ -72,9 +73,24 @@ export async function runListRequest(
   const pick = (domIds: readonly string[]) =>
     [...new Set(domIds)].flatMap((domId) => rows.get(domId) ?? []);
 
+  /** Checked first, so an essential is not given up for a folder that is gone. */
+  const requireFolder = async (folderId: string) => {
+    if (!(await workspace.listFolders(anchorTabId)).some((folder) => folder.id === folderId)) {
+      throw new Error("That folder no longer exists.");
+    }
+  };
+
   switch (request.type) {
     case "arrangeDeckTabs":
       return arrange(workspace, rows, request);
+    case "placeDeckItems": {
+      const { item, parentId, beforeId } = request;
+      if (!("ids" in item) || parentId === undefined) {
+        throw new Error("Zen Deck can only place tabs inside a folder.");
+      }
+      await requireFolder(parentId);
+      return placeInFolder(workspace, [...rows.values()], pick(item.ids), parentId, beforeId);
+    }
     case "moveDeckTabsToFolder": {
       const { folderId } = request;
       if (folderId === undefined) {
@@ -84,10 +100,7 @@ export async function runListRequest(
       }
       const moving = pick(request.ids).filter(({ tab }) => tab.folderId !== folderId);
       if (moving.length === 0) return;
-      // Checked first, so an essential is not given up for a folder that is gone.
-      if (!(await workspace.listFolders(anchorTabId)).some((folder) => folder.id === folderId)) {
-        throw new Error("That folder no longer exists.");
-      }
+      await requireFolder(folderId);
       await clearEssentials(workspace, moving);
       await workspace.moveTabsToFolder(idsOf(moving), folderId);
       return;
@@ -196,6 +209,35 @@ async function arrange(
       if (at !== -1) order.splice(at, 1);
       order.splice(before ? order.indexOf(before.domId) + 1 : 0, 0, row.domId);
     }
+  }
+}
+
+/** Puts tabs, in the order given, before a tab of the folder, else after its last one. */
+async function placeInFolder(
+  workspace: ListWorkspace,
+  rows: readonly Row[],
+  moving: readonly Row[],
+  folderId: string,
+  beforeId: string | undefined,
+): Promise<void> {
+  const current = rows.filter(({ tab }) => tab.folderId === folderId);
+  const staying = current.filter((row) => !moving.includes(row));
+  const at = staying.findIndex((row) => row.domId === beforeId);
+  const place = at === -1 ? staying.length : at;
+  const wanted = [...staying.slice(0, place), ...moving, ...staying.slice(place)];
+  if (wanted.every((row, index) => row === current[index])) return;
+
+  // Joining first also pins the tab and brings it to the folder's space.
+  const joining = moving.filter((row) => !current.includes(row));
+  await clearEssentials(workspace, joining);
+  if (joining.length > 0) await workspace.moveTabsToFolder(idsOf(joining), folderId);
+
+  const next = staying[place];
+  let previous = staying[place - 1];
+  for (const row of moving) {
+    if (previous) await workspace.moveTab(row.id, { afterTabId: previous.id });
+    else if (next) await workspace.moveTab(row.id, { beforeTabId: next.id });
+    previous = row;
   }
 }
 

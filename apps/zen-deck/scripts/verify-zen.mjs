@@ -801,16 +801,15 @@ try {
     await switchInZen(home.id);
   });
 
-  await check("dropping a row on another row moves the tab in Zen", async () => {
-    await openTabs("D1", "D2", "D3");
-    await openOverlay();
-    const [dragged, target] = await domIds("D1", "D3");
-    await until(() => shows(OVERLAY, `[data-deck-id="${dragged}"]`), "the rows to drag");
-    // Drag events, not the mouse: a mouse drag would start Windows' own drag and
-    // drop at the user's real cursor.
-    await zen.inBrowser(
+  /**
+   * Drops row `dragged` on row `target`, at a part of its height. Drag events, not the
+   * mouse: a mouse drag would start Windows' own drag and drop at the user's real cursor.
+   * Returns what lit up on the way.
+   */
+  const dragRow = (dragged, target, at) =>
+    zen.inBrowser(
       OVERLAY,
-      async (from, onto) => {
+      async (from, onto, part) => {
         const row = (id) => document.querySelector(`[data-deck-id="${id}"]`);
         const dataTransfer = new DataTransfer();
         const fire = (type, element, y) => {
@@ -832,16 +831,55 @@ try {
         row(onto).scrollIntoView({ block: "center" });
         fire("dragstart", row(from), 0.5);
         await frame();
-        fire("dragover", row(onto), 0.2);
+        fire("dragover", row(onto), part);
         await frame();
-        fire("drop", row(onto), 0.2);
+        const lit = {
+          line: row(onto).dataset.drop,
+          folder: document.querySelector("[data-drop-into]") !== null,
+        };
+        fire("drop", row(onto), part);
         fire("dragend", row(from), 0.5);
+        return lit;
       },
       dragged,
       target,
+      at,
     );
+
+  await check("dropping a row on another row moves the tab in Zen", async () => {
+    await openTabs("D1", "D2", "D3");
+    await openOverlay();
+    const [dragged, target] = await domIds("D1", "D3");
+    await until(() => shows(OVERLAY, `[data-deck-id="${dragged}"]`), "the rows to drag");
+    await dragRow(dragged, target, 0.2);
     await expectOrder("D1 D3 D2", "D1 dropped above D3");
     await screenshot("list");
+    await closeOverlay();
+  });
+
+  await check("dropping a row between the tabs of a folder puts it there in Zen", async () => {
+    await openTabs("G1", "G2", "G3", "Loose");
+    const folderId = await zenTabs("createFolder", "Reading", "", [], "", -1);
+    await zenTabs("moveTabsToFolder", [ids.G1, ids.G2, ids.G3], folderId);
+    await expectOrder("G1 G2 G3", "before the drag");
+    const drop = async (name, onto, at, line) => {
+      const [dragged, target] = await domIds(name, onto);
+      await openOverlay();
+      await until(() => shows(OVERLAY, `[data-deck-id="${target}"]`), "the rows to drag");
+      // Outside `expectEqual`, which would try the drag again.
+      const lit = await dragRow(dragged, target, at);
+      await expectEqual(() => lit, { line, folder: false }, `${name} on ${onto}`);
+    };
+    await drop("G3", "G1", 0.2, "before");
+    await expectOrder("G3 G1 G2", "the last tab dropped above the first");
+    await closeOverlay();
+    await drop("G3", "G2", 0.8, "after");
+    await expectOrder("G1 G2 G3", "the first tab dropped below the last");
+    await closeOverlay();
+    await drop("Loose", "G2", 0.2, "before");
+    await expectTab("Loose", { folder: "Reading", pinned: true });
+    await expectOrder("G1 Loose G2 G3", "a loose tab dropped between two");
+    await screenshot("list-folder");
     await closeOverlay();
   });
   await screenshot("sidebar");

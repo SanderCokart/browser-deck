@@ -6,7 +6,7 @@
 import type { ExtensionRequest } from "../../../shared/messaging/protocol";
 import { MAX_DECK_ESSENTIALS } from "../../../shared/types";
 
-type DeckRow = { domId?: string };
+type DeckRow = { domId?: string; folderId?: string | undefined };
 type DeckFolder = { folder: { id: string }; tabs: readonly DeckRow[] };
 
 /** A list's parts, top to bottom. */
@@ -55,6 +55,8 @@ export type DropTarget =
 
 export type DropPlan =
   | { kind: "folder"; folderId: string; ids: string[] }
+  /** `placeDeckItems`: at a place among a folder's tabs, before `beforeId` or last. */
+  | { kind: "inFolder"; folderId: string; ids: string[]; pinned: boolean; beforeId?: string }
   /** `arrangeDeckTabs`: loose pins above the divider, normal tabs below. */
   | { kind: "arrange"; pinned: string[]; normal: string[] }
   | EssentialPlan;
@@ -116,7 +118,21 @@ export function dropPlan(
     case "before":
     case "after": {
       const folder = allFolders(sections).find((entry) => ids(entry.tabs).includes(target.id));
-      if (folder) return { kind: "folder", folderId: folder.folder.id, ids: draggedIds };
+      if (folder) {
+        // A folder can show its sub-folders' tabs: the row's own folder takes the drop.
+        const folderOf = (row: DeckRow) => row.folderId ?? folder.folder.id;
+        const row = folder.tabs.find((tab) => tab.domId === target.id)!;
+        const siblings = ids(folder.tabs.filter((tab) => folderOf(tab) === folderOf(row)));
+        const from = siblings.indexOf(target.id) + (target.kind === "after" ? 1 : 0);
+        const beforeId = siblings.slice(from).find((id) => !isDragged(id));
+        return {
+          kind: "inFolder",
+          folderId: folderOf(row),
+          ids: draggedIds,
+          pinned: sections.pinnedFolders.includes(folder),
+          ...(beforeId ? { beforeId } : {}),
+        };
+      }
       const list = pinned.includes(target.id) ? pinned : normal.includes(target.id) ? normal : null;
       if (!list) return null;
       list.splice(list.indexOf(target.id) + (target.kind === "after" ? 1 : 0), 0, ...draggedIds);
@@ -190,6 +206,16 @@ export function dropRequests(plan: DropPlan, moved?: readonly string[]): Extensi
   switch (plan.kind) {
     case "folder":
       return [{ type: "moveDeckTabsToFolder", ids: plan.ids, folderId: plan.folderId }];
+    case "inFolder":
+      return [
+        {
+          type: "placeDeckItems",
+          item: { ids: plan.ids },
+          pinned: plan.pinned,
+          parentId: plan.folderId,
+          ...(plan.beforeId ? { beforeId: plan.beforeId } : {}),
+        },
+      ];
     case "arrange":
       return [
         {
