@@ -1253,6 +1253,11 @@ export function TabSidebar() {
           tabs={tabsInFolder(menu.folder.id)}
           onDone={() => setMenu(null)}
           onRename={(folder) => setPrompt({ kind: "renameFolder", folder, value: folder.name })}
+          onNewTab={(folder) =>
+            void sendExtensionMessage({ type: "newTabInFolder", folderId: folder.id }).catch(
+              warn("could not open a New Tab for the folder"),
+            )
+          }
           onNewSubfolder={
             folderDepth(folders, menu.folder.id) < MAX_FOLDER_DEPTH
               ? (folder) => setPrompt({ kind: "newFolder", parentId: folder.id, value: "" })
@@ -1531,6 +1536,7 @@ function FolderMenu({
   tabs,
   onDone,
   onRename,
+  onNewTab,
   onNewSubfolder,
   onMove,
   onSelectAll,
@@ -1541,6 +1547,7 @@ function FolderMenu({
   tabs: readonly TabInfo[];
   onDone: () => void;
   onRename: (folder: OverlayFolderInfo) => void;
+  onNewTab: (folder: OverlayFolderInfo) => void;
   /** Absent for a folder as deep as they go. */
   onNewSubfolder?: ((folder: OverlayFolderInfo) => void) | undefined;
   onMove: (folder: OverlayFolderInfo) => void;
@@ -1563,6 +1570,9 @@ function FolderMenu({
       role="menu"
       onPointerDown={(event) => event.stopPropagation()}
     >
+      <MenuButton icon={<path d="M12 5v14M5 12h14" />} onClick={act(() => onNewTab(folder))}>
+        New tab in folder
+      </MenuButton>
       <MenuButton
         icon={<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" />}
         onClick={act(() => onRename(folder))}

@@ -2422,10 +2422,25 @@ describe("SearchApp", () => {
       );
       await run("settings >open");
       await vi.waitFor(() =>
-        expect(sendMessage).toHaveBeenCalledWith(
-          expect.objectContaining({ type: "switchTab", domId: "deck-parked" }),
-        ),
+        expect(sendMessage).toHaveBeenCalledWith({
+          type: "openTabs",
+          tabIds: [],
+          deckTabIds: ["deck-parked"],
+        }),
       );
+      render(null, root);
+      root.remove();
+    });
+
+    it("opens every match in one request: the first would take this page away", async () => {
+      const { root, sendMessage, run } = await mountChromeCommandTabs();
+      await run(">open *");
+      const sent = (type: string) =>
+        sendMessage.mock.calls.map(([message]) => message).filter((sent) => sent.type === type);
+      await vi.waitFor(() => expect(sent("openTabs")).toHaveLength(1));
+      const [request] = sent("openTabs") as unknown as { tabIds: []; deckTabIds?: [] }[];
+      expect(request!.tabIds.length + (request!.deckTabIds?.length ?? 0)).toBeGreaterThan(1);
+      expect(sent("switchTab")).toEqual([]);
       render(null, root);
       root.remove();
     });
@@ -4090,6 +4105,14 @@ describe("SearchApp", () => {
         expect(root.querySelector("[data-testid='zen-folder-context-menu']")).toBeTruthy(),
       );
     };
+
+    await openFolderMenu();
+    root.querySelector<HTMLButtonElement>("[data-testid='zen-folder-new-tab-menu']")!.click();
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "newTabInFolder", folderId: expect.any(String) }),
+      ),
+    );
 
     await openFolderMenu();
     root.querySelector<HTMLButtonElement>("[data-testid='zen-folder-select-all-menu']")!.click();

@@ -70,6 +70,9 @@ filters the empty overlay to the space you are in.
 - Deck never closes a window (2026-12-31): the adapter opens a New Tab before it removes a
   window's last tab (`windowEndingWith`), and `olderNewTabs` lets a New Tab page replace
   only earlier ones. Two made together used to remove each other, closing the window.
+- **New tab in folder**: a New Tab page is no Deck tab yet, so `session.newTabFolders`
+  remembers its folder until its first page is adopted (`adopt`). `openUrl` from such a
+  page loads in it instead of a new tab, or the folder would be lost.
 - Pictures and clips of the side panel in `apps/chrome-deck/docs` still show the old look.
 
 ## State

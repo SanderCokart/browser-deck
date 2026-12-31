@@ -537,10 +537,18 @@ export const extensionRequestSchema = v.variant("type", [
       "No tabs to duplicate.",
     ),
   ),
-  v.object({
-    type: v.literal("openTabs"),
-    tabIds: v.pipe(v.array(tabIdSchema), v.minLength(1)),
-  }),
+  v.pipe(
+    v.object({
+      type: v.literal("openTabs"),
+      tabIds: v.array(tabIdSchema),
+      /** Chrome Deck: Deck tabs, loaded or not, in any window. */
+      deckTabIds: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
+    }),
+    v.check(
+      (message) => message.tabIds.length > 0 || (message.deckTabIds?.length ?? 0) > 0,
+      "No tabs to open.",
+    ),
+  ),
   v.pipe(
     v.object({
       type: v.literal("sleepTabs"),
@@ -592,6 +600,11 @@ export const extensionRequestSchema = v.variant("type", [
     spaceId: v.optional(v.pipe(v.string(), v.minLength(1))),
     parentId: v.optional(v.pipe(v.string(), v.minLength(1))),
     beforeId: v.optional(v.pipe(v.string(), v.minLength(1))),
+  }),
+  v.object({
+    /** Opens a New Tab page; the page it goes to becomes a tab of the folder. */
+    type: v.literal("newTabInFolder"),
+    folderId: v.pipe(v.string(), v.minLength(1)),
   }),
   v.object({
     /** Opens or shuts a Deck folder; every window follows. */
@@ -887,6 +900,7 @@ export const EXTENSION_REQUEST_TYPES = [
   "arrangeDeckTabs",
   "toggleDeckFolder",
   "placeDeckItems",
+  "newTabInFolder",
   "renameDeckTab",
   "moveDeckTabsToFolder",
   "setDeckTabsPinned",
@@ -1018,6 +1032,7 @@ export type ExtensionSuccessMap = {
   arrangeDeckTabs: void;
   toggleDeckFolder: void;
   placeDeckItems: void;
+  newTabInFolder: void;
   renameDeckTab: void;
   moveDeckTabsToFolder: void;
   setDeckTabsPinned: void;
@@ -1204,6 +1219,7 @@ export function parseExtensionSuccess<T extends ExtensionRequestType>(
     case "arrangeDeckTabs":
     case "toggleDeckFolder":
     case "placeDeckItems":
+    case "newTabInFolder":
     case "renameDeckTab":
     case "moveDeckTabsToFolder":
     case "setDeckTabsPinned":

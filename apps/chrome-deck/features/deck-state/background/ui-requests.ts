@@ -328,6 +328,35 @@ export async function handleDeckRequest(
       });
       return undefined;
     }
+    case "openTabs": {
+      const model = await deps.read();
+      const { deck, chrome } = byChromeIds(model, message.tabIds);
+      const deckTabIds = [
+        ...deck.map((tab) => tab.id),
+        ...(message.deckTabIds ?? []).filter((id) => findTab(model.state, id)),
+      ];
+      if (deckTabIds.length > 0) {
+        const newTab = await deps.newTabIn(windowId).catch(() => undefined);
+        await deps.dispatch({
+          type: "openAll",
+          deckTabIds,
+          windowId,
+          ...(newTab != null ? { replaceChromeTabId: newTab } : {}),
+        });
+      }
+      return chrome.length > 0 ? NOT_HANDLED : undefined;
+    }
+    case "newTabInFolder":
+      await deps.dispatch({ type: "newTabInFolder", folderId: message.folderId, windowId });
+      return undefined;
+    case "openUrl": {
+      // Searched or typed on a New Tab page that is for a folder: that page goes there.
+      const page = await deps.newTabIn(windowId).catch(() => undefined);
+      const { newTabFolders } = (await deps.read()).session;
+      if (page == null || !newTabFolders?.[String(page)]) return NOT_HANDLED;
+      await browser.tabs.update(page, { url: message.url });
+      return undefined;
+    }
     case "createDeckFolder": {
       const before = await deps.read();
       const spaceId = windowSpaceId(before.session, windowId) ?? before.state.lastSpaceId;

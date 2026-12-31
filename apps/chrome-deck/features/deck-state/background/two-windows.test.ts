@@ -223,3 +223,107 @@ describe("a window never runs out of tabs", () => {
     expect(chrome.log[0]).toMatch(/^create/);
   });
 });
+
+describe("a new tab in a folder", () => {
+  const start = (extra: object = {}) =>
+    new FakeChrome(
+      model({
+        spaces: [space("s1"), space("s2")],
+        folders: [{ ...folder("f", "s1"), collapsed: true, ...extra }],
+        tabs: [pinned("p", "s1", 0, { folderId: "f" }), normal("n", "s1")],
+        links: { n: 100 },
+        active: { 1: 100 },
+      }),
+      [{ id: 100, windowId: 1, url: "https://x.test/n", active: true }],
+    );
+  /** Asks for the tab; the id of the New Tab page that opened. */
+  const open = async (chrome: FakeChrome) => {
+    await chrome.deck.dispatch({ type: "newTabInFolder", folderId: "f", windowId: 1 });
+    await chrome.settle();
+    return chrome.active(1)!.id;
+  };
+  const inFolder = async (chrome: FakeChrome) =>
+    (await chrome.deck.read()).state.tabs.filter((tab) => tab.folderId === "f");
+
+  it("the page it goes to is the folder's first tab, in the folder's section", async () => {
+    const chrome = start();
+    const page = await open(chrome);
+    expect((await chrome.deck.read()).state.folders[0]!.collapsed).toBe(false);
+    expect(await inFolder(chrome)).toHaveLength(1);
+    await chrome.navigate(page, "https://x.test/new");
+    expect(await inFolder(chrome)).toMatchObject([
+      { url: "https://x.test/new", kind: "pinned", pinnedUrl: "https://x.test/new" },
+      { id: "p" },
+    ]);
+
+    const below = start({ pinned: false });
+    await below.navigate(await open(below), "https://x.test/new");
+    expect((await inFolder(below))[0]).toMatchObject({ kind: "normal" });
+  });
+
+  it("a redirect on the way is where the pin goes; browsing on later is not", async () => {
+    const chrome = start();
+    const page = await open(chrome);
+    await chrome.navigate(page, "https://x.test/short");
+    await chrome.navigate(page, "https://x.test/long");
+    await chrome.deck.dispatch({
+      type: "chromeTabChanged",
+      chromeTabId: page,
+      windowId: 1,
+      url: "https://x.test/long",
+      title: "A page",
+    });
+    expect((await inFolder(chrome))[0]).toMatchObject({ pinnedUrl: "https://x.test/long" });
+    await chrome.navigate(page, "https://x.test/further");
+    expect((await inFolder(chrome))[0]).toMatchObject({
+      ...{ url: "https://x.test/further", pinnedUrl: "https://x.test/long" },
+    });
+    expect((await chrome.deck.read()).session.newTabFolders).toBeUndefined();
+  });
+
+  it("closed, or with the folder gone, it leaves nothing behind", async () => {
+    const chrome = start();
+    const page = await open(chrome);
+    await chrome.port().removeTab(page);
+    await chrome.settle();
+    expect((await chrome.deck.read()).session.newTabFolders).toBeUndefined();
+
+    const gone = start();
+    const other = await open(gone);
+    await gone.deck.dispatch({ type: "deleteFolder", folderId: "f" });
+    await gone.navigate(other, "https://x.test/new");
+    const tabs = (await gone.deck.read()).state.tabs;
+    expect(tabs.find((tab) => tab.url === "https://x.test/new")).toMatchObject({ kind: "normal" });
+  });
+});
+
+describe("opening several tabs at once", () => {
+  it("loads all of them, shows the last, and the New Tab page makes way", async () => {
+    const chrome = new FakeChrome(
+      model({
+        spaces: [space("s1"), space("s2")],
+        tabs: [pinned("a", "s2"), pinned("b", "s2"), pinned("live", "s2"), normal("c", "s2")],
+        links: { live: 200 },
+        linkWindows: { live: 2 },
+        windows: { 1: "s1", 2: "s2" },
+        active: { 1: 100, 2: 200 },
+      }),
+      [
+        { id: 100, windowId: 1, url: "chrome://newtab/", active: true },
+        { id: 200, windowId: 2, url: "https://x.test/live", active: true },
+      ],
+    );
+    await chrome.deck.dispatch({
+      ...{ type: "openAll", windowId: 1, replaceChromeTabId: 100 },
+      deckTabIds: ["a", "b", "live", "gone", "c"],
+    });
+    await chrome.settle();
+    const { links, windows } = (await chrome.deck.read()).session;
+    expect(Object.keys(links).sort()).toEqual(["a", "b", "c", "live"]);
+    expect(chrome.active(1)?.url).toBe("https://x.test/c");
+    expect(windows["1"]?.spaceId).toBe("s2");
+    // A tab that is open in another window stays there.
+    expect(links.live).toEqual({ chromeTabId: 200, windowId: 2 });
+    expect(chrome.tabs.has(100)).toBe(false);
+  });
+});

@@ -264,9 +264,17 @@ export function createDeckAdapter(deps: DeckAdapterDeps): DeckAdapter {
         return chrome.updateTab(effect.chromeTabId, { pinned: false });
       case "moveTabs":
         return chrome.moveTabs(effect.chromeTabIds, effect.windowId);
-      case "openNewTab":
-        await chrome.createTab({ windowId: effect.windowId, active: true });
+      case "openNewTab": {
+        const tab = await chrome.createTab({ windowId: effect.windowId, active: true });
+        if (effect.folderId && tab.id != null) {
+          await apply({
+            type: "newTabOpened",
+            folderId: effect.folderId,
+            chromeTabId: tab.id,
+          });
+        }
         return;
+      }
       case "focusWindow":
         return chrome.focusWindow(effect.windowId);
       case "copyTabRoutes":

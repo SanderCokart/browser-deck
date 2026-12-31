@@ -24,8 +24,10 @@ import {
   deckItemId,
   fitsInFolder,
   folderBranch,
+  folderPath,
   listItems,
   listKey,
+  sectionOf,
   settleOrder,
   type Section,
 } from "./order";
@@ -47,7 +49,8 @@ export type DeckEffect =
   /** Deck's pins replace Chrome's: a tab pinned on Chrome's strip is unpinned there. */
   | { kind: "unpinChromeTab"; chromeTabId: number }
   | { kind: "moveTabs"; chromeTabIds: number[]; windowId: number }
-  | { kind: "openNewTab"; windowId: number }
+  /** `folderId`: what is opened in it goes in that folder. */
+  | { kind: "openNewTab"; windowId: number; folderId?: string }
   /**
    * Stand-in for `deckTabId` in `windowId`, which is about to lose the live
    * tab: every window keeps the tabs it had, stale when live elsewhere. When
@@ -74,6 +77,8 @@ export type MoveTarget =
   | { section: "normal"; spaceId: string; folderId?: string; beforeId?: string };
 
 export type DeckEvent =
+  /** Loads every tab and shows the last (Zen). `replaceChromeTabId` as for `open`. */
+  | { type: "openAll"; deckTabIds: string[]; windowId: number; replaceChromeTabId?: number }
   // From the side panel, search and commands.
   | {
       type: "open";
@@ -168,6 +173,10 @@ export type DeckEvent =
       beforeId?: string;
     }
   | { type: "toggleFolder"; folderId: string }
+  /** A New Tab page whose first page becomes a tab of the folder. */
+  | { type: "newTabInFolder"; folderId: string; windowId: number }
+  /** Reported by the adapter once that page is there. */
+  | { type: "newTabOpened"; folderId: string; chromeTabId: number }
   | { type: "createSpace"; name: string; icon?: string; windowId?: number }
   | { type: "renameSpace"; spaceId: string; name: string }
   /** The space's icon, as the picker names it; blank goes back to the plain dot. */
@@ -263,6 +272,11 @@ export function cleanName(name: string): string | undefined {
   return cleaned;
 }
 
+/** Until a page has loaded, Chrome gives its address, without the scheme, as the title. */
+function isAddress(title: string, url: string): boolean {
+  return url.includes(title.replace(/^https?:\/\//, "").replace(/\/$/, ""));
+}
+
 /** Pages that are not a tab of their own: Deck's New Tab, placeholders, blanks. */
 export function isPlaceholderUrl(url: string): boolean {
   if (url === "" || url === "about:blank") return true;
@@ -351,14 +365,26 @@ class Draft {
     switch (event.type) {
       case "open": {
         this.open(event.deckTabId, event.windowId);
-        const replaced = event.replaceChromeTabId;
-        if (
-          replaced != null &&
-          this.tab(event.deckTabId) &&
-          !findTabByChromeId(this.model, replaced) &&
-          !this.placeholder(replaced)
-        ) {
-          this.effects.push({ kind: "removeTab", chromeTabId: replaced });
+        if (this.tab(event.deckTabId)) this.dropNewTab(event.replaceChromeTabId);
+        return;
+      }
+      case "openAll": {
+        const ids = event.deckTabIds.filter((id) => this.tab(id));
+        const shown = ids.at(-1);
+        if (!shown) return;
+        // The one to look at first; the others load behind it.
+        this.open(shown, event.windowId);
+        this.dropNewTab(event.replaceChromeTabId);
+        for (const id of ids) {
+          const tab = this.tab(id)!;
+          if (id === shown || this.link(id)) continue;
+          this.effects.push({
+            kind: "createTab",
+            deckTabId: id,
+            windowId: event.windowId,
+            url: tab.url,
+            active: false,
+          });
         }
         return;
       }
@@ -402,6 +428,14 @@ class Draft {
         return this.placeFolder(event.folderId, event.pinned, event.beforeFolderId, event.spaceId);
       case "place":
         return this.place(event);
+      case "newTabInFolder":
+        return this.newTabInFolder(event.folderId, event.windowId);
+      case "newTabOpened":
+        this.session.newTabFolders = {
+          ...this.session.newTabFolders,
+          [event.chromeTabId]: event.folderId,
+        };
+        return;
       case "toggleFolder":
         return this.toggleFolder(event.folderId);
       case "createSpace":
@@ -622,6 +656,13 @@ class Draft {
   }
 
   // ------------------------------------------------------------ open
+
+  /** The New Tab page a tab was opened from, which makes way for it. */
+  private dropNewTab(chromeTabId: number | undefined): void {
+    if (chromeTabId == null || findTabByChromeId(this.model, chromeTabId)) return;
+    if (this.placeholder(chromeTabId)) return;
+    this.effects.push({ kind: "removeTab", chromeTabId });
+  }
 
   /**
    * Put the tab on screen in `windowId`: focus it there, pull it over from
@@ -992,6 +1033,21 @@ class Draft {
     if (folder) folder.collapsed = !folder.collapsed;
   }
 
+  private newTabInFolder(id: string, windowId: number): void {
+    const folder = this.state.folders.find((row) => row.id === id);
+    if (!folder) return;
+    // In view, folder open, so it is clear where the page will go.
+    for (const row of folderPath(this.state.folders, id)) row.collapsed = false;
+    this.showSpace(windowId, folder.spaceId);
+    this.effects.push({ kind: "openNewTab", windowId, folderId: id });
+  }
+
+  private forgetNewTab(chromeTabId: number): void {
+    const { [String(chromeTabId)]: _gone, ...rest } = this.session.newTabFolders ?? {};
+    if (Object.keys(rest).length > 0) this.session.newTabFolders = rest;
+    else delete this.session.newTabFolders;
+  }
+
   // ------------------------------------------------------------ spaces
 
   private createSpace(name: string, icon: string | undefined, windowId: number | undefined): void {
@@ -1147,6 +1203,11 @@ class Draft {
       // Opened blank until its host overrides are in place: the page is still to come.
       if (event.url === "about:blank") return;
       if (event.url && !isPlaceholderUrl(event.url)) tab.url = event.url;
+      if (this.session.newTabFolders?.[String(event.chromeTabId)]) {
+        // Still its first page: a redirect is where the pin was meant to go.
+        if (tab.pinnedUrl) tab.pinnedUrl = tab.url;
+        if (event.title && !isAddress(event.title, tab.url)) this.forgetNewTab(event.chromeTabId);
+      }
       if (event.title) tab.title = event.title;
       if (event.favicon) tab.favicon = event.favicon;
       // A pin on its pinned page keeps that page's title and icon for when it closes.
@@ -1252,7 +1313,20 @@ class Draft {
       this.insertAtTop([tab], (row) => row.kind === "normal" && row.spaceId === spaceId);
     }
     this.session.links[tab.id] = { chromeTabId: event.chromeTabId, windowId: event.windowId };
-    return tab;
+    const folderId = this.session.newTabFolders?.[String(event.chromeTabId)];
+    const folder = this.state.folders.find((row) => row.id === folderId);
+    if (!folder) return tab;
+    const section = sectionOf(folder);
+    const [first] = listItems(this.state, folder.spaceId, section, folder.id);
+    this.place({
+      type: "place",
+      item: { deckTabIds: [tab.id] },
+      spaceId: folder.spaceId,
+      section,
+      parentId: folder.id,
+      ...(first ? { beforeId: deckItemId(first) } : {}),
+    });
+    return this.tab(tab.id);
   }
 
   private chromeTabActivated(chromeTabId: number, windowId: number): void {
@@ -1278,6 +1352,7 @@ class Draft {
   /** Chrome's ×, middle-click, "Close other tabs": the Ctrl+W rule, after the fact (story 5). */
   private chromeTabRemoved(event: Extract<DeckEvent, { type: "chromeTabRemoved" }>): void {
     const key = String(event.chromeTabId);
+    this.forgetNewTab(event.chromeTabId);
     if (this.session.placeholders[key]) {
       delete this.session.placeholders[key];
       return;
@@ -1306,6 +1381,11 @@ class Draft {
   }
 
   private chromeTabReplaced(added: number, removed: number): void {
+    const folderId = this.session.newTabFolders?.[String(removed)];
+    if (folderId) {
+      this.forgetNewTab(removed);
+      this.session.newTabFolders = { ...this.session.newTabFolders, [added]: folderId };
+    }
     for (const link of Object.values(this.session.links)) {
       if (link.chromeTabId === removed) link.chromeTabId = added;
     }

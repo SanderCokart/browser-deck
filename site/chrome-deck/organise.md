@@ -61,7 +61,9 @@ to unload them. **Collapse all** in the search folds every folder at once.
 
 <Clip name="folder-collapse" alt="Collapse all folding every folder, then Expand all" />
 
-Right-click a folder to rename it, make a **New subfolder**, move it across the divider, unload its tabs, or
+Right-click a folder and pick **New tab in folder** to open a New Tab page: the page
+you go to from there becomes a tab of that folder. The same menu lets you rename the
+folder, make a **New subfolder** (in the side panel), move it across the divider, unload its tabs, or
 delete it. Deleting a folder deletes the folders and tabs in it, after asking.
 
 **Move to folder** in a tab's menu lists the folders of the space, and **New

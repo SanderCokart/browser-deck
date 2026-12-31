@@ -1118,28 +1118,11 @@ export function SearchApp({
       return;
     }
     if (plan.type === "open") {
-      if (!deckOwnedMode) {
-        // One message: the background wakes discarded tabs together and
-        // switches once, instead of activating each tab in turn.
-        finish("success");
-        void sendExtensionMessage({ type: "openTabs", tabIds: plan.tabIds })
-          .then(() => requestClose())
-          .catch((error) => fail("Could not open tabs:", error));
-        return;
-      }
-      void (async () => {
-        for (const tab of plan.tabs) {
-          await sendExtensionMessage({
-            type: "switchTab",
-            tabId: tabBrowserId(tab),
-            domId: tab.domId || undefined,
-          });
-        }
-      })()
-        .then(() => {
-          if (plan.tabs.length > 0) requestClose();
-          finish("success");
-        })
+      // One message: the background loads them together and switches once. Asking tab by
+      // tab from here stops at the first, which hides or replaces this page.
+      finish("success");
+      void sendExtensionMessage({ type: "openTabs", ...splitTabKeys(targetKeys(plan.tabs)) })
+        .then(() => requestClose())
         .catch((error) => fail("Could not open tabs:", error));
       return;
     }
@@ -2554,6 +2537,25 @@ export function SearchApp({
                   role="menu"
                   onPointerDown={(event) => event.stopPropagation()}
                 >
+                  {searchInteraction.manageDeckFolders && (
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-folder-new-tab-menu"
+                      onClick={() => {
+                        const folderId = folderMenu.id;
+                        setFolderMenu(null);
+                        void sendExtensionMessage({ type: "newTabInFolder", folderId })
+                          .then(requestClose)
+                          .catch((error) =>
+                            debugError("Could not open a new tab for the folder:", error),
+                          );
+                      }}
+                    >
+                      New tab in folder
+                    </button>
+                  )}
                   <button
                     type="button"
                     class="zs-hardware-menu-item w-full"

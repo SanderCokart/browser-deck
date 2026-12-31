@@ -135,6 +135,11 @@ export type DeckSession = {
   windows: Record<string, DeckWindowView>;
   /** Placeholder Chrome tab id → the Deck tab it stands in for. */
   placeholders: Record<string, DeckPlaceholder>;
+  /**
+   * New Tab page → the folder it was opened for. The first page it goes to becomes a
+   * tab of that folder. Kept until that page has a title, for a redirect on the way.
+   */
+  newTabFolders?: Record<string, string>;
   /** The Chrome window with focus, if any. */
   focusedWindowId?: number;
   /**
@@ -236,6 +241,7 @@ const sessionSchema = v.object({
     v.record(v.string(), v.object({ deckTabId: idSchema, windowId: chromeIdSchema })),
     {},
   ),
+  newTabFolders: v.optional(v.record(v.string(), idSchema)),
   focusedWindowId: v.optional(chromeIdSchema),
   movedAt: v.optional(v.number()),
 });
