@@ -73,6 +73,10 @@ filters the empty overlay to the space you are in.
 - **New tab in folder**: a New Tab page is no Deck tab yet, so `session.newTabFolders`
   remembers its folder until its first page is adopted (`adopt`). `openUrl` from such a
   page loads in it instead of a new tab, or the folder would be lost.
+- **A command on several tabs is one message** (`openTabs`, `groupTabs`,
+  `moveTabsToNamedSpace`, with `deckTabIds`). Never loop over tabs in the search: the first
+  tab to show hides or closes that page. `pnpm verify:commands` runs each on one tab
+  (`verify-commands.mjs`), then with `*` from the real overlay (`verify-commands-many.mjs`).
 - Pictures and clips of the side panel in `apps/chrome-deck/docs` still show the old look.
 
 ## State
