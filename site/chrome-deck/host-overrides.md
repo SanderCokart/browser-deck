@@ -79,11 +79,6 @@ When a TabDeck update brings a newer helper, the editor offers it. Nothing is
 replaced until you run the new command. Your routes keep working with the old
 one, unless the editor says that only `http://` works.
 
-**Moving to the Chrome Web Store version?** An unpacked build has another
-extension id than the store version, and the helper only accepts the ids it was
-installed for. Run the install command from the new copy once more. The old id
-stays allowed until you uninstall the helper.
-
 ## What it puts on your computer
 
 On Windows:

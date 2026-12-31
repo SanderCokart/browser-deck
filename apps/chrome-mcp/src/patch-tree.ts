@@ -8,10 +8,9 @@ import type { SpaceInfo } from "@browser-deck/deck/shared/messaging/protocol";
 /**
  * Tree patching for Chrome Deck, adapted from Zen Deck's `zen_apply_patch`:
  * nested children inherit space/folder, `id` patches, missing `id` creates,
- * and nothing is deleted. Chrome Deck differences: tabs are addressed by Deck
- * id, folders are flat (a folder nested under a folder lands as a sibling
- * in the same space), and host overrides do not exist (a node asking for
- * them fails explicitly).
+ * and nothing is deleted. It follows Chrome Deck's own model: tabs are addressed
+ * by Deck id, new root nodes land in the current space, and folders are flat (a
+ * folder nested under a folder lands as a sibling in the same space).
  */
 
 export type TabPatchNode = {
@@ -24,8 +23,6 @@ export type TabPatchNode = {
   folderId?: string;
   essential?: boolean;
   pinned?: boolean;
-  /** Zen Deck-only; a node carrying this fails instead of being ignored. */
-  hostOverrides?: unknown[];
 };
 
 export type FolderPatchNode = {
@@ -33,8 +30,6 @@ export type FolderPatchNode = {
   id?: string;
   name?: string;
   spaceId?: string;
-  /** Parent folder. Chrome Deck folders are flat, so this is ignored for placement. */
-  folderId?: string;
   /** Section for a new folder: pins by default. */
   pinned?: boolean;
   children?: Array<TabPatchNode | FolderPatchNode>;
@@ -62,6 +57,8 @@ export type PatchNodeResult = {
 
 export type PatchSnapshot = {
   spaces: Pick<SpaceInfo, "id" | "name">[];
+  /** Where new root folders and tabs land when the patch names no space. */
+  activeSpaceId?: string;
   folders: Array<{
     id: string;
     name: string;
@@ -83,7 +80,6 @@ type WorkNode = {
   url?: string;
   essential?: boolean;
   pinned?: boolean;
-  hasHostOverrides?: boolean;
   folderPinned?: boolean;
   /** Desired space; set from nesting or an explicit detached location. */
   spaceId?: string;
@@ -152,7 +148,7 @@ function walk(
         inputId: node.id,
         name: node.name,
         spaceId,
-        folderId: inheritedParentFolder(inherited, node.folderId, spaceId),
+        folderId: inheritedParentFolder(inherited, undefined, spaceId),
         folderPinned: node.pinned,
         parent: inherited.parent,
         children: [],
@@ -169,7 +165,6 @@ function walk(
       url: node.url,
       essential: node.essential,
       pinned: node.pinned,
-      hasHostOverrides: node.hostOverrides !== undefined,
       spaceId,
       folderId: inheritedParentFolder(inherited, node.folderId, spaceId),
       parent: inherited.parent,
@@ -355,23 +350,17 @@ export async function applyPatchTree(
     if (node.status === "failed") {
       continue;
     }
-    if (node.hasHostOverrides) {
-      fail(node, "Host overrides are Zen Deck-only; Chrome Deck has no per-tab hosts routing.");
-      continue;
-    }
     if (node.inputId === undefined) {
-      if (!node.name?.trim()) {
-        fail(
-          node,
-          node.type === "tab"
-            ? "Creating a tab requires a name."
-            : `Creating a ${node.type} requires a name.`,
-        );
+      if (node.type !== "tab" && !node.name?.trim()) {
+        fail(node, `Creating a ${node.type} requires a name.`);
         continue;
       }
       if (node.type === "tab" && (!node.url || !isWebUrl(node.url))) {
         fail(node, "New tabs need a url (http or https).");
         continue;
+      }
+      if (node.type !== "space" && !node.parent && !resolveSpaceId(node)) {
+        node.spaceId = folderSpaceId(node, snapshot) ?? snapshot.activeSpaceId;
       }
       if (node.type !== "space" && !resolveSpaceId(node) && !node.parent) {
         fail(node, `Creating a ${node.type} at the root requires spaceId.`);

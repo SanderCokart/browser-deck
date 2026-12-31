@@ -22,9 +22,10 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load
 unpacked** and pick `apps/chrome-deck/.output/chrome-mv3`.
 
 Your own build has the Chrome Web Store's extension id, from any folder: the
-manifest `key` in `wxt.config.ts` fixes it. An unzipped GitHub release has no key,
-so Chrome gives it an id from its folder. The two are separate extensions, each
-with its own storage and shortcuts.
+manifest `key` (`shared/extension-key.ts`) fixes it. GitHub releases have it too, so
+Chrome sees them all as one extension, with one set of tabs and shortcuts, and
+cannot run two of them in the same profile. Only the store's own upload goes
+without the key: `pnpm zip:store`.
 
 ## Work on it
 

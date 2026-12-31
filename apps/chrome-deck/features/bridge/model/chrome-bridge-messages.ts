@@ -16,7 +16,6 @@ export const CHROME_BRIDGE_COMMAND_TYPE = "chrome-bridge-command";
 
 export type ChromeBridgeStartMessage = {
   type: typeof CHROME_BRIDGE_START_TYPE;
-  token: string;
   port: number;
 };
 
@@ -34,12 +33,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function isChromeBridgeStartMessage(raw: unknown): raw is ChromeBridgeStartMessage {
-  return (
-    isRecord(raw) &&
-    raw.type === CHROME_BRIDGE_START_TYPE &&
-    typeof raw.token === "string" &&
-    typeof raw.port === "number"
-  );
+  return isRecord(raw) && raw.type === CHROME_BRIDGE_START_TYPE && typeof raw.port === "number";
 }
 
 export function isChromeBridgeStopMessage(raw: unknown): boolean {

@@ -91,10 +91,11 @@ All code is inside the package. It loads no code from the internet.
 The connection for AI agents is off by default. When you turn it on:
 
 - It listens on your own computer only (`127.0.0.1`), never on the network.
-- A program needs the token from your settings. Web pages are refused, even if
-  they had the token.
-- **New token** cuts off everything that used the old one. Turning the option off
-  deletes the token.
+- The server accepts only Chrome Deck, by its extension id. Web pages and other
+  extensions are refused.
+- It does not protect you from programs on your own computer: while it is on, one
+  that runs as you could pose as the server.
+- Turning the option off disconnects everything.
 
 An agent you connect can see the titles and addresses of all your tabs, and can
 close and delete them. Connect only clients you trust. The

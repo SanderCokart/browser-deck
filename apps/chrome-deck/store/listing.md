@@ -12,8 +12,9 @@ so the listing says **TabDeck for Google Chrome™**. The code, repository,
 
 ## Package
 
-- Upload `chrome-deck-<version>-chrome.zip` from the GitHub release (or
-  `pnpm zip` in `apps/chrome-deck`). `manifest.json` sits at the zip's root.
+- Upload `chrome-deck-<version>-chrome-store.zip` (`pnpm zip:store` in
+  `apps/chrome-deck`), not the zip of the GitHub release: that one has the manifest
+  `key`, which the store can refuse. `manifest.json` sits at the zip's root.
 - Each upload needs a higher `version` than the last one in the store.
 - Needs Chrome 130 or newer (`minimum_chrome_version`).
 

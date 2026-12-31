@@ -34,7 +34,8 @@ const webUrl = z
   .refine((url) => /^https?:\/\//i.test(url), "Only http and https URLs can be opened.")
   .describe("http or https URL to open");
 
-const tabPatch = z.object({
+// Strict: a field Chrome Deck does not have fails instead of being ignored.
+const tabPatch = z.strictObject({
   type: z.literal("tab"),
   id: deckTabId.optional().describe("Existing Deck tab to patch; omit to create"),
   name: z.string().trim().max(200).optional().describe("Set or overwrite the tab name"),
@@ -46,19 +47,14 @@ const tabPatch = z.object({
     .boolean()
     .optional()
     .describe("Pin or unpin the tab (move it across the divider). Tabs in a folder take the folder's section; essential overrides this"),
-  hostOverrides: z
-    .array(z.unknown())
-    .optional()
-    .describe("Zen Deck-only; a node carrying this fails instead of being ignored"),
 });
 
 const folderPatch: z.ZodType<Extract<PatchTreeNode, { type: "folder" }>> = z.lazy(() =>
-  z.object({
+  z.strictObject({
     type: z.literal("folder"),
     id: folderId.optional().describe("Existing folder to patch; omit to create"),
     name: folderName.optional().describe("Set or overwrite the folder name"),
     spaceId: spaceId.optional(),
-    folderId: folderId.optional().describe("Ignored for placement: Chrome Deck folders are flat"),
     pinned: z
       .boolean()
       .optional()
@@ -67,7 +63,7 @@ const folderPatch: z.ZodType<Extract<PatchTreeNode, { type: "folder" }>> = z.laz
   }),
 );
 
-const spacePatch = z.object({
+const spacePatch = z.strictObject({
   type: z.literal("space"),
   id: spaceId.optional().describe("Existing space to patch; omit to create"),
   name: spaceName.optional().describe("Set or overwrite the space name"),
@@ -149,10 +145,16 @@ export function registerChromeTools(server: McpServer, bridge: ChromeBridge): vo
     "chrome_status",
     {
       description:
-        "Whether Chrome Deck is connected, and if not why (token, version, port held). Call first if other chrome_ tools fail.",
+        "Whether Chrome Deck is connected, and if not why (version, port held). Call first if other chrome_ tools fail.",
       annotations: readOnly,
     },
-    async () => asText(bridge.status()),
+    async () => {
+      try {
+        return asText(await bridge.status());
+      } catch (error) {
+        return asError(error);
+      }
+    },
   );
 
   workflow(
@@ -194,6 +196,42 @@ export function registerChromeTools(server: McpServer, bridge: ChromeBridge): vo
     async () => {
       const folders = await fetchFolders();
       return folders.map((entry) => ({ ...entry, path: entry.name }));
+    },
+  );
+
+  workflow(
+    "chrome_open_tab",
+    "Open a URL in a new tab and show it. Only url is needed: it lands in the current space. No other call is needed first. active: false opens it in the background.",
+    z.object({
+      url: webUrl,
+      name: z.string().trim().min(1).max(200).optional().describe("Omit to keep the page title"),
+      spaceId: spaceId.optional().describe("Omit for the current space"),
+      folderId: folderId.optional(),
+      pinned: z.boolean().default(false),
+      active: z.boolean().default(true),
+    }),
+    writes,
+    async (input) => {
+      // A tab for another space is opened in the background and shown once it is there.
+      const elsewhere = Boolean(input.spaceId || input.folderId);
+      const opened = v.parse(
+        v.object({ deckTabId: v.string(), chromeTabId: v.nullable(v.number()) }),
+        await bridge.request({
+          type: "openTab",
+          url: input.url,
+          ...(input.spaceId ? { spaceId: input.spaceId } : {}),
+          ...(input.folderId ? { folderId: input.folderId } : {}),
+          active: input.active && !elsewhere,
+          pinned: input.pinned && !input.folderId,
+        }),
+      );
+      if (input.name) {
+        await bridge.request({ type: "renameTab", deckTabId: opened.deckTabId, label: input.name });
+      }
+      if (input.active && elsewhere) {
+        await bridge.request({ type: "activateTab", deckTabId: opened.deckTabId });
+      }
+      return { deckId: opened.deckTabId, chromeTabId: opened.chromeTabId, url: input.url };
     },
   );
 
@@ -415,7 +453,7 @@ export function registerChromeTools(server: McpServer, bridge: ChromeBridge): vo
 
   workflow(
     "chrome_apply_patch",
-    "Create, rename and move spaces, folders and tabs as a tree. Nested children inherit space/folder. Nodes with id are patched; without id are created (tabs need url). Folders are flat: a folder nested under a folder lands as a sibling. Does not close or delete. dryRun returns the plan. Use this instead of separate create/rename/move/open tools.",
+    "Create, rename and move spaces, folders and tabs as a tree. Nested children inherit space/folder. Nodes with id are patched; without id are created (tabs need url; spaces and folders need name). Root nodes without a space land in the current one. Folders are flat: a folder nested under a folder lands as a sibling. Does not close or delete. dryRun returns the plan. Use this for renaming, moving and layouts; to just open a page use chrome_open_tab.",
     z.object({
       nodes: z
         .array(patchTreeNode)
@@ -435,6 +473,7 @@ export function registerChromeTools(server: McpServer, bridge: ChromeBridge): vo
         dryRun: input.dryRun,
         snapshot: {
           spaces: spaces.map((space) => ({ id: space.id, name: space.name })),
+          activeSpaceId: spaces.find((space) => space.isActive)?.id,
           folders: folders.map((folder) => ({
             id: folder.id,
             name: folder.name,

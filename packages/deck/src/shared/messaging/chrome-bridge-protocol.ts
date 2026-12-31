@@ -1,12 +1,14 @@
 import * as v from "valibot";
 import { folderInfoSchema, TRAFFIC_LIGHTS, timerRepeatSchema } from "./protocol";
-import { BRIDGE_TOKEN_STORAGE_KEY } from "./bridge-protocol";
 
 /**
  * Wire protocol between the Chrome Deck extension and its local MCP server
  * (`apps/chrome-mcp`). The extension dials out to a WebSocket that the MCP
- * server listens on, bound to loopback, and authenticates with the token
- * from settings before it may send commands.
+ * server listens on, bound to loopback. There is no token: the server
+ * knows Chrome Deck by its extension id, which Chrome puts in the
+ * connection's origin and no web page or other extension can set. A
+ * program on the computer can fake it, but a token did not stop those either:
+ * the extension sent it to whatever listened on the port.
  *
  * Chrome Deck tabs are addressed by Deck id (`deckTabId`), never by Chrome
  * tab id: a Deck tab exists unloaded, in another window, or with no live
@@ -16,14 +18,19 @@ import { BRIDGE_TOKEN_STORAGE_KEY } from "./bridge-protocol";
  * Chrome Deck) so both browsers can be driven at once.
  */
 
-export { BRIDGE_TOKEN_STORAGE_KEY };
+/** Chrome Deck's id in every build: it follows from the manifest `key`. */
+export const CHROME_DECK_EXTENSION_ID = "fbfagdcgnkmanphipeceofighmnmdgee";
+export const CHROME_DECK_ORIGIN = `chrome-extension://${CHROME_DECK_EXTENSION_ID}`;
+
+/** `true` while the user lets MCP clients control Chrome Deck. */
+export const CHROME_BRIDGE_ENABLED_STORAGE_KEY = "mcpBridgeEnabled";
 
 /** Loopback port the chrome-mcp server listens on (Zen Deck's uses 47652). */
 export const CHROME_BRIDGE_PORT = 47653;
 export const CHROME_BRIDGE_URL = `ws://127.0.0.1:${CHROME_BRIDGE_PORT}`;
 
 /** Bump when a command is added or changed, so mismatched builds say so. */
-export const CHROME_BRIDGE_PROTOCOL_VERSION = 1;
+export const CHROME_BRIDGE_PROTOCOL_VERSION = 2;
 
 const deckIdSchema = v.pipe(v.string(), v.minLength(1));
 const deckIdsSchema = v.pipe(v.array(deckIdSchema), v.minLength(1), v.maxLength(200));
@@ -217,7 +224,6 @@ export const chromeBridgeRequestSchema = v.object({
 
 export const chromeBridgeHelloSchema = v.object({
   type: v.literal("hello"),
-  token: v.string(),
   protocolVersion: v.literal(CHROME_BRIDGE_PROTOCOL_VERSION),
 });
 
@@ -235,7 +241,6 @@ export function parseChromeBridgeRequest(value: unknown): ChromeBridgeRequest | 
   return parsed.success ? parsed.output : undefined;
 }
 
-export function parseChromeBridgeHello(value: unknown): { token: string } | undefined {
-  const parsed = v.safeParse(chromeBridgeHelloSchema, value);
-  return parsed.success ? parsed.output : undefined;
+export function isChromeBridgeHello(value: unknown): boolean {
+  return v.is(chromeBridgeHelloSchema, value);
 }

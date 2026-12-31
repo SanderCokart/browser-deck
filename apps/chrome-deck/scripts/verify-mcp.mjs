@@ -1,6 +1,6 @@
 // End-to-end check of chrome-mcp: builds Chrome Deck and the MCP server,
 // loads the extension unpacked in Chromium (Playwright), spawns the real
-// server over stdio, pairs it with a settings token, then drives
+// server over stdio, turns the bridge on in settings, then drives
 // representative chrome_* tools over JSON-RPC and asserts on Deck state.
 //
 //   pnpm verify:mcp                  (builds first, then verifies)
@@ -18,12 +18,19 @@ import { chromium } from "@playwright/test";
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mcpDir = path.join(appDir, "..", "chrome-mcp");
-const extensionPath = path.join(appDir, ".output", "chrome-mv3");
-const TOKEN = "verify-token";
+const extensionPath = path.join(appDir, ".output", "chrome-mv3-verify");
+// Its own port and folder: the MCP server accepts any Chrome Deck by its id, so on
+// the usual port this would drive the one in daily use.
+const PORT = "47654";
 
 if (!process.env.VERIFY_SKIP_BUILD) {
   console.log("Building Chrome Deck and chrome-mcp…");
-  const ext = spawnSync("pnpm build", { cwd: appDir, shell: true, stdio: "inherit" });
+  const ext = spawnSync("pnpm build", {
+    cwd: appDir,
+    shell: true,
+    stdio: "inherit",
+    env: { ...process.env, DECK_BUILD: "verify", WXT_BRIDGE_PORT: PORT },
+  });
   if (ext.status !== 0) process.exit(ext.status ?? 1);
   const mcp = spawnSync("node scripts/build.mjs", { cwd: mcpDir, shell: true, stdio: "inherit" });
   if (mcp.status !== 0) process.exit(mcp.status ?? 1);
@@ -69,74 +76,83 @@ async function check(name, fn) {
 
 // --- MCP stdio client -----------------------------------------------------
 
-const server = spawn("node", [path.join(mcpDir, "dist", "chrome-deck-mcp.mjs")], {
-  env: { ...process.env, CHROME_BRIDGE_TOKEN: TOKEN },
-  stdio: ["pipe", "pipe", "pipe"],
-});
-let serverLog = "";
-server.stderr.on("data", (chunk) => {
-  serverLog += chunk.toString();
-});
-let rpcBuffer = "";
-const pending = new Map();
-let nextId = 1;
-server.stdout.on("data", (chunk) => {
-  rpcBuffer += chunk.toString();
-  let newline;
-  while ((newline = rpcBuffer.indexOf("\n")) >= 0) {
-    const line = rpcBuffer.slice(0, newline).trim();
-    rpcBuffer = rpcBuffer.slice(newline + 1);
-    if (!line) continue;
-    let message;
-    try {
-      message = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (message.id != null && pending.has(message.id)) {
-      const entry = pending.get(message.id);
-      pending.delete(message.id);
-      globalThis.clearTimeout(entry.timer);
-      entry.resolve(message);
-    }
-  }
-});
-
-function rpc(method, params) {
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    const timer = globalThis.setTimeout(() => {
-      pending.delete(id);
-      reject(new Error(`MCP ${method} timed out. Server log:\n${serverLog}`));
-    }, 20_000);
-    pending.set(id, { resolve, reject, timer });
-    server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+/** One MCP server and its client, as one Claude session has. */
+function startSession() {
+  const server = spawn("node", [path.join(mcpDir, "dist", "chrome-deck-mcp.mjs")], {
+    env: { ...process.env, CHROME_BRIDGE_PORT: PORT },
+    stdio: ["pipe", "pipe", "pipe"],
   });
+  let serverLog = "";
+  server.stderr.on("data", (chunk) => {
+    serverLog += chunk.toString();
+  });
+  let rpcBuffer = "";
+  const pending = new Map();
+  let nextId = 1;
+  server.stdout.on("data", (chunk) => {
+    rpcBuffer += chunk.toString();
+    let newline;
+    while ((newline = rpcBuffer.indexOf("\n")) >= 0) {
+      const line = rpcBuffer.slice(0, newline).trim();
+      rpcBuffer = rpcBuffer.slice(newline + 1);
+      if (!line) continue;
+      let message;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (message.id != null && pending.has(message.id)) {
+        const entry = pending.get(message.id);
+        pending.delete(message.id);
+        globalThis.clearTimeout(entry.timer);
+        entry.resolve(message);
+      }
+    }
+  });
+
+  function rpc(method, params) {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      const timer = globalThis.setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`MCP ${method} timed out. Server log:\n${serverLog}`));
+      }, 20_000);
+      pending.set(id, { resolve, reject, timer });
+      server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+    });
+  }
+
+  function notify(method, params) {
+    server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method, params })}\n`);
+  }
+
+  async function callTool(name, args = {}) {
+    const response = await rpc("tools/call", { name, arguments: args });
+    if (response.error) {
+      throw new Error(
+        `${name} JSON-RPC error: ${response.error.message ?? JSON.stringify(response.error)}`,
+      );
+    }
+    const result = response.result;
+    const text = result?.content?.[0]?.text;
+    if (result?.isError) {
+      throw new Error(`${name} failed: ${text}`);
+    }
+    return text ? JSON.parse(text) : result;
+  }
+
+  return { server, rpc, notify, callTool, log: () => serverLog };
 }
 
-function notify(method, params) {
-  server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method, params })}\n`);
-}
-
-async function callTool(name, args = {}) {
-  const response = await rpc("tools/call", { name, arguments: args });
-  if (response.error) {
-    throw new Error(
-      `${name} JSON-RPC error: ${response.error.message ?? JSON.stringify(response.error)}`,
-    );
-  }
-  const result = response.result;
-  const text = result?.content?.[0]?.text;
-  if (result?.isError) {
-    throw new Error(`${name} failed: ${text}`);
-  }
-  return text ? JSON.parse(text) : result;
-}
+const first = startSession();
+const { rpc, notify, callTool } = first;
 
 // --- Browser ----------------------------------------------------------------
 
 const userDataDir = mkdtempSync(path.join(tmpdir(), "chrome-deck-verify-mcp-"));
 let context;
+let second;
 
 try {
   const headed = process.env.VERIFY_HEADED === "1";
@@ -163,15 +179,13 @@ try {
     surface.evaluate(async (msg) => globalThis.chrome.runtime.sendMessage(msg), message);
   const snapshot = () => send({ type: "getSnapshot" });
 
-  await surface.evaluate(
-    async (token) =>
-      globalThis.chrome.storage.local.set({
-        complexitySetupDone: true,
-        displaySettings: { forgeTree: true, detectForgeIssues: true },
-        mcpBridgeToken: token,
-        tagDefinitions: [{ id: "bug", name: "Bug", color: "red" }],
-      }),
-    TOKEN,
+  await surface.evaluate(async () =>
+    globalThis.chrome.storage.local.set({
+      complexitySetupDone: true,
+      displaySettings: { forgeTree: true, detectForgeIssues: true },
+      mcpBridgeEnabled: true,
+      tagDefinitions: [{ id: "bug", name: "Bug", color: "red" }],
+    }),
   );
   await surface.reload({ waitUntil: "domcontentloaded" });
   await surface.locator("[data-testid='zen-search-input']").waitFor({ timeout: 20_000 });
@@ -233,6 +247,7 @@ try {
       "chrome_status",
       "chrome_list_tabs",
       "chrome_apply_patch",
+      "chrome_open_tab",
       "chrome_detect_forge_tabs",
       "chrome_set_timer",
     ]) {
@@ -312,6 +327,14 @@ try {
     }
   });
 
+  await check("chrome_open_tab needs only a URL", async () => {
+    const opened = await callTool("chrome_open_tab", { url: "https://example.com/opened" });
+    await until(async () => {
+      const view = await callTool("chrome_list_tabs", { fields: "full", groupBy: "none" });
+      return view.tabs.find((tab) => tab.deckId === opened.deckId)?.active === true ? true : null;
+    }, "the opened tab to be in front");
+  });
+
   await check("chrome_apply_patch dry-run plans without executing", async () => {
     const planned = await callTool("chrome_apply_patch", {
       dryRun: true,
@@ -356,12 +379,44 @@ try {
     }
     await callTool("chrome_set_todo", { deckTabIds: [alpha.domId], status: "done" });
   });
+
+  await check("a second session shares Chrome Deck, and keeps it when the first ends", async () => {
+    second = startSession();
+    await second.rpc("initialize", {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "verify-mcp-2", version: "0" },
+    });
+    second.notify("notifications/initialized", {});
+    const status = await second.callTool("chrome_status");
+    if (status.bridge !== "shared" || status.connected !== true) {
+      throw new Error(`unexpected status: ${JSON.stringify(status)}`);
+    }
+    const [mine, theirs] = await Promise.all([
+      callTool("chrome_list_tabs", { fields: "counts" }),
+      second.callTool("chrome_list_tabs", { fields: "counts" }),
+    ]);
+    if (mine.totalTabs !== theirs.totalTabs || !mine.totalTabs) {
+      throw new Error(`sessions disagree: ${mine.totalTabs} and ${theirs.totalTabs} tabs`);
+    }
+    const gone = new Promise((resolve) => first.server.once("exit", resolve));
+    first.server.kill("SIGTERM");
+    await gone;
+    const start = Date.now();
+    await sleep(50);
+    const after = await second.callTool("chrome_list_tabs", { fields: "counts" });
+    console.log(`     took over in ${Date.now() - start} ms`);
+    if (after.totalTabs !== mine.totalTabs) {
+      throw new Error(`${after.totalTabs} tabs after the takeover, expected ${mine.totalTabs}`);
+    }
+  });
 } catch (error) {
   failures.push("setup");
   console.log(`FAIL setup\n     ${error instanceof Error ? error.message : String(error)}`);
-  if (serverLog) console.log(`--- server log ---\n${serverLog}`);
+  if (first.log()) console.log(`--- server log ---\n${first.log()}`);
 } finally {
-  server.kill("SIGTERM");
+  first.server.kill("SIGTERM");
+  second?.server.kill("SIGTERM");
   if (context) await context.close().catch(() => undefined);
   if (process.env.VERIFY_KEEP_PROFILE) {
     console.log(`Kept profile at ${userDataDir}`);

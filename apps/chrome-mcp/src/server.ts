@@ -19,14 +19,8 @@ function log(message: string): void {
   process.stderr.write(`[chrome-deck-mcp] ${message}\n`);
 }
 
-const token = process.env.CHROME_BRIDGE_TOKEN?.trim();
-if (!token) {
-  log('CHROME_BRIDGE_TOKEN is not set. Copy it from "AI agents (MCP)" in Chrome Deck\'s settings.');
-  process.exit(1);
-}
-
 const port = Number(process.env.CHROME_BRIDGE_PORT) || CHROME_BRIDGE_PORT;
-const bridge = new ChromeBridge({ token, port, version: VERSION, log });
+const bridge = new ChromeBridge({ port, version: VERSION, log });
 
 // When the port is taken this keeps serving, so tools can say who holds it,
 // and keeps retrying so it takes over once the other server exits.

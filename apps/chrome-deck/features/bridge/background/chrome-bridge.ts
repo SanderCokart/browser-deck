@@ -1,6 +1,6 @@
 /**
- * Background lifecycle for the chrome-mcp bridge. Storing a token in
- * settings turns the bridge on: the worker ensures the offscreen
+ * Background lifecycle for the chrome-mcp bridge. A switch in settings
+ * turns the bridge on: the worker ensures the offscreen
  * document (shared with the overlay whoosh speaker) and tells it to dial
  * the local MCP server. A one-minute alarm recreates the document if
  * Chrome closed it, so the socket reconnects instead of dying silently.
@@ -18,7 +18,7 @@ import {
   type TagDefinition,
 } from "@browser-deck/deck/features/tags/model/tags";
 import {
-  BRIDGE_TOKEN_STORAGE_KEY,
+  CHROME_BRIDGE_ENABLED_STORAGE_KEY,
   CHROME_BRIDGE_PORT,
   chromeBridgeCommandSchema,
 } from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
@@ -37,7 +37,6 @@ import { getForgePageInfo } from "@/features/forge/background/page-info";
 import { applyForgeTabLabel } from "@/features/forge/background/auto-label";
 import { isDeckNewTabTab } from "@/features/search/deck-new-tab";
 import { ensureOverlayWhooshDocument } from "@/features/search/overlay-whoosh";
-import { normalizeBridgeToken } from "../model/token";
 import {
   CHROME_BRIDGE_DOWN_TYPE,
   CHROME_BRIDGE_PING_TYPE,
@@ -59,9 +58,12 @@ export function isChromeBridgeConnected(): boolean {
   return bridgeConnected;
 }
 
-async function readBridgeToken(): Promise<string | undefined> {
-  const stored = await browser.storage.local.get(BRIDGE_TOKEN_STORAGE_KEY);
-  return normalizeBridgeToken(stored[BRIDGE_TOKEN_STORAGE_KEY]);
+/** A test build looks on its own port, so tests never reach the Chrome Deck in daily use. */
+const PORT = Number(import.meta.env.WXT_BRIDGE_PORT) || CHROME_BRIDGE_PORT;
+
+async function bridgeIsEnabled(): Promise<boolean> {
+  const stored = await browser.storage.local.get(CHROME_BRIDGE_ENABLED_STORAGE_KEY);
+  return stored[CHROME_BRIDGE_ENABLED_STORAGE_KEY] === true;
 }
 
 async function lastFocusedWindowId(model: DeckModel): Promise<number> {
@@ -204,8 +206,7 @@ function waitForBridgeReady(): Promise<void> {
 }
 
 async function syncBridgeState(): Promise<void> {
-  const token = await readBridgeToken();
-  if (!token) {
+  if (!(await bridgeIsEnabled())) {
     await browser.runtime.sendMessage({ type: CHROME_BRIDGE_STOP_TYPE }).catch(() => undefined);
     return;
   }
@@ -215,11 +216,11 @@ async function syncBridgeState(): Promise<void> {
   await browser.runtime.sendMessage({ type: CHROME_BRIDGE_PING_TYPE }).catch(() => undefined);
   await waitForBridgeReady();
   await browser.runtime
-    .sendMessage({ type: CHROME_BRIDGE_START_TYPE, token, port: CHROME_BRIDGE_PORT })
+    .sendMessage({ type: CHROME_BRIDGE_START_TYPE, port: PORT })
     .catch(() => undefined);
 }
 
-/** Wires the bridge commands, token lifecycle and keepalive alarm. */
+/** Wires the bridge commands, the settings switch and the keepalive alarm. */
 export function registerChromeBridge(
   deps: ChromeBridgeDeps = createDefaultChromeBridgeDeps(),
 ): void {
@@ -254,7 +255,7 @@ export function registerChromeBridge(
   });
 
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && BRIDGE_TOKEN_STORAGE_KEY in changes) {
+    if (area === "local" && CHROME_BRIDGE_ENABLED_STORAGE_KEY in changes) {
       void syncBridgeState();
     }
   });

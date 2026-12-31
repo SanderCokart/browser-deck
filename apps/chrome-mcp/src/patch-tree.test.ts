@@ -47,6 +47,24 @@ describe("applyPatchTree (Chrome Deck)", () => {
     expect(results.map((r) => r.status)).toEqual(["created", "created", "created"]);
   });
 
+  it("opens a root tab in the current space, without a name", async () => {
+    const { request, commands } = fakeRequest();
+    const { results } = await applyPatchTree([{ type: "tab", url: "https://example.com/" }], {
+      snapshot: { ...snapshot, activeSpaceId: "s1" },
+      request,
+    });
+    expect(results).toEqual([{ path: "0", type: "tab", status: "created", id: "t-new" }]);
+    expect(commands).toEqual([
+      {
+        type: "openTab",
+        url: "https://example.com/",
+        spaceId: "s1",
+        active: false,
+        pinned: false,
+      },
+    ]);
+  });
+
   it("creates space, folder and tab in order, filing the tab into the new folder", async () => {
     const { request, commands } = fakeRequest();
     const { results } = await applyPatchTree(
@@ -92,22 +110,6 @@ describe("applyPatchTree (Chrome Deck)", () => {
       folderId: "f1",
     });
     expect(results[0]).toMatchObject({ status: "moved", id: "t1" });
-  });
-
-  it("fails a tab carrying host overrides instead of ignoring them", async () => {
-    const { request } = fakeRequest();
-    const { results } = await applyPatchTree(
-      [
-        {
-          type: "tab",
-          id: "t1",
-          hostOverrides: [{ ip: "10.0.0.5", hostnames: ["app.test"] }],
-        },
-      ],
-      { snapshot, request },
-    );
-    expect(results[0]).toMatchObject({ status: "failed" });
-    expect(results[0]?.error).toMatch(/Zen Deck-only/);
   });
 
   it("fails unpinning a tab that stays in a pinned folder", async () => {

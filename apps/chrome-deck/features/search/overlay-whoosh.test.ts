@@ -29,7 +29,7 @@ describe("ensureOverlayWhooshDocument", () => {
     expect(offscreen.createDocument).toHaveBeenCalledWith(
       expect.objectContaining({
         url: "ext://offscreen.html",
-        reasons: ["AUDIO_PLAYBACK"],
+        reasons: ["AUDIO_PLAYBACK", "WORKERS"],
       }),
     );
     expect(await ensureOverlayWhooshDocument(offscreen, (path) => path)).toBe(true);

@@ -13,9 +13,11 @@ shows Chrome Deck as **TabDeck**; it is the same extension.
 
 - **It stays on your computer.** The server listens on `127.0.0.1` only, so
   other computers cannot reach it.
-- **It needs a token** that you copy from Chrome Deck's settings. Web pages are
-  refused, even if they had the token.
-- **You can stop it at any time.** Turning the option off deletes the token.
+- **It only talks to Chrome Deck.** The server knows the extension by its id, which
+  Chrome itself passes on. Web pages and other extensions are refused.
+- **It does not protect you from programs on your own computer.** While the option is
+  on, a program that runs as you could pose as the server.
+- **You can stop it at any time.** Turn the option off and the extension disconnects.
 - **An agent can do real damage to your tab list.** It sees the titles and
   addresses of all your tabs, and can close and delete them. It cannot read what
   is on a page. Connect only clients you trust, and note that what they see goes
@@ -37,7 +39,7 @@ and [Node.js](https://nodejs.org) 20 or newer.
 ### 1. Turn it on in Chrome Deck
 
 Open Chrome Deck's settings and tick **AI agents (MCP) → Let a local MCP server
-control Chrome**. It is part of the Dev preset. Copy the token it shows.
+control Chrome**. It is part of the Dev preset. There is nothing to copy.
 
 ### 2. Get the server
 
@@ -78,12 +80,12 @@ node <home>/.chrome-deck/chrome-deck-mcp.mjs --version
 
 ### 3. Register the server with your MCP client
 
-Pass the token as `CHROME_BRIDGE_TOKEN` and use the absolute path to the file.
+Use the absolute path to the file.
 
 **Claude Code**
 
 ```bash
-claude mcp add chrome-deck -e CHROME_BRIDGE_TOKEN=<token> -- node <home>/.chrome-deck/chrome-deck-mcp.mjs
+claude mcp add chrome-deck -- node <home>/.chrome-deck/chrome-deck-mcp.mjs
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`) and **Cursor** (`~/.cursor/mcp.json` or a project’s `.cursor/mcp.json`):
@@ -93,8 +95,7 @@ claude mcp add chrome-deck -e CHROME_BRIDGE_TOKEN=<token> -- node <home>/.chrome
   "mcpServers": {
     "chrome-deck": {
       "command": "node",
-      "args": ["<home>/.chrome-deck/chrome-deck-mcp.mjs"],
-      "env": { "CHROME_BRIDGE_TOKEN": "<token>" }
+      "args": ["<home>/.chrome-deck/chrome-deck-mcp.mjs"]
     }
   }
 }
@@ -106,9 +107,9 @@ Desktop apps don't always see the `PATH` from your shell, especially with versio
 
 ### 4. Check the connection
 
-Ask the agent to call `chrome_status`. Within a few seconds of the client starting the server it should report `"connected": true`. The extension dials in from its offscreen document and retries with backoff while no server is listening. If it isn't connected, the `problem` field says why: wrong token, no connection yet, another server holding the port, or a version mismatch.
+Ask the agent to call `chrome_status`. Within a few seconds of the client starting the server it should report `"connected": true`. The extension dials in from its offscreen document and looks for a server every second while none is listening. The first tool calls wait up to 8 seconds for it. If it isn't connected, the `problem` field says why: no connection yet, an extension with another id, a server from another release holding the port, or a version mismatch.
 
-**New token** in the settings disconnects any client still using the old token. Turning the option off deletes the token, and the extension stops connecting.
+Turning the option off in the settings disconnects every client, and the extension stops connecting.
 
 ### Updating
 
@@ -128,8 +129,8 @@ The bridge stays on loopback at both ends, so nothing on the network can reach i
 
 ### Requirements
 
-- Chrome, the extension and the bridge (step 1 above) are on your computer, with the token copied.
-- The server has `chrome-deck-mcp.mjs` (step 2) and its client is registered with the same token (step 3). Use the server's paths, not your computer's.
+- Chrome, the extension and the bridge (step 1 above) are on your computer.
+- The server has `chrome-deck-mcp.mjs` (step 2) and its client is registered (step 3). Use the server's paths, not your computer's.
 - You can log in to the server with an SSH key and no password prompt. Background tunnels can't answer a prompt, so set up key-based login first.
 
 ### 1. Set up the tunnel
@@ -222,13 +223,13 @@ ssh-agent that the service can reach.
 
 ### 3. Register the server on the remote machine
 
-On the server, follow [Register the server with your MCP client](#3-register-the-server-with-your-mcp-client) with the token from your computer and the server's own path to `chrome-deck-mcp.mjs`. The client on the server starts the server itself, and the server connects to the bridge through the tunnel. You don't run the server on your computer.
+On the server, follow [Register the server with your MCP client](#3-register-the-server-with-your-mcp-client) with the server's own path to `chrome-deck-mcp.mjs`. The client on the server starts the server itself, and the server connects to the bridge through the tunnel. You don't run the server on your computer.
 
 ### 4. Check the connection
 
-With the tunnel up and Chrome open, ask the agent on the server to call `chrome_status`. It should report `"connected": true`. The server's own bridge listens on its loopback port, so `bridge: listening` is normal. If it reports `"has not connected"`, check the tunnel first: the ssh session should be running, and the port is free on your computer. Then check the token in the server's client config.
+With the tunnel up and Chrome open, ask the agent on the server to call `chrome_status`. It should report `"connected": true`. The server's own bridge listens on its loopback port, so `bridge: listening` is normal. If it reports `"has not connected"`, check the tunnel first: the ssh session should be running, and the port is free on your computer.
 
-Keep the token on the server private. Anyone who can log in to the server can reach the bridge port and must still have the token to drive Chrome. Only use the tunnel on a server you trust.
+Anyone who can log in to the server can reach the bridge port, and could drive your Chrome while the tunnel is up. Only use the tunnel on a server where you trust everyone with an account.
 
 ## Tools
 
@@ -238,6 +239,7 @@ Keep the token on the server private. Anyone who can log in to the server can re
 | `chrome_list_tabs`                       | Totals per space and folder, then tabs (Deck IDs live here; loaded and unloaded alike)            |
 | `chrome_list_folders`                    | Folders, including empty ones, with space and section                                             |
 | `chrome_apply_patch`                     | Create, rename and move spaces, folders and tabs as a tree; `dryRun` returns the plan             |
+| `chrome_open_tab`                        | Open a URL in a new tab and show it; only `url` is needed                                         |
 | `chrome_activate_tab`                    | Focus a tab (loads it first if unloaded, switches space/window if needed)                         |
 | `chrome_close_tab`                       | Delete tabs entirely (`deckTabIds`); pins and essentials included                                 |
 | `chrome_unload_tab`                      | Unload tabs; the Deck row stays, keeping name, timers and todos                                   |
@@ -321,7 +323,7 @@ Deck IDs are stable across reloads and restarts — that is the point of Deck-ow
 }
 ```
 
-Each node in the result is `created`, `patched`, `moved` or `failed`, with the resolved id. `dryRun: true` returns that plan without changing Chrome. Nested children do not need `spaceId` or `folderId`. New tabs need a `url`. Patching an existing tab does not change its URL.
+Each node in the result is `created`, `patched`, `moved` or `failed`, with the resolved id. `dryRun: true` returns that plan without changing Chrome. Nested children do not need `spaceId` or `folderId`. New tabs need a `url`; at the root, without a `spaceId`, they land in the current space. Patching an existing tab does not change its URL.
 
 ## Behaviour worth knowing
 
@@ -331,24 +333,24 @@ Each node in the result is `created`, `patched`, `moved` or `failed`, with the r
 - **`chrome_apply_patch` creates when a node has no `id`**, so repeating a create-heavy tree will duplicate unless you pass the ids back. It does not close or delete.
 - **Essential tabs** are marked with `"essential": true` on a tab node (and cleared with `false`). Patch clears essential before a move, then sets it last.
 - **Reordering stays within a section.** `chrome_move_tab` moves within one space section or folder; move across sections with `chrome_apply_patch` (`pinned`, `folderId`) instead.
-- **One server owns the bridge.** Only one process can listen on port 47653. A server that starts takes the port over from one already running (for example from another Cursor window or MCP client). The older server then reports that it was taken over and stays passive, and it takes the port back once the newer server exits. Restart that client to use it again. A server only takes over with the token, and only from a build of the same bridge protocol. `CHROME_BRIDGE_PORT` changes the server's port for testing only; the extension always connects to 47653.
+- **Several sessions share one connection.** Only one process can listen on port 47653, so the first server owns the connection and servers started later, for example by another Claude or Cursor window, pass their calls through it. When the owner closes, another one takes over within about a second; a call that was running at that moment fails and says so. Sharing needs servers from the same release. Two Chrome profiles with Chrome Deck cannot both connect: the first one stays, the other waits. `CHROME_BRIDGE_PORT` changes the server's port for testing only; the extension always connects to 47653.
 - **The socket lives in an offscreen document.** The MV3 worker sleeps, so Chrome Deck holds the WebSocket in its offscreen page and wakes the worker per command. If Chrome closes the offscreen document, a one-minute keepalive alarm recreates it and reconnects.
 
 ## Troubleshooting
 
 `chrome_status` reports `connected`, the bridge state, this server's `pid` and `version`, and, when something is wrong, a `problem` that says what to do:
 
-| `bridge` or `problem`                                     | Meaning and fix                                                                                                                                                                      |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `held`: "held by another chrome-deck MCP server"          | Another MCP client's server owns the port (`portHolder` has its process ID). Quit that client or remove the server from its config.                                                  |
-| `yielded`: "taken over by another chrome-deck MCP server" | A newer server with the same token took this port. This process stays passive and retries when the other exits. Restart this MCP client to take it back.                             |
-| `transient`: "briefly unavailable"                        | The port was released moments ago, for example a connection in TIME_WAIT. It retries every second.                                                                                   |
-| `other-program`                                           | Something else is using port 47653. Stop that program.                                                                                                                               |
-| "has not connected since this server started"             | Chrome isn't open, the installed extension has no bridge, or "AI agents (MCP)" is off in the Dev preset settings.                                                                    |
-| "token does not match CHROME_BRIDGE_TOKEN"                | Copy the token again from the extension's settings, update your MCP config, and restart the client.                                                                                  |
-| "Version mismatch"                                        | The extension and the server come from different releases. Install both from the same one.                                                                                           |
-| "Chrome Deck disconnected at …"                           | Chrome closed or restarted; it reconnects within a minute once it is open.                                                                                                           |
-| SSH: `bind [127.0.0.1]:47653: Address already in use`     | Your computer already runs a chrome-deck server on port 47653. Quit the MCP client that started it, or run the tunnel again (see [Remote agents over SSH](#remote-agents-over-ssh)). |
+| `bridge` or `problem`                                 | Meaning and fix                                                                                                                                                                      |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `held`: "held by another chrome-deck MCP server"      | Another MCP client runs a server from a different release, which cannot share (`portHolder` has its process ID). Update it or restart that client.                                   |
+| `shared`                                              | Not a problem: this server works through the one in `sharedThrough`.                                                                                                                 |
+| `transient`: "briefly unavailable"                    | The port was released moments ago, for example a connection in TIME_WAIT. It retries every second.                                                                                   |
+| `other-program`                                       | Something else is using port 47653. Stop that program.                                                                                                                               |
+| "has not connected since this server started"         | Chrome isn't open, the installed extension has no bridge, or "AI agents (MCP)" is off in the Dev preset settings.                                                                    |
+| "an extension with another id tried to connect"       | That copy of Chrome Deck was not built with its fixed id. Install it from the Chrome Web Store or the GitHub release.                                                                |
+| "Version mismatch"                                    | The extension and the server come from different releases. Install both from the same one.                                                                                           |
+| "Chrome Deck disconnected at …"                       | Chrome closed or restarted; it reconnects within a few seconds once it is open.                                                                                                      |
+| SSH: `bind [127.0.0.1]:47653: Address already in use` | Your computer already runs a chrome-deck server on port 47653. Quit the MCP client that started it, or run the tunnel again (see [Remote agents over SSH](#remote-agents-over-ssh)). |
 
 ## Development
 
@@ -357,7 +359,7 @@ Each node in the result is `created`, `patched`, `moved` or `failed`, with the r
 - `src/server.ts` is the entry point, `src/tools.ts` defines the tools, and `src/bridge-server.ts` is the WebSocket side.
 - The wire protocol shared with the extension lives in `@browser-deck/deck/shared/messaging/chrome-bridge-protocol`. The extension side is `apps/chrome-deck/features/bridge/` (offscreen WebSocket client plus Deck-state command handlers).
 - To add an operation: add a command to `chromeBridgeCommandSchema`, handle it in `chrome-bridge-commands.ts`, then register a tool in `src/tools.ts`.
-- End-to-end check against the real extension: `pnpm --filter chrome-deck verify:mcp` builds both, loads Chrome Deck unpacked in Chromium, pairs a token, and drives representative tools over stdio.
+- End-to-end check against the real extension: `pnpm --filter chrome-deck verify:mcp` builds both, loads Chrome Deck unpacked in Chromium, turns the bridge on, and drives representative tools over stdio.
 
 Credits: fork of [Anton Dobrovinskiy's Zen Tab Search](https://github.com/AntonDobrovinskiy/Zen-Tab-Search)
 (MIT), through Zen Deck. UI kit and sounds: [Shu Ding's SPEC-01](https://github.com/shuding/spec-01).

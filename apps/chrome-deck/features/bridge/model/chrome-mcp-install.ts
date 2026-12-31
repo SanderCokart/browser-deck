@@ -28,32 +28,23 @@ export function chromeMcpServerReleasePageUrl(extensionVersion: string): string 
   return `https://github.com/${LEGACY_RELEASES_REPO}/releases/tag/chrome-deck@${extensionVersion}`;
 }
 
-/** Stand-ins the user replaces: where they saved the server, and the token from this page. */
+/** Stand-in the user replaces with where they saved the server. */
 export const MCP_PATH_PLACEHOLDER = `<path-to>/${MCP_SERVER_FILE_NAME}`;
-export const MCP_TOKEN_PLACEHOLDER = "<token>";
 
 export interface McpServerEntry {
   command: string;
   args: string[];
-  env: { CHROME_BRIDGE_TOKEN: string };
 }
 
-export function mcpServerEntry(token: string, serverPath: string): McpServerEntry {
-  return {
-    command: "node",
-    args: [serverPath],
-    env: { CHROME_BRIDGE_TOKEN: token },
-  };
+export function mcpServerEntry(serverPath: string): McpServerEntry {
+  return { command: "node", args: [serverPath] };
 }
 
-/**
- * The `mcpServers` fragment for Claude Desktop, Claude Code and Cursor's mcp.json.
- * Both the path and the token are placeholders, so the copied text is safe to share.
- */
+/** The `mcpServers` fragment for Claude Desktop, Claude Code and Cursor's mcp.json. */
 export function mcpConfigFragment(): string {
   const fragment = {
     mcpServers: {
-      [MCP_SERVER_NAME]: mcpServerEntry(MCP_TOKEN_PLACEHOLDER, MCP_PATH_PLACEHOLDER),
+      [MCP_SERVER_NAME]: mcpServerEntry(MCP_PATH_PLACEHOLDER),
     },
   };
   return JSON.stringify(fragment, null, 2);
@@ -65,8 +56,8 @@ export function mcpConfigFragment(): string {
  * what produced "Invalid server configuration provided: Not valid JSON."
  * The path stays a placeholder because the extension cannot know where the file was saved.
  */
-export function cursorInstallUrl(token: string): string {
-  const entry = { type: "stdio" as const, ...mcpServerEntry(token, MCP_PATH_PLACEHOLDER) };
+export function cursorInstallUrl(): string {
+  const entry = { type: "stdio" as const, ...mcpServerEntry(MCP_PATH_PLACEHOLDER) };
   const config = toBase64Url(JSON.stringify(entry));
   return `cursor://anysphere.cursor-deeplink/mcp/install?name=${encodeURIComponent(MCP_SERVER_NAME)}&config=${config}`;
 }

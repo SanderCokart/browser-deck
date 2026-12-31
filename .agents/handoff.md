@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-28 — replaces earlier entries; git history is the log.
+Updated 2026-12-31 — replaces earlier entries; git history is the log.
 Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
 
 ## Chrome Deck: Alt+F lists every space (2026-12-29)
@@ -16,6 +16,30 @@ and kept the space bar in Alt+F. That was not how it should feel.
 
 Gotcha: do not turn `browseActiveSpace` on for Chrome search again. Zen still
 filters the empty overlay to the space you are in.
+
+## Chrome MCP: connecting (2026-12-31)
+
+- Calls take a few milliseconds; the wait was the connection. Chrome closed the
+  offscreen document after 30 seconds without sound (its only reason was
+  `AUDIO_PLAYBACK`), cutting the socket until the one-minute alarm. It now also has
+  `WORKERS`: keep a reason without a time limit there. On top of that, finding a new
+  server took up to 30 seconds of backoff. The extension now looks every second with a plain request
+  (`bridge-client.ts`; Chrome delays WebSockets after repeated failures) and only
+  backs off from a server that refuses it. Its timer runs in a worker: Chrome runs a
+  hidden page's own timers once a minute after five minutes. The server holds the first calls up to 8
+  seconds (`waitForChrome`).
+- `chrome_open_tab` needs only a URL. `chrome_apply_patch` follows Deck's own model:
+  no `hostOverrides`, no parent folder on a folder, unknown fields refused.
+- **No token since 2026-12-31** (user's choice, no migration): the server accepts only
+  the origin of `CHROME_DECK_EXTENSION_ID`; bridge protocol 2, so extension and server
+  must both be new. A switch (`mcpBridgeEnabled`) turns it on. The first Chrome Deck to
+  connect stays; a second profile waits.
+- `pnpm verify:mcp` runs on port 47654 from `.output/chrome-mv3-verify`. Never point a
+  test at 47653: it would drive the user's own Deck.
+- Several MCP clients share one connection (`apps/chrome-mcp/src/shared-link.ts`): the
+  first server owns the port, later ones join it and pass calls on; when the owner
+  exits they race for the port. Replaced the old "newest server takes the port".
+  A server from before this does not share, so restart old sessions after an update.
 
 ## State
 
@@ -44,11 +68,10 @@ filters the empty overlay to the space you are in.
   hand with that tag's `store/listing.md`. Expected extension id
   `fbfagdcgnkmanphipeceofighmnmdgee` (from the dashboard's public key). The
   publisher id is still needed for automatic uploads.
-- **Our builds carry that key since 2026-12-30** (`STORE_PUBLIC_KEY` in
-  `wxt.config.ts`), so an unpacked build has the store's id. The user chose this
-  without export/import: their copy starts as an **empty** Deck once. `pnpm zip`
-  leaves the key out of the zip only (the store can refuse it) and puts it back in
-  the folder. Whether it stops the lost shortcuts is not confirmed.
+- **Our builds carry that key since 2026-12-30** (`shared/extension-key.ts`), so an unpacked build has the store's id. The user chose this
+  without export/import: their copy starts as an **empty** Deck once. GitHub
+  zips have the key too, `pnpm zip:store` makes the upload without it. **For the next
+  release notes:** a GitHub install gets a new id when it updates, so an empty Deck. Whether it stops the lost shortcuts is not confirmed.
 - **The privacy page already describes 1.1.0** (it is on `main`); the store update
   should follow.
 - **Only the user can check:** single-tab HTTPS with a trusted certificate in

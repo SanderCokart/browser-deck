@@ -44,8 +44,10 @@ export async function ensureOverlayWhooshDocument(
   try {
     await offscreen.createDocument({
       url: getUrl(OFFSCREEN_PATH),
-      reasons: ["AUDIO_PLAYBACK"],
-      justification: "Play overlay open and close sounds",
+      // For audio alone Chrome closes the document after 30 silent seconds, and
+      // the MCP bridge's socket with it. WORKERS (its retry timer) has no limit.
+      reasons: ["AUDIO_PLAYBACK", "WORKERS"],
+      justification: "Play overlay open and close sounds, and keep the AI agent bridge connected",
     });
     return true;
   } catch {
