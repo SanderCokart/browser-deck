@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SearchItem, TabInfo } from "../../../shared/types";
 import { groupSearchItems } from "./ranking";
-import { inSectionOrder, tabSections } from "./tab-sections";
+import { inTreeOrder, searchTree, tabSections } from "./tab-sections";
+
+const inSectionOrder = (
+  list: readonly SearchItem[],
+  groupFolders: boolean,
+  groupSubfolders = true,
+) => inTreeOrder(list, searchTree(list, { groupFolders, groupSubfolders }));
 
 const tab = (domId: string, extra: Partial<TabInfo> = {}): SearchItem => ({
   kind: "tab",
@@ -57,5 +63,37 @@ describe("the side panel's order in the search", () => {
     ]);
     expect(sections.normalFolders.map(({ folder }) => folder.id)).toEqual(["G"]);
     expect(sections.spaces.map((space) => space.name)).toEqual(["Work"]);
+  });
+
+  it("with the folders' places, tabs and folders share one order (Chrome Deck)", () => {
+    const place = (id: string, extra: object = {}) => ({
+      ...{ id, name: id, spaceId: "s1", spaceName: "Work", collapsed: false, pinned: true },
+      ...extra,
+    });
+    const s1 = { pinned: true, workspaceId: "s1" };
+    const list = [
+      tab("a1", { ...s1, folderId: "A" }),
+      tab("b1", { ...s1, folderId: "B" }),
+      tab("a2", { ...s1, folderId: "A" }),
+      tab("p", s1),
+    ];
+    const folders = [
+      place("A", { beforeId: "p" }),
+      place("B", { parentId: "A", beforeId: "a2" }),
+      place("empty"),
+    ];
+    const spaces = [{ id: "s1", name: "Work", isActive: true }];
+    const tree = searchTree(list, { groupFolders: true, groupSubfolders: true }, folders, spaces);
+    expect(names(inTreeOrder(list, tree))).toEqual(["a1", "b1", "a2", "p"]);
+    expect(tree.pinned.map((item) => (item.kind === "tab" ? "tab" : item.folder.id))).toEqual([
+      ...["A", "tab", "empty"],
+    ]);
+    const without = searchTree(
+      list,
+      { groupFolders: false, groupSubfolders: true },
+      folders,
+      spaces,
+    );
+    expect(without.pinned).toHaveLength(4);
   });
 });

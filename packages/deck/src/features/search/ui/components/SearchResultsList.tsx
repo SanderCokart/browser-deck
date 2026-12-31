@@ -7,13 +7,15 @@ import { TabSearchRow } from "./TabSearchRow";
 import { entryTextClass, UNLOADED_CLASS } from "../lib/styles";
 import { Led } from "@browser-deck/ui/primitives/Led";
 import { useTabDrag, type TabDropTarget } from "../hooks/useTabDrag";
+import * as flat from "../../../tab-list/model/drop";
 import {
-  dropMark,
-  dropPlan,
-  dropRequests,
+  treeDropMark,
+  treeDropRequests,
   type Dragged,
-  type DropMark,
-} from "../../../tab-list/model/drop";
+  type DropMark as TreeDropMark,
+  type DropTarget as TreeDropTarget,
+} from "../../../tab-list/model/tree-drop";
+import { tabsIn, type SidebarFolder, type SidebarTree } from "../../../tab-list/model/tree";
 import { tabSections } from "../../model/tab-sections";
 import type { ExtensionRequest } from "../../../../shared/messaging/protocol";
 import { DeckIcon } from "../../../icons/ui/DeckIcon";
@@ -36,8 +38,14 @@ import {
 import { tabListId } from "../../model/list-multi-select";
 import { cn } from "@browser-deck/ui/cn";
 
+type DropMark = flat.DropMark | TreeDropMark;
+
 export interface SearchResultsListProps {
   groups: SearchItemGroup[];
+  /** While browsing with `sidebarLayout`: the list as it is drawn, folders included. */
+  tree?: SidebarTree | undefined;
+  /** Folders have a place among the tabs, and can be dragged (Chrome Deck). */
+  placeFolders?: boolean;
   /** Position of each item in the flat result list, for selection and refs. */
   itemIndices: Map<SearchItem, number>;
   selectedIndex: number;
@@ -104,26 +112,55 @@ const sectionHeaderClass = "zs-section-label";
 /** Renders the (possibly folder-nested) tab and space results. */
 export function SearchResultsList(props: SearchResultsListProps) {
   const { groups, onMoveTabs, pickedIds, essentialRoom = 0, itemIndices } = props;
-  const asSidebar = props.sidebarLayout === true && props.browsing === true;
+  const tree = props.sidebarLayout === true && props.browsing === true ? props.tree : undefined;
+  const asSidebar = tree !== undefined;
+  const placeFolders = asSidebar && props.placeFolders === true;
   const sections = tabSections(groups);
-  const asDragged = (id: string, ids: ReadonlySet<string>): Dragged => ({
-    kind: "tab",
-    id,
-    ids: [...ids],
-  });
+  /** What the drop asks of Deck, and what shows it. The two apps' lists differ in folders. */
+  const dropOf = (dragged: Dragged, place: Exclude<TabDropTarget, { kind: "space" }>) => {
+    if (tree && placeFolders) {
+      const target = place as TreeDropTarget;
+      return {
+        requests: treeDropRequests(tree, dragged, target),
+        mark: treeDropMark(tree, dragged, target),
+      };
+    }
+    if (dragged.kind === "folder") return { requests: [] };
+    const target = place as flat.DropTarget;
+    const plan = flat.dropPlan(sections, dragged, target);
+    return {
+      requests: plan ? flat.dropRequests(plan, dragged.ids) : [],
+      mark: flat.dropMark(sections, dragged, target),
+    };
+  };
+  const asDragged = (drag: { kind: "tab" | "folder"; id: string; dragged: ReadonlySet<string> }) =>
+    drag.kind === "folder"
+      ? ({ kind: "folder", id: drag.id } as const)
+      : ({ kind: "tab", id: drag.id, ids: [...drag.dragged] } as const);
   const { drag, target, start } = useTabDrag({
-    accepts: ({ id, dragged }, place) =>
-      place.kind === "space" || dropPlan(sections, asDragged(id, dragged), place) !== null,
-    onDrop: ({ id, dragged }, place) => {
-      if (place.kind === "space") {
-        const { spaceId } = place;
-        onMoveTabs?.([{ type: "moveDeckTabsToSpace", ids: [...dragged], spaceId }]);
+    accepts: (held, place) =>
+      place.kind === "space" || dropOf(asDragged(held), place).requests.length > 0,
+    onDrop: (held, place) => {
+      if (place.kind !== "space") {
+        onMoveTabs?.(dropOf(asDragged(held), place).requests);
         return;
       }
-      const plan = dropPlan(sections, asDragged(id, dragged), place);
-      if (plan) onMoveTabs?.(dropRequests(plan, [...dragged]));
+      const { spaceId } = place;
+      onMoveTabs?.([
+        held.kind === "folder"
+          ? { type: "moveDeckFolderToSpace", id: held.id, spaceId }
+          : { type: "moveDeckTabsToSpace", ids: [...held.dragged], spaceId },
+      ]);
     },
   });
+
+  const startFolderDrag = (id: string, listbox: Element) =>
+    start({
+      ...{ kind: "folder", id, listbox, dragged: new Set<string>() },
+      essentials: false,
+      list: true,
+      placeFolders,
+    });
 
   const startDrag = (tab: TabInfo, listbox: Element) => {
     const isPick = pickedIds !== undefined && pickedIds.size > 1 && pickedIds.has(tabListId(tab));
@@ -136,6 +173,8 @@ export function SearchResultsList(props: SearchResultsListProps) {
       : [tab];
     const added = dragged.filter((item) => !isEssentialTab(item)).length;
     start({
+      kind: "tab",
+      placeFolders,
       listbox,
       id: tab.domId!,
       dragged: new Set(dragged.map((item) => item.domId!)),
@@ -155,25 +194,27 @@ export function SearchResultsList(props: SearchResultsListProps) {
     dropTarget: target,
     slotLabel,
     ...(onMoveTabs ? { startDrag } : {}),
+    ...(onMoveTabs && placeFolders ? { startFolderDrag } : {}),
   };
 
-  if (asSidebar) {
+  if (tree) {
     const mark =
-      drag && target && target.kind !== "space"
-        ? dropMark(sections, asDragged(drag.id, drag.dragged), target)
-        : undefined;
+      drag && target && target.kind !== "space" ? dropOf(asDragged(drag), target).mark : undefined;
     const itemOf = new Map([...groups.flatMap(itemsIn)].map((item) => [item.data, item] as const));
+    const rowOf: RowOf = (data, interactive, look) =>
+      renderItem(listProps, itemOf.get(data)!, interactive, look, mark);
     return (
       <DeckTabList
-        sections={sections}
+        tree={tree}
+        spaces={sections.spaces}
         target={target}
         mark={mark}
         dragging={drag !== undefined}
         slotLabel={slotLabel}
         headTools={props.headTools}
         onNewSpace={props.onNewSpace}
-        renderRow={(data, look) => renderItem(listProps, itemOf.get(data)!, true, look, mark)}
-        renderFolder={({ group }) => renderGroups(listProps, [group], 0, false, mark)}
+        renderRow={(data, look) => rowOf(data, true, look)}
+        renderFolder={(folder) => renderFolderNode(listProps, folder, rowOf, 0, true, mark)}
       />
     );
   }
@@ -202,7 +243,10 @@ type ListProps = SearchResultsListProps & {
   /** What the open slot among the essentials says. */
   slotLabel: string;
   startDrag?: (tab: TabInfo, listbox: Element) => void;
+  startFolderDrag?: (folderId: string, listbox: Element) => void;
 };
+
+type RowOf = (data: TabInfo | SpaceInfo, interactive: boolean, look: RowLook) => ComponentChildren;
 
 function isEssentialItem(item: SearchItem): boolean {
   return item.kind === "tab" && isEssentialTab(item.data);
@@ -214,8 +258,7 @@ function renderGroups(
   level: number,
   /** A closed panel is drawing this group, so it must not repeat the current-tab row. */
   suppressKeep = false,
-  mark?: DropMark,
-) {
+): ComponentChildren {
   const plain = props.sidebarLayout === true;
   return groups.map((group, groupIndex) => {
     if (group.folderId === undefined) {
@@ -279,73 +322,161 @@ function renderGroups(
       );
     }
 
-    const count = countTabs(group);
-    const folderKey = tabFolderKey(group.folderId);
-    const open = !props.collapsedFolders.has(folderKey);
+    const open = !props.collapsedFolders.has(tabFolderKey(group.folderId));
     const showCurrent =
       !open && !suppressKeep && folderContainsCurrent(group) ? currentBranch(group) : undefined;
-
-    return (
-      <li
-        key={`${group.folderId}-${level}-${groupIndex}`}
-        class={cn(
-          "zs-acc min-w-0",
-          // A sub-folder follows its siblings by the folder gap; top-level sections are
-          // spaced by the list's own section gap.
-          level > 0 && "zs-subfolder mt-[var(--zen-folder-gap)]",
-        )}
-        data-testid="zen-folder-section"
-        data-folder-id={group.folderId}
-        data-drop-into={(mark?.at === "into" && mark.id === group.folderId) || undefined}
-        data-drop={mark?.at === "folder" && mark.id === group.folderId ? mark.edge : undefined}
-        data-open={open || undefined}
-      >
-        <TabFolderHeader
-          open={open}
-          plain={plain}
-          sub={level > 0}
-          dim={level > 1}
-          count={count}
-          onToggle={() => props.onToggleFolder(folderKey)}
-          onContextMenu={
-            props.onFolderContextMenu
-              ? (event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  props.onFolderContextMenu?.(
-                    {
-                      id: group.folderId!,
-                      name: group.folderName ?? "Folder",
-                    },
-                    event,
-                  );
-                }
-              : undefined
-          }
-        >
-          {group.folderName}
-        </TabFolderHeader>
-        {showCurrent && (
-          <ul class="zs-tree-kids m-0 flex list-none flex-col gap-[var(--zen-tab-gap)]">
-            {showCurrent.items.map((item) => renderItem(props, item))}
-            {renderGroups(props, showCurrent.children, level + 1, false, mark)}
-          </ul>
-        )}
-        {/* Stays mounted, like an issue folder, so the height can ease shut. */}
-        <div class="zs-acc-panel" role="region" aria-hidden={!open}>
-          <div class="zs-acc-clip" inert={!open}>
-            <ul class="zs-tree-kids m-0 flex list-none flex-col gap-[var(--zen-tab-gap)]">
-              {(showCurrent ? group.items.filter((item) => !isCurrentTab(item)) : group.items).map(
-                (item) => renderItem(props, item, open),
-              )}
-              {renderGroups(props, group.children, level + 1, !open, mark)}
-            </ul>
-          </div>
-        </div>
-      </li>
-    );
+    return folderSection(props, {
+      key: `${group.folderId}-${level}-${groupIndex}`,
+      id: group.folderId,
+      name: group.folderName,
+      level,
+      open,
+      count: countTabs(group),
+      kept: showCurrent && (
+        <>
+          {showCurrent.items.map((item) => renderItem(props, item))}
+          {renderGroups(props, showCurrent.children, level + 1)}
+        </>
+      ),
+      children: (
+        <>
+          {(showCurrent ? group.items.filter((item) => !isCurrentTab(item)) : group.items).map(
+            (item) => renderItem(props, item, open),
+          )}
+          {renderGroups(props, group.children, level + 1, !open)}
+        </>
+      ),
+    });
   });
 }
+
+/** A folder of the side panel's layout: its tabs and sub-folders in one order. */
+function renderFolderNode(
+  props: ListProps,
+  node: SidebarFolder,
+  rowOf: RowOf,
+  level: number,
+  /** False inside a shut folder, which shows the current tab by itself. */
+  inView: boolean,
+  mark?: DropMark,
+): ComponentChildren {
+  const { id, name } = node.folder;
+  const open = !props.collapsedFolders.has(tabFolderKey(id));
+  const leadsToCurrent = (item: SidebarFolder["items"][number]) =>
+    item.kind === "tab" ? item.tab.active === true : tabsIn(item.items).some((tab) => tab.active);
+  const kept = !open && inView ? node.items.filter(leadsToCurrent) : [];
+  const draw = (items: readonly SidebarFolder["items"][number][], visible: boolean) =>
+    items.map((item) =>
+      item.kind === "tab"
+        ? rowOf(item.tab, visible, "row")
+        : renderFolderNode(props, item, rowOf, level + 1, visible, mark),
+    );
+  return folderSection(props, {
+    key: id,
+    id,
+    name,
+    level,
+    open,
+    mark,
+    count: tabsIn(node.items).length,
+    rowsBelow: (open && node.items.length > 0) || kept.length > 0,
+    kept: kept.length > 0 && draw(kept, true),
+    children: draw(
+      kept.length > 0 ? node.items.filter((item) => !kept.includes(item)) : node.items,
+      open && inView,
+    ),
+  });
+}
+
+function folderSection(
+  props: ListProps,
+  {
+    key,
+    id,
+    name,
+    level,
+    open,
+    count,
+    rowsBelow,
+    kept,
+    mark,
+    children,
+  }: {
+    key: string;
+    id: string;
+    name: string | undefined;
+    level: number;
+    open: boolean;
+    count: number;
+    rowsBelow?: boolean;
+    /** What a shut folder still shows: the current tab. */
+    kept?: ComponentChildren;
+    mark?: DropMark | undefined;
+    children: ComponentChildren;
+  },
+) {
+  const { onFolderContextMenu, startFolderDrag } = props;
+  const listClass = "zs-tree-kids m-0 flex list-none flex-col gap-[var(--zen-tab-gap)]";
+  return (
+    <li
+      key={key}
+      class={cn(
+        "zs-acc min-w-0",
+        // A sub-folder follows its siblings by the folder gap; top-level sections are
+        // spaced by the list's own section gap.
+        level > 0 && "zs-subfolder mt-[var(--zen-folder-gap)]",
+      )}
+      data-testid="zen-folder-section"
+      data-folder-id={id}
+      data-drop-into={(mark?.at === "into" && mark.id === id) || undefined}
+      data-drop={edgeOf(mark, id)}
+      data-open={open || undefined}
+    >
+      <TabFolderHeader
+        open={open}
+        plain={props.sidebarLayout === true}
+        sub={level > 0}
+        dim={level > 1}
+        count={count}
+        onToggle={() => props.onToggleFolder(tabFolderKey(id))}
+        folderId={id}
+        rowsBelow={rowsBelow}
+        onDragStart={
+          startFolderDrag &&
+          ((event) => {
+            const listbox = (event.currentTarget as Element).closest("[role='listbox']");
+            if (!listbox) return;
+            event.dataTransfer?.setData("text/plain", name ?? "");
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+            startFolderDrag(id, listbox);
+          })
+        }
+        onContextMenu={
+          onFolderContextMenu
+            ? (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onFolderContextMenu({ id, name: name ?? "Folder" }, event);
+              }
+            : undefined
+        }
+      >
+        {name}
+      </TabFolderHeader>
+      {kept && <ul class={listClass}>{kept}</ul>}
+      {/* Stays mounted, like an issue folder, so the height can ease shut. */}
+      <div class="zs-acc-panel" role="region" aria-hidden={!open}>
+        <div class="zs-acc-clip" inert={!open}>
+          <ul class={listClass}>{children}</ul>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** The insertion line at an edge of this row or folder. */
+const edgeOf = (mark: DropMark | undefined, id: string | undefined) =>
+  mark && "edge" in mark && mark.id === id ? mark.edge : undefined;
 
 /** The current tab, and the sub-folders that lead to it. Everything else stays folded. */
 function currentBranch(group: SearchItemGroup): {
@@ -560,7 +691,7 @@ function SearchResultRow({
     "data-essential": essential ? ("true" as const) : undefined,
     "data-deck-id": deckId,
     "data-loose": look === "loose" ? "" : undefined,
-    "data-drop": mark?.at === "row" && mark.id === deckId ? mark.edge : undefined,
+    "data-drop": deckId ? edgeOf(mark, deckId) : undefined,
     "data-space-id": look === "space" && item.kind === "space" ? item.data.id : undefined,
     "data-active-space":
       look === "space" && item.kind === "space" && item.data.isActive ? "" : undefined,

@@ -27,7 +27,8 @@ import {
   type ForgeIssueSortMode,
 } from "../../model/ranking";
 import type { ForgeIssueEntry } from "../../../forge/model/forge-label";
-import { inSectionOrder } from "../../model/tab-sections";
+import type { OverlayFolderInfo } from "../../../../shared/messaging/protocol";
+import { inTreeOrder, searchTree } from "../../model/tab-sections";
 import { activeCollapsedFolders, isUnderCollapsedFolder } from "../../model/tab-folder-collapse";
 import type { DisplaySettings } from "../../../settings/model/display-settings";
 import { layoutHasIssueColumns, type SearchLayout } from "../types";
@@ -93,6 +94,8 @@ export interface UseSearchResultsOptions {
   spaceSwitcher?: boolean;
   /** Chrome Deck: the navigator groups by issue (unmatched first, then per-issue sections). */
   groupByIssue?: boolean;
+  /** Every folder with its place, so tabs and folders show in one order (Chrome Deck). */
+  folders?: readonly OverlayFolderInfo[] | undefined;
 }
 
 /**
@@ -129,6 +132,7 @@ export function useSearchResults({
   browseActiveSpace = false,
   spaceSwitcher = true,
   groupByIssue = false,
+  folders,
 }: UseSearchResultsOptions) {
   const commandQuery = useMemo(() => parseSearchCommand(rawQuery), [rawQuery]);
   const operatorQuery = useMemo(() => parseQueryOperators(commandQuery.rest), [commandQuery.rest]);
@@ -399,26 +403,24 @@ export function useSearchResults({
   const filtered = useMemo(() => {
     const matches = filterSearchDocuments(searchDocuments, effectiveQuery);
     if (browsing) {
-      return {
-        items: inSectionOrder(
-          matches.items,
-          displaySettings.groupFolders,
-          displaySettings.groupSubfolders,
-        ),
-        bestExactWordCount: 0,
-      };
+      const { groupFolders, groupSubfolders } = displaySettings;
+      const grouping = { groupFolders, groupSubfolders };
+      const tree = searchTree(matches.items, grouping, folders, spaces);
+      return { items: inTreeOrder(matches.items, tree), tree, bestExactWordCount: 0 };
     }
     if (queryHasFilterTerms(effectiveQuery) || preserveTabOrder) {
-      return matches;
+      return { ...matches, tree: undefined };
     }
-    return { items: pinnedFirst(matches.items), bestExactWordCount: 0 };
+    return { items: pinnedFirst(matches.items), tree: undefined, bestExactWordCount: 0 };
   }, [
     browsing,
     displaySettings.groupFolders,
     displaySettings.groupSubfolders,
     effectiveQuery,
+    folders,
     preserveTabOrder,
     searchDocuments,
+    spaces,
   ]);
 
   // What a query matched, and the part of it the list shows: rows under a collapsed
@@ -495,6 +497,8 @@ export function useSearchResults({
     bestForgeIndex,
     items,
     matchedItems,
+    /** The list as it is drawn while nothing is typed (the side panel's layout). */
+    tree: filtered.tree,
     collapsedFolders,
     bestTabWordCount,
     bestForgeWordCount,

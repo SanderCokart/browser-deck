@@ -1,8 +1,16 @@
-/** Where a tab or a folder lands when it is dragged in the sidebar: Zen's rules. */
-import type { ExtensionRequest } from "@browser-deck/deck/shared/messaging/protocol";
-import { dropRequests, essentialPlan } from "@browser-deck/deck/features/tab-list/model/drop";
-import { MAX_FOLDER_DEPTH } from "../../deck-state/model/order";
-import { itemId, type SidebarFolder, type SidebarItem, type SidebarTree } from "./tree";
+/**
+ * Where a tab or a folder lands when it is dragged: Zen's rules, for the side panel and
+ * for the search in Chrome Deck.
+ */
+import type { ExtensionRequest } from "../../../shared/messaging/protocol";
+import { dropRequests, essentialPlan } from "./drop";
+import {
+  itemId,
+  MAX_FOLDER_DEPTH,
+  type SidebarFolder,
+  type SidebarItem,
+  type SidebarTree,
+} from "./tree";
 
 /** A tab (with the whole pick, when it is dragged by a picked row) or a folder. */
 export type Dragged =
@@ -31,19 +39,32 @@ export type DropMark =
   /** The space's name lights up: the top of the pins. */
   | { at: "name" };
 
-type Place = { pinned: boolean; parentId?: string; beforeId?: string };
+type Place = { pinned: boolean; spaceId?: string; parentId?: string; beforeId?: string };
 type Spot = { list: readonly SidebarItem[]; pinned: boolean; parentId?: string };
 
 /** Part of a folder header's height, at the top and the bottom, that means beside it (Zen). */
 const FOLDER_EDGE = 0.2;
 
-/** `at`: 0 at the top of the header, 1 at the bottom. An open folder has its rows below it. */
-export function folderTarget(entry: SidebarFolder, at: number): DropTarget {
-  const { id, collapsed } = entry.folder;
+/**
+ * `at`: 0 at the top of the header, 1 at the bottom. `rowsBelow`: the folder is open
+ * and has rows, so right under its header is inside it.
+ */
+export function folderTarget(id: string, rowsBelow: boolean, at: number): DropTarget {
   if (at < FOLDER_EDGE) return { kind: "before", id };
-  if (at > 1 - FOLDER_EDGE && (collapsed || entry.items.length === 0)) return { kind: "after", id };
+  if (at > 1 - FOLDER_EDGE && !rowsBelow) return { kind: "after", id };
   return { kind: "into", id };
 }
+
+const spaceOf = (item: SidebarItem) =>
+  item.kind === "folder" ? item.folder.spaceId : item.tab.workspaceId;
+
+/** The folder it is really in; the list may leave out sub-folders, or all folders. */
+const parentOf = (item: SidebarItem) =>
+  (item.kind === "folder" ? item.folder.parentId : item.tab.folderId) || undefined;
+
+/** The rows of the space on screen. */
+const shown = (tree: SidebarTree, list: readonly SidebarItem[]) =>
+  tree.spaceId === undefined ? list : list.filter((item) => spaceOf(item) === tree.spaceId);
 
 function spotOf(tree: SidebarTree, id: string): Spot | undefined {
   const search = (spot: Spot): Spot | undefined => {
@@ -82,33 +103,46 @@ function placeFor(
   target: Exclude<DropTarget, { kind: "essentials" }>,
   isDragged: (item: SidebarItem) => boolean,
 ): Place | undefined {
-  const at = ({ pinned, parentId }: Omit<Spot, "list">, next: SidebarItem | undefined): Place => ({
+  const at = (
+    pinned: boolean,
+    next: SidebarItem | undefined,
+    parentId?: string,
+    spaceId = tree.spaceId,
+  ): Place => ({
     pinned,
+    ...(tree.spaceId !== undefined && spaceId ? { spaceId } : {}),
     ...(parentId ? { parentId } : {}),
     ...(next ? { beforeId: itemId(next) } : {}),
   });
   const first = (list: readonly SidebarItem[]) => list.find((item) => !isDragged(item));
   switch (target.kind) {
     case "pinnedStart":
-      return at({ pinned: true }, first(tree.pinned));
+      return at(true, first(shown(tree, tree.pinned)));
     case "pinnedEnd":
-      return at({ pinned: true }, undefined);
+      return at(true, undefined);
     case "normalStart":
-      return at({ pinned: false }, first(tree.normal));
+      return at(false, first(shown(tree, tree.normal)));
     case "normalEnd":
-      return at({ pinned: false }, undefined);
+      return at(false, undefined);
     case "into": {
       const folder = folderNode(tree, target.id);
       const spot = spotOf(tree, target.id);
       if (!folder || !spot) return undefined;
-      return at({ pinned: spot.pinned, parentId: target.id }, first(folder.items));
+      const own = folder.items.filter((item) => parentOf(item) === target.id);
+      return at(spot.pinned, first(own), target.id, folder.folder.spaceId);
     }
     case "before":
     case "after": {
       const spot = spotOf(tree, target.id);
-      if (!spot) return undefined;
-      const index = spot.list.findIndex((item) => itemId(item) === target.id);
-      return at(spot, first(spot.list.slice(index + (target.kind === "after" ? 1 : 0))));
+      const row = spot?.list.find((item) => itemId(item) === target.id);
+      if (!spot || !row) return undefined;
+      const siblings = spot.list.filter(
+        (item) =>
+          parentOf(item) === parentOf(row) &&
+          (tree.spaceId === undefined || spaceOf(item) === spaceOf(row)),
+      );
+      const from = siblings.indexOf(row) + (target.kind === "after" ? 1 : 0);
+      return at(spot.pinned, first(siblings.slice(from)), parentOf(row), spaceOf(row));
     }
   }
 }
@@ -161,10 +195,10 @@ export function treeDropMark(
     case "pinnedStart":
       return { at: "name" };
     case "pinnedEnd":
-      return edge(tree.pinned.at(-1), "after", { at: "name" });
+      return edge(shown(tree, tree.pinned).at(-1), "after", { at: "name" });
     case "normalStart":
-      return edge(tree.normal[0], "before", { at: "newTab" });
+      return edge(shown(tree, tree.normal)[0], "before", { at: "newTab" });
     case "normalEnd":
-      return edge(tree.normal.at(-1), "after", { at: "newTab" });
+      return edge(shown(tree, tree.normal).at(-1), "after", { at: "newTab" });
   }
 }

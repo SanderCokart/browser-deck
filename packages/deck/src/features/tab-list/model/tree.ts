@@ -1,6 +1,9 @@
-import type { OverlayFolderInfo, TabInfo } from "@browser-deck/deck/shared/messaging/protocol";
+import type { OverlayFolderInfo, TabInfo } from "../../../shared/messaging/protocol";
 
-/** A row of the sidebar. Tabs and folders share one order, at every level (Zen). */
+/** Zen's limit (`zen.folders.max-subfolders`): folders inside folders, five deep. */
+export const MAX_FOLDER_DEPTH = 5;
+
+/** A row of the side panel or the search. Tabs and folders share one order, at every level (Zen). */
 export type SidebarItem = { kind: "tab"; tab: TabInfo } | SidebarFolder;
 export type SidebarFolder = { kind: "folder"; folder: OverlayFolderInfo; items: SidebarItem[] };
 
@@ -10,6 +13,11 @@ export type SidebarTree = {
   pinned: SidebarItem[];
   /** Below it. */
   normal: SidebarItem[];
+  /**
+   * The space on screen, for a list that has the other spaces' tabs too. A drop beside
+   * a row then stays in that row's space.
+   */
+  spaceId?: string;
 };
 
 /** The id a drop names: a tab's Deck id, or a folder's. */
@@ -37,7 +45,10 @@ export function sidebarTree(tabs: TabInfo[], folders: OverlayFolderInfo[]): Side
       tree.essentials.push(tab);
       continue;
     }
-    const folder = tab.folderId ? nodes.get(tab.folderId) : undefined;
+    const folder = tab.folderId
+      ? // Where sub-folders are not shown, the tab is in the one it can be seen in.
+        (nodes.get(tab.folderId) ?? tab.folderPath?.flatMap(({ id }) => nodes.get(id) ?? []).at(-1))
+      : undefined;
     (folder?.items ?? (tab.pinned ? tree.pinned : tree.normal)).push({ kind: "tab", tab });
   }
   // From the last: the folder a folder goes before is in place by then.
@@ -50,4 +61,32 @@ export function sidebarTree(tabs: TabInfo[], folders: OverlayFolderInfo[]): Side
     list.splice(at === -1 ? list.length : at, 0, nodes.get(folder.id)!);
   }
   return tree;
+}
+
+/** The trees of several spaces as one list, space by space on each side of the divider. */
+export function spacesTree(
+  tabs: readonly TabInfo[],
+  folders: readonly OverlayFolderInfo[],
+  spaceIds: readonly string[],
+  shownSpaceId: string | undefined,
+): SidebarTree {
+  const known = new Set(spaceIds);
+  const trees = [
+    sidebarTree(
+      tabs.filter((tab) => tab.essential || !tab.workspaceId || !known.has(tab.workspaceId)),
+      [],
+    ),
+    ...spaceIds.map((id) =>
+      sidebarTree(
+        tabs.filter((tab) => !tab.essential && tab.workspaceId === id),
+        folders.filter((folder) => folder.spaceId === id),
+      ),
+    ),
+  ];
+  return {
+    essentials: trees.flatMap((tree) => tree.essentials),
+    pinned: trees.flatMap((tree) => tree.pinned),
+    normal: trees.flatMap((tree) => tree.normal),
+    ...(shownSpaceId ? { spaceId: shownSpaceId } : {}),
+  };
 }

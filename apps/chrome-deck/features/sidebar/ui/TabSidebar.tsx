@@ -17,19 +17,20 @@ import { useResolvedTheme } from "@browser-deck/ui/theme";
 import { rowLabels, rowTitle } from "../model/labels";
 import {
   foldersIn,
+  MAX_FOLDER_DEPTH,
   itemId,
   sidebarTree,
   tabsIn,
   type SidebarFolder,
   type SidebarItem,
-} from "../model/tree";
+} from "@browser-deck/deck/features/tab-list/model/tree";
 import {
   folderTarget,
   treeDropMark,
   treeDropRequests,
   type Dragged,
   type DropTarget,
-} from "../model/tree-drop";
+} from "@browser-deck/deck/features/tab-list/model/tree-drop";
 import {
   clickListItem,
   emptyListSelection,
@@ -48,7 +49,6 @@ import { useSpaceLook } from "@browser-deck/deck/features/spaces/ui/useSpaceLook
 import { IconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { NewSpaceDialog } from "@browser-deck/deck/features/spaces/ui/NewSpaceDialog";
 import { SpaceMenu } from "@browser-deck/deck/features/spaces/ui/SpaceMenu";
-import { MAX_FOLDER_DEPTH } from "@/features/deck-state/model/order";
 import { chromeFaviconUrl } from "@/features/deck-state/background/snapshot";
 import { TimerCountdown } from "@browser-deck/deck/features/timers/ui/TimerCountdown";
 import {
@@ -785,7 +785,9 @@ export function TabSidebar() {
             setMenu({ kind: "folder", folder, x: event.clientX, y: event.clientY });
           }}
           {...dragProps({ kind: "folder", id: folder.id }, folder.name)}
-          {...dropPropsAt((part) => folderTarget(entry, part))}
+          {...dropPropsAt((part) =>
+            folderTarget(folder.id, !folder.collapsed && entry.items.length > 0, part),
+          )}
         >
           <FolderIcon open={!folder.collapsed} active={kept.length > 0} />
           <span class="cd-title">{folder.name}</span>

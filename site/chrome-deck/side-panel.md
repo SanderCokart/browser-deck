@@ -50,8 +50,9 @@ A line between two rows shows where the tab will land.
 - **On a space icon** moves it to that space. Hold it there for half a second to
   go along with it.
 
-All of this works in the search as well, except dragging a whole folder and
-holding a tab on a space icon.
+All of this works in the search as well, except the space icons, which it does not
+have. It lists every space, so a tab or folder dropped next to a row of another space
+moves to that space.
 
 ## Right-click
 

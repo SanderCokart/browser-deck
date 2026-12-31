@@ -5,7 +5,8 @@
 <Clip name="overlay-open" alt="Alt+F opening the search over a page" />
 
 The list is every space's tabs, loaded and unloaded, each row naming its space.
-Essentials are tiles, then pins, folders and tabs. Switch space in the
+Essentials are tiles, then pins and tabs, with the folders between them as in the
+side panel. Switch space in the
 [side panel](./side-panel); here, picking a tab takes you to its space. Type to
 filter by title, address or [the name you gave a tab](./mark-tabs#names).
 
@@ -16,7 +17,7 @@ filter by title, address or [the name you gave a tab](./mark-tabs#names).
 - **The strip under the search field** is the tab you are on, with buttons for
   its todo, link, timer and colour. Click it to go back to the page.
 - **A ring** marks that same tab in the list.
-- **Left** are your tabs. You can [drag them](./side-panel#drag-to-organise) as in
+- **Left** are your tabs. You can [drag them and their folders](./side-panel#drag-to-organise) as in
   the side panel.
 - **Right** are your [issues and requests](./issues-and-requests) and
   [todos](./todos-and-timers#todos).

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { DropTarget } from "../../../tab-list/model/drop";
+import { folderTarget, type DropTarget as TreeDropTarget } from "../../../tab-list/model/tree-drop";
 
-/** Where a dragged tab is held: a place in the list, or another space's icon. */
-export type TabDropTarget = DropTarget | { kind: "space"; spaceId: string };
+/** Where a dragged tab or folder is held: a place in the list, or another space's icon. */
+export type TabDropTarget = DropTarget | TreeDropTarget | { kind: "space"; spaceId: string };
 
 type Point = { clientX: number; clientY: number };
 
@@ -14,6 +15,8 @@ export type DropLimits = {
   essentialsLast?: boolean;
   /** The rest of the list takes drops too; not while searching. */
   list: boolean;
+  /** Folders have a place among the tabs: drop beside, into and inside them (Chrome Deck). */
+  placeFolders?: boolean;
 };
 
 /** What comes after the essentials where there is no space name: search results. */
@@ -26,6 +29,50 @@ const contains = (box: DOMRect, { clientX, clientY }: Point) =>
   clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
 
 const middle = (box: DOMRect) => box.top + box.height / 2;
+
+/** The row or folder heading under the pointer, or the nearest one across a gap. */
+function rowTarget(listbox: Element, { clientY: y }: Point): TabDropTarget | undefined {
+  const rows = [
+    ...listbox.querySelectorAll<HTMLElement>(
+      "[data-deck-id]:not([data-essential]), [data-folder-head]",
+    ),
+    // The rows of a shut folder are still there, behind its heading.
+  ].filter((row) => !row.closest("[inert]"));
+  let nearest: { row: HTMLElement; box: DOMRect; distance: number } | undefined;
+  for (const row of rows) {
+    const box = row.getBoundingClientRect();
+    const distance = Math.max(box.top - y, y - box.bottom, 0);
+    if (distance <= ROW_REACH_PX && (!nearest || distance < nearest.distance)) {
+      nearest = { row, box, distance };
+    }
+  }
+  if (!nearest) return undefined;
+  const { row, box } = nearest;
+  const { folderHead, rowsBelow, deckId } = row.dataset;
+  if (folderHead) {
+    return folderTarget(folderHead, rowsBelow !== undefined, (y - box.top) / box.height);
+  }
+  return { kind: y > middle(box) ? "after" : "before", id: deckId! };
+}
+
+/** Folders take a tab in as a whole; loose rows take it above or below. */
+function flatRowTarget(listbox: Element, point: Point): TabDropTarget | undefined {
+  const { clientY: y } = point;
+  const folder = [...listbox.querySelectorAll<HTMLElement>("[data-folder-id]")]
+    .filter((element) => contains(element.getBoundingClientRect(), point))
+    .at(-1);
+  if (folder) return { kind: "folder", folderId: folder.dataset.folderId! };
+
+  let nearest: { id: string; box: DOMRect; distance: number } | undefined;
+  for (const element of listbox.querySelectorAll<HTMLElement>("[data-loose]")) {
+    const row = element.getBoundingClientRect();
+    const distance = Math.max(row.top - y, y - row.bottom, 0);
+    if (distance <= ROW_REACH_PX && (!nearest || distance < nearest.distance)) {
+      nearest = { id: element.dataset.deckId!, box: row, distance };
+    }
+  }
+  return nearest && { kind: y > middle(nearest.box) ? "after" : "before", id: nearest.id };
+}
 
 /** The essential the drop goes before, skipping the dragged ones. */
 function essentialAfterPoint(listbox: Element, point: Point, dragged: ReadonlySet<string>) {
@@ -46,7 +93,7 @@ function essentialAfterPoint(listbox: Element, point: Point, dragged: ReadonlySe
 export function tabDropTargetAt(
   listbox: Element,
   point: Point,
-  { dragged, essentials, essentialsLast, list }: DropLimits,
+  { dragged, essentials, essentialsLast, list, placeFolders }: DropLimits,
 ): TabDropTarget | undefined {
   const box = (selector: string) => listbox.querySelector(selector)?.getBoundingClientRect();
   const bounds = listbox.getBoundingClientRect();
@@ -85,31 +132,23 @@ export function tabDropTargetAt(
   if (!list) return undefined;
   if (name && y <= name.bottom) return { kind: "pinnedStart" };
 
-  const folder = [...listbox.querySelectorAll<HTMLElement>("[data-folder-id]")]
-    .filter((element) => contains(element.getBoundingClientRect(), point))
-    .at(-1);
-  if (folder) return { kind: "folder", folderId: folder.dataset.folderId! };
-
-  let nearest: { id: string; box: DOMRect; distance: number } | undefined;
-  for (const element of listbox.querySelectorAll<HTMLElement>("[data-loose]")) {
-    const row = element.getBoundingClientRect();
-    const distance = Math.max(row.top - y, y - row.bottom, 0);
-    if (distance <= ROW_REACH_PX && (!nearest || distance < nearest.distance)) {
-      nearest = { id: element.dataset.deckId!, box: row, distance };
-    }
-  }
-  if (nearest) return { kind: y > middle(nearest.box) ? "after" : "before", id: nearest.id };
+  const row = placeFolders ? rowTarget(listbox, point) : flatRowTarget(listbox, point);
+  if (row) return row;
 
   // The divider, or the slot that stands in for the normal tabs while there are none.
   const boundary = box("[data-normal-start]");
   if (!boundary || y < middle(boundary)) return { kind: "pinnedEnd" };
-  const lastRow = [...listbox.querySelectorAll("[data-loose]")].at(-1)?.getBoundingClientRect();
+  const lastRow = [
+    ...listbox.querySelectorAll(placeFolders ? "[data-loose], [data-folder-id]" : "[data-loose]"),
+  ]
+    .at(-1)
+    ?.getBoundingClientRect();
   return {
     kind: lastRow && lastRow.top > boundary.top && y > lastRow.bottom ? "normalEnd" : "normalStart",
   };
 }
 
-type Drag = DropLimits & { listbox: Element; id: string };
+type Drag = DropLimits & { listbox: Element; id: string; kind: "tab" | "folder" };
 
 /** The browser's own drag of result rows, as the side panel has it. */
 export function useTabDrag({

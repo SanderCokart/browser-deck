@@ -122,6 +122,8 @@
     "./features/status/ui/TrafficLightMenu": "./src/features/status/ui/TrafficLightMenu.tsx",
     "./features/status/ui/traffic-light": "./src/features/status/ui/traffic-light.ts",
     "./features/tab-list/model/drop": "./src/features/tab-list/model/drop.ts",
+    "./features/tab-list/model/tree": "./src/features/tab-list/model/tree.ts",
+    "./features/tab-list/model/tree-drop": "./src/features/tab-list/model/tree-drop.ts",
     "./features/tab-list/ui/useRowGlide": "./src/features/tab-list/ui/useRowGlide.ts",
     "./features/tags/model/searchable-tags": "./src/features/tags/model/searchable-tags.ts",
     "./features/tags/model/tag-query": "./src/features/tags/model/tag-query.ts",

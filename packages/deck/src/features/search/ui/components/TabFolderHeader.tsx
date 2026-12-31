@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { useRef } from "preact/hooks";
 import { cn } from "@browser-deck/ui/cn";
 import { useSound } from "@browser-deck/ui/sound/SoundContext";
 
@@ -17,6 +18,9 @@ export function TabFolderHeader({
   count,
   onToggle,
   onContextMenu,
+  onDragStart,
+  folderId,
+  rowsBelow = false,
   children,
 }: {
   open: boolean;
@@ -28,9 +32,15 @@ export function TabFolderHeader({
   count: number;
   onToggle: () => void;
   onContextMenu?: (event: MouseEvent) => void;
+  /** The folder can be dragged by its heading. */
+  onDragStart?: ((event: DragEvent) => void) | undefined;
+  folderId?: string | undefined;
+  /** Open, with rows: a drop right under the heading is inside it. */
+  rowsBelow?: boolean;
   children: ComponentChildren;
 }) {
   const { play } = useSound();
+  const pressed = useRef(false);
 
   return (
     <button
@@ -43,7 +53,20 @@ export function TabFolderHeader({
       data-sub={sub || undefined}
       data-testid="zen-folder-group"
       aria-expanded={open}
-      onMouseDown={(event) => event.preventDefault()}
+      data-folder-head={folderId}
+      data-rows-below={rowsBelow || undefined}
+      draggable={onDragStart !== undefined || undefined}
+      onDragStart={onDragStart}
+      onMouseDown={(event) => {
+        // Refusing the mouse-down keeps focus in the search box, but a drag starts with
+        // one too: then the focus goes back instead.
+        if (!onDragStart) event.preventDefault();
+        else pressed.current = true;
+      }}
+      onFocus={(event) => {
+        if (pressed.current) (event.relatedTarget as HTMLElement | null)?.focus();
+        pressed.current = false;
+      }}
       onContextMenu={onContextMenu}
       onClick={(event) => {
         event.stopPropagation();

@@ -56,9 +56,13 @@ filters the empty overlay to the space you are in.
   `state.tabs` orders the tabs, `state.order` says where the folders go between them, and
   `settleOrder` repairs it after every event (`deck-state/model/order.ts`). Place anything
   with the `place` event (`placeDeckItems`), not by touching `order`.
-- The side panel draws `sidebarTree` and drops by `tree-drop.ts`. The search keeps the
-  shared, flat `tab-list/model/drop.ts`: it nests folders but lists them after the loose
-  tabs, and cannot drag a folder. **Next**: give it the mixed order too.
+- The side panel and Chrome Deck's search draw the same tree and drop by the same rules
+  (`packages/deck` `tab-list/model/{tree,tree-drop}.ts`). The search gets every space's
+  folders in the snapshot (`folders`) and its requests name the space (`spaceId`).
+- Zen Deck sends no `folders`: its search keeps the flat rules (`tab-list/model/drop.ts`)
+  and lists folders after the loose pins. Do not send `arrangeDeckTabs` from a list with
+  several spaces: Deck puts every tab it names in one space. The search did until
+  2026-12-31, so one drag pulled the other spaces' loose tabs along.
 - Sizes and colours come from Zen's CSS; Zen's code is MPL, so the folder icon is our own.
   Unlike Zen, folders are allowed below the divider.
 - MCP protocol 4: `parentId` on folders, `chrome_move_tab` takes `id` and `targetId`, tab

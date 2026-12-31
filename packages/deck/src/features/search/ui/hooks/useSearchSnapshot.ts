@@ -17,6 +17,7 @@ import {
   type TrafficLight,
   type TabKey,
 } from "../../../../shared/types";
+import type { OverlayFolderInfo } from "../../../../shared/messaging/protocol";
 import { statusesByTabId } from "../../../status/model/status";
 import { todosByTabId } from "../../../todos/model/todo";
 
@@ -28,6 +29,8 @@ export interface SearchSnapshotData {
   statuses: Map<TabKey, TrafficLight>;
   /** Tag IDs per tab. */
   tabTags: Map<TabKey, string[]>;
+  /** Every folder in order, where the browser lets Deck place them (Chrome Deck). */
+  folders?: OverlayFolderInfo[] | undefined;
 }
 
 /**
@@ -46,6 +49,7 @@ export interface SearchSnapshotState {
   statuses: Map<TabKey, TrafficLight>;
   /** Tag IDs per tab. */
   tabTags: Map<TabKey, string[]>;
+  folders: OverlayFolderInfo[] | undefined;
   loadError: string | null;
   /** True after the first snapshot request finishes, success or failure. */
   loaded: boolean;
@@ -148,15 +152,16 @@ export function useSearchSnapshot(cache?: SearchSnapshotCache): SearchSnapshotSt
     () => cached?.statuses ?? new Map(),
   );
   const [tabTags, setTabTags] = useState<Map<TabKey, string[]>>(() => cached?.tabTags ?? new Map());
+  const [folders, setFolders] = useState<OverlayFolderInfo[] | undefined>(() => cached?.folders);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(cached !== undefined);
 
   // Local edits (a timer set, a todo marked) count too, so the next open shows them.
   useEffect(() => {
     if (cache && loaded && loadError === null) {
-      cache.snapshot = { tabs, spaces, timers, todos, statuses, tabTags };
+      cache.snapshot = { tabs, spaces, timers, todos, statuses, tabTags, folders };
     }
-  }, [cache, loaded, loadError, tabs, spaces, timers, todos, statuses, tabTags]);
+  }, [cache, loaded, loadError, tabs, spaces, timers, todos, statuses, tabTags, folders]);
 
   useEffect(() => {
     let cancelled = false;
@@ -211,6 +216,11 @@ export function useSearchSnapshot(cache?: SearchSnapshotCache): SearchSnapshotSt
           setTabs((current) => (sameRankingTabs(current, nextTabs) ? current : nextTabs));
           setSpaces((current) =>
             sameSpaces(current, snapshot.spaces) ? current : snapshot.spaces,
+          );
+          setFolders((current) =>
+            JSON.stringify(current) === JSON.stringify(snapshot.folders)
+              ? current
+              : snapshot.folders,
           );
           setTimers(new Map(snapshot.timers.map((item) => [itemKey(item), item])));
           setStatuses(statusesByTabId(snapshot.statuses));
@@ -272,6 +282,7 @@ export function useSearchSnapshot(cache?: SearchSnapshotCache): SearchSnapshotSt
     todos,
     statuses,
     tabTags,
+    folders,
     loadError,
     loaded,
     setTabs,

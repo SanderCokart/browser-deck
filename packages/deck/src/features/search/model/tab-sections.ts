@@ -1,3 +1,10 @@
+import type { OverlayFolderInfo } from "../../../shared/messaging/protocol";
+import {
+  spacesTree,
+  tabsIn,
+  type SidebarFolder,
+  type SidebarTree,
+} from "../../tab-list/model/tree";
 import { groupSearchItems, type SearchItemGroup } from "./ranking";
 import {
   isEssentialTab,
@@ -21,10 +28,10 @@ export type TabSections = {
 
 const isTabItem = (item: SearchItem): item is TabItem => item.kind === "tab";
 
-function tabsIn(group: SearchItemGroup): TabInfo[] {
+function tabsInGroup(group: SearchItemGroup): TabInfo[] {
   return [
     ...group.items.filter(isTabItem).map((item) => item.data),
-    ...group.children.flatMap(tabsIn),
+    ...group.children.flatMap(tabsInGroup),
   ];
 }
 
@@ -36,7 +43,7 @@ export function tabSections(groups: readonly SearchItemGroup[]): TabSections {
   const folders = groups.flatMap((group) =>
     group.folderId === undefined
       ? []
-      : [{ folder: { id: group.folderId }, tabs: tabsIn(group), group }],
+      : [{ folder: { id: group.folderId }, tabs: tabsInGroup(group), group }],
   );
   // A folder's tabs take its section, so any of them tells which one it is in.
   const isPinnedFolder = (entry: TabFolder) => entry.tabs.some((tab) => tab.pinned === true);
@@ -50,23 +57,65 @@ export function tabSections(groups: readonly SearchItemGroup[]): TabSections {
   };
 }
 
+/** Folders as the settings show them: all, only the outer ones, or none. */
+export type FolderGrouping = { groupFolders: boolean; groupSubfolders: boolean };
+
 /**
- * The same order for the flat list, which the arrow keys walk. It is read off
- * the drawn sections, so a folder's own tabs come before its sub-folders'.
+ * The list as a tree, tabs and folders in one order. `folders` is every folder with
+ * its place (Chrome Deck). Without it (Zen) folders come below the loose pins and
+ * above the loose tabs, and a folder's own tabs before its sub-folders.
  */
-export function inSectionOrder(
+export function searchTree(
   items: readonly SearchItem[],
-  groupFolders: boolean,
-  groupSubfolders = true,
-): SearchItem[] {
+  { groupFolders, groupSubfolders }: FolderGrouping,
+  folders?: readonly OverlayFolderInfo[],
+  spaces: readonly SpaceInfo[] = [],
+): SidebarTree {
+  if (folders) {
+    return spacesTree(
+      items.filter(isTabItem).map((item) => item.data),
+      groupFolders ? folders.filter((folder) => groupSubfolders || !folder.parentId) : [],
+      spaces.map((space) => space.id),
+      spaces.find((space) => space.isActive)?.id,
+    );
+  }
   const sections = tabSections(groupSearchItems([...items], { groupFolders, groupSubfolders }));
+  const rows = (tabs: readonly TabInfo[]) => tabs.map((tab) => ({ kind: "tab", tab }) as const);
+  const node = (group: SearchItemGroup, pinned: boolean): SidebarFolder => ({
+    kind: "folder",
+    folder: {
+      id: group.folderId!,
+      name: group.folderName ?? "",
+      spaceId: "",
+      spaceName: "",
+      collapsed: false,
+      pinned,
+    },
+    items: [
+      ...rows(group.items.filter(isTabItem).map((item) => item.data)),
+      ...group.children.map((child) => node(child, pinned)),
+    ],
+  });
+  return {
+    essentials: sections.essentials,
+    pinned: [
+      ...rows(sections.pinned),
+      ...sections.pinnedFolders.map(({ group }) => node(group, true)),
+    ],
+    normal: [
+      ...sections.normalFolders.map(({ group }) => node(group, false)),
+      ...rows(sections.normal),
+    ],
+  };
+}
+
+/** The items in the order the tree is drawn, which the arrow keys walk; then the spaces. */
+export function inTreeOrder(items: readonly SearchItem[], tree: SidebarTree): SearchItem[] {
   const itemOf = new Map<unknown, SearchItem>(items.map((item) => [item.data, item]));
   return [
-    ...sections.essentials,
-    ...sections.pinned,
-    ...sections.pinnedFolders.flatMap((folder) => folder.tabs),
-    ...sections.normalFolders.flatMap((folder) => folder.tabs),
-    ...sections.normal,
-    ...sections.spaces,
-  ].map((data) => itemOf.get(data)!);
+    ...[...tree.essentials, ...tabsIn(tree.pinned), ...tabsIn(tree.normal)].map(
+      (tab) => itemOf.get(tab)!,
+    ),
+    ...items.filter((item) => item.kind === "space"),
+  ];
 }

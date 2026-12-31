@@ -7,10 +7,8 @@
  * every change `settleOrder` drops what left, adds what came, and keeps each
  * folder behind the tab it was behind.
  */
+import { MAX_FOLDER_DEPTH } from "@browser-deck/deck/features/tab-list/model/tree";
 import type { DeckFolder, DeckState, DeckTab } from "./schema";
-
-/** Zen's limit (`zen.folders.max-subfolders`): folders inside folders, five deep. */
-export const MAX_FOLDER_DEPTH = 5;
 
 export type Section = "pinned" | "normal";
 

@@ -10,7 +10,13 @@ import type {
 } from "@browser-deck/deck/shared/messaging/protocol";
 import { findTab, findTabByChromeId, windowSpaceId, type DeckEvent } from "../model/reducer";
 import type { DeckModel, DeckTab } from "../model/schema";
-import { deckFolderInfos, deckSearchTabInfos, deckSpaceInfos, deckTabInfos } from "./snapshot";
+import {
+  deckFolderInfos,
+  deckSearchTabInfos,
+  deckSpaceInfos,
+  deckTabInfos,
+  folderInfosOf,
+} from "./snapshot";
 
 export const NOT_HANDLED = Symbol("not handled");
 
@@ -69,6 +75,7 @@ export async function handleDeckRequest(
       return {
         ...(await deps.compose(deckSearchTabInfos(model, windowId))),
         spaces: deckSpaceInfos(model, windowId),
+        folders: model.state.spaces.flatMap((space) => folderInfosOf(model.state, space.id)),
       };
     }
     case "getSpaces":
@@ -244,9 +251,11 @@ export async function handleDeckRequest(
       return undefined;
     case "placeDeckItems": {
       // Placed in this window's space: what was brought over from another space
-      // (held on its icon while dragging) moves here.
+      // (held on its icon while dragging) moves here. The search lists every space
+      // and says which.
       const model = await deps.read();
-      const spaceId = windowSpaceId(model.session, windowId) ?? model.state.lastSpaceId;
+      const spaceId =
+        message.spaceId ?? windowSpaceId(model.session, windowId) ?? model.state.lastSpaceId;
       if (!spaceId) return undefined;
       const { item, pinned, parentId, beforeId } = message;
       await deps.dispatch({

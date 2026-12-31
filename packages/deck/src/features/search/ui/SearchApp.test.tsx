@@ -893,7 +893,9 @@ describe("SearchApp", () => {
     await vi.waitFor(() => expect(root.textContent).toContain("Projects"));
     const section = root.querySelector("[data-testid='zen-folder-section']");
     expect(section?.textContent).toContain("First tab");
-    expect(root.querySelector("[data-testid='zen-pinned-list']")).toBeNull();
+    // The folder is a pin itself; the tab is not a loose one next to it.
+    expect(section?.closest("[data-testid='zen-pinned-list']")).not.toBeNull();
+    expect(root.querySelector("[data-loose]")).toBeNull();
     render(null, root);
     root.remove();
   });

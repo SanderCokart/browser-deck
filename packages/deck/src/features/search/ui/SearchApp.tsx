@@ -301,6 +301,7 @@ export function SearchApp({
     todos,
     statuses,
     tabTags,
+    folders: deckFolders,
     loadError,
     loaded: snapshotLoaded,
     setTabs,
@@ -391,6 +392,7 @@ export function SearchApp({
     browseActiveSpace: searchInteraction.browseActiveSpace,
     spaceSwitcher: searchInteraction.spaceSwitcher,
     groupByIssue,
+    folders: deckFolders,
   });
 
   const listedTabs = useMemo(
@@ -1783,6 +1785,8 @@ export function SearchApp({
                       >
                         <SearchResultsList
                           groups={results.itemGroups}
+                          tree={results.tree}
+                          placeFolders={deckFolders !== undefined}
                           itemIndices={results.itemIndices}
                           selectedIndex={navigation.selectedIndex}
                           navigateForge={navigation.activePane !== "tabs"}

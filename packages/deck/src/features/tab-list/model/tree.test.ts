@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { OverlayFolderInfo, TabInfo } from "@browser-deck/deck/shared/messaging/protocol";
-import { itemId, sidebarTree, type SidebarFolder, type SidebarItem } from "./tree";
+import type { OverlayFolderInfo, TabInfo } from "../../../shared/messaging/protocol";
+import { itemId, sidebarTree, spacesTree, type SidebarItem } from "./tree";
 import { folderTarget, treeDropMark, treeDropRequests, type DropTarget } from "./tree-drop";
 
 const row = (domId: string, extra: Partial<TabInfo> = {}): TabInfo => ({
@@ -111,13 +111,11 @@ describe("dropping", () => {
   });
 
   it("the edges of a folder's header mean beside it, the middle into it", () => {
-    const entry = (id: string) =>
-      tree.pinned.find((item): item is SidebarFolder => itemId(item) === id)!;
-    expect(folderTarget(entry("a"), 0.1).kind).toBe("before");
-    expect(folderTarget(entry("a"), 0.5).kind).toBe("into");
+    expect(folderTarget("a", true, 0.1).kind).toBe("before");
+    expect(folderTarget("a", true, 0.5).kind).toBe("into");
     // Its rows are right below it: under the header is inside.
-    expect(folderTarget(entry("a"), 0.9).kind).toBe("into");
-    expect(folderTarget(entry("shut"), 0.9).kind).toBe("after");
+    expect(folderTarget("a", true, 0.9).kind).toBe("into");
+    expect(folderTarget("shut", false, 0.9).kind).toBe("after");
   });
 
   it("marks the place it lands, and nothing where it cannot land", () => {
@@ -129,5 +127,68 @@ describe("dropping", () => {
     });
     expect(mark("a", { kind: "into", id: "b" })).toBeUndefined();
     expect(mark("a", { kind: "pinnedEnd" })).toEqual({ at: "item", id: "shut", edge: "after" });
+  });
+});
+
+describe("a list with several spaces (the search)", () => {
+  const inSpace = (tab: TabInfo, workspaceId: string) => ({ ...tab, workspaceId });
+  const all = spacesTree(
+    [
+      row("e", { essential: true }),
+      inSpace(pin("p1"), "s1"),
+      inSpace(pin("f1", "f"), "s1"),
+      inSpace(pin("q1"), "s2"),
+      inSpace(pin("q2"), "s2"),
+      inSpace(row("n1"), "s1"),
+      inSpace(row("m1"), "s2"),
+    ],
+    [folder("f"), folder("g", { spaceId: "s2", beforeId: "q2" })],
+    ["s1", "s2"],
+    "s2",
+  );
+  const drop = (id: string, target: DropTarget) =>
+    treeDropRequests(all, { kind: "tab", id }, target);
+  const placed = (id: string, place: object) => [
+    { type: "placeDeckItems", item: { ids: [id] }, ...place },
+  ];
+
+  it("keeps the spaces apart, folders included", () => {
+    expect(drawn(all.pinned)).toBe("p1 f[f1] q1 g[] q2");
+    expect(drawn(all.normal)).toBe("n1 m1");
+  });
+
+  it("asks only for what is dragged, in the space of the row it lands beside", () => {
+    expect(drop("m1", { kind: "after", id: "p1" })).toEqual(
+      placed("m1", { pinned: true, spaceId: "s1", beforeId: "f" }),
+    );
+    // Last of its space: never before a row of the next space.
+    expect(drop("m1", { kind: "after", id: "f" })).toEqual(
+      placed("m1", { pinned: true, spaceId: "s1" }),
+    );
+  });
+
+  it("elsewhere means the space on screen", () => {
+    expect(drop("n1", { kind: "pinnedStart" })).toEqual(
+      placed("n1", { pinned: true, spaceId: "s2", beforeId: "q1" }),
+    );
+    expect(treeDropMark(all, { kind: "tab", id: "q1" }, { kind: "normalStart" })).toEqual({
+      ...{ at: "item", id: "m1", edge: "before" },
+    });
+  });
+
+  it("without sub-folders a tab shows in the outer folder, and a drop keeps to its own", () => {
+    const path = [
+      { id: "f", name: "f" },
+      { id: "deep", name: "deep" },
+    ];
+    const flat = spacesTree(
+      [inSpace(pin("f1", "f"), "s1"), { ...inSpace(pin("d1", "deep"), "s1"), folderPath: path }],
+      [folder("f")],
+      ["s1"],
+      "s1",
+    );
+    expect(drawn(flat.pinned)).toBe("f[f1 d1]");
+    const [request] = treeDropRequests(flat, { kind: "tab", id: "x" }, { kind: "after", id: "d1" });
+    expect(request).toMatchObject({ parentId: "deep" });
   });
 });

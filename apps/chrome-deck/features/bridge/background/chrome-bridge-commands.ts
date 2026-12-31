@@ -40,13 +40,13 @@ import type {
 } from "@browser-deck/deck/shared/messaging/protocol";
 import { NOT_HANDLED } from "@/features/deck-state/background/ui-requests";
 import type { DeckEvent } from "@/features/deck-state/model/reducer";
+import { MAX_FOLDER_DEPTH } from "@browser-deck/deck/features/tab-list/model/tree";
 import {
   deckItemId,
   fitsInFolder,
   folderPath,
   listItems,
   listKey,
-  MAX_FOLDER_DEPTH,
   sectionOf,
 } from "@/features/deck-state/model/order";
 import { deckTabsForSearch, folderInfosOf } from "@/features/deck-state/background/snapshot";

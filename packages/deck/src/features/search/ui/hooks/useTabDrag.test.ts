@@ -113,3 +113,36 @@ describe("tabDropTargetAt", () => {
     });
   });
 });
+
+describe("tabDropTargetAt with folders in place (Chrome Deck)", () => {
+  /** Folder `f`, open, with tab `in` and the shut folder `g`, whose tab is hidden. */
+  function folders() {
+    const list = add(document.body, [0, 0, 400, 400]);
+    add(list, [0, 0, 400, 30], { spaceName: "" });
+    const section = add(list, [0, 40, 400, 140], { folderId: "f" });
+    add(section, [0, 40, 400, 40], { folderHead: "f", rowsBelow: "true" });
+    add(section, [20, 84, 380, 40], { deckId: "in" });
+    const inner = add(section, [20, 128, 380, 40], { folderId: "g" });
+    add(inner, [20, 128, 380, 40], { folderHead: "g" });
+    const hidden = add(inner, [20, 168, 380, 0]);
+    hidden.setAttribute("inert", "");
+    add(hidden, [20, 168, 380, 40], { deckId: "hidden" });
+    return list;
+  }
+  const over = (y: number) =>
+    tabDropTargetAt(folders(), at(50, y), { ...limits("x"), placeFolders: true });
+
+  it("a heading takes the drop inside, its edges beside it", () => {
+    expect(over(43)).toEqual({ kind: "before", id: "f" });
+    expect(over(60)).toEqual({ kind: "into", id: "f" });
+    // Open: right under the heading is inside.
+    expect(over(78)).toEqual({ kind: "into", id: "f" });
+    expect(over(166)).toEqual({ kind: "after", id: "g" });
+  });
+
+  it("a row inside a folder takes it by half, and hidden rows take nothing", () => {
+    expect(over(90)).toEqual({ kind: "before", id: "in" });
+    expect(over(120)).toEqual({ kind: "after", id: "in" });
+    expect(over(172)).toEqual({ kind: "after", id: "g" });
+  });
+});

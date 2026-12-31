@@ -588,6 +588,8 @@ export const extensionRequestSchema = v.variant("type", [
       v.object({ folderId: v.pipe(v.string(), v.minLength(1)) }),
     ]),
     pinned: v.boolean(),
+    /** Default: the space of the window that asks. */
+    spaceId: v.optional(v.pipe(v.string(), v.minLength(1))),
     parentId: v.optional(v.pipe(v.string(), v.minLength(1))),
     beforeId: v.optional(v.pipe(v.string(), v.minLength(1))),
   }),
@@ -830,6 +832,8 @@ export const searchSnapshotSchema = v.object({
   timers: v.array(tabTimerSchema),
   statuses: v.fallback(v.array(tabStatusSchema), []),
   tags: v.fallback(v.array(tabTagsSchema), []),
+  /** Chrome Deck: every space's folders, in order. With them the list can place folders. */
+  folders: v.optional(v.array(overlayFolderInfoSchema)),
 });
 
 export const EXTENSION_REQUEST_TYPES = [
