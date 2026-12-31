@@ -303,17 +303,25 @@ export const GROUPS = [
       },
       {
         title: "Export and import",
-        text: "Everything in one file, for another account or as a backup.",
+        text: {
+          chrome: "Everything in one file, for another account or as a backup.",
+          zen: "Settings, tags and todos in one file, for another account or as a backup.",
+        },
         level: 0,
-        page: "settings#move-to-another-browser-or-account",
-        only: "chrome",
+        page: {
+          chrome: "settings#move-to-another-browser-or-account",
+          zen: "settings#move-to-another-computer-or-account",
+        },
       },
       {
         title: "Settings sync",
-        text: "The same settings, quick actions and tags in every Chrome with your account. Off until you turn it on.",
+        text: {
+          chrome:
+            "The same settings, quick actions and tags in every Chrome with your account. Off until you turn it on.",
+          zen: "The same settings, tags and space themes in every Zen with your account. Off until you turn it on.",
+        },
         level: 0,
         page: "settings#sync-your-settings",
-        only: "chrome",
       },
     ],
   },

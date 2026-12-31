@@ -1,4 +1,4 @@
-import { SETTINGS_SYNC_ENABLED_KEY } from "../model/settings-sync";
+import { SETTINGS_SYNC_ENABLED_KEY } from "@browser-deck/deck/features/settings/model/settings-sync";
 
 /**
  * Empties storage.local, then reloads. Chrome has no profile backup file.

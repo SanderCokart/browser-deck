@@ -21,6 +21,12 @@ such as timers, todos and the names of essentials, go away with it. A backup of
 your settings stays in your Zen profile, for when you come back.
 [How to remove that too](./privacy-and-security#removing-it-completely).
 
+### Does it sync between computers?
+
+Your settings can: [turn on sync](./settings#sync-your-settings). An
+[export file](./settings#move-to-another-computer-or-account) also takes your todos, and
+works for another account. Zen can sync your spaces and pins itself.
+
 ### Why is it not on Mozilla's add-on site?
 
 Mozilla does not accept add-ons that use experiment APIs, and Zen's spaces and

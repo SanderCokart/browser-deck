@@ -1,10 +1,10 @@
+import { importedSettings } from "@browser-deck/deck/features/settings/model/settings-file";
 import { deckReplaceState } from "@/features/deck-state/background/register";
 import type { DeckState } from "@/features/deck-state/model/schema";
 import {
   BACKUP_KEYS,
   backupDeckState,
   importedContent,
-  importedSettings,
   IMPORT_BACKUP_TYPE,
   parseBackup,
   type ImportBackupMessage,
@@ -31,7 +31,8 @@ export async function importBackup(
   const { data } = parseBackup(text);
   const state = mode === "everything" ? backupDeckState(data) : undefined;
   if (mode === "everything" && !state) throw new Error("This file has no spaces and tabs.");
-  await local.set(importedSettings(await local.get([...BACKUP_KEYS]), data, mode));
+  const { set, routes } = importedSettings(await local.get([...BACKUP_KEYS]), data, mode);
+  await local.set({ ...set, ...(routes ? { globalHostOverrides: routes } : {}) });
   if (state) await replaceState(state, importedContent(data, now()));
 }
 

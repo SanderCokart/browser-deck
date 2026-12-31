@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { model, normal, pinned } from "@/features/deck-state/model/test-helpers";
 import { importBackup } from "../background/backup";
-import { importedContent, importedSettings, parseBackup, serializeBackup } from "./backup";
+import { importedSettings } from "@browser-deck/deck/features/settings/model/settings-file";
+import { importedContent, parseBackup, serializeBackup } from "./backup";
 
 const NOW = 1_000_000;
 const tag = (id: string, name: string) => ({ id, name, color: "red" });
@@ -50,21 +51,22 @@ describe("importing settings", () => {
 
   it("adds routes turned off, and keeps the ones here", () => {
     const own = route("own", "10.0.0.9");
-    expect(
-      importedSettings({ globalHostOverrides: [own] }, data, "settings").globalHostOverrides,
-    ).toEqual([own, { ...route("a", "10.0.0.1"), enabled: false }]);
+    expect(importedSettings({ globalHostOverrides: [own] }, data, "settings").routes).toEqual([
+      own,
+      { ...route("a", "10.0.0.1"), enabled: false },
+    ]);
     const same = importedSettings(
       { globalHostOverrides: [route("b", "10.0.0.1")] },
       data,
       "settings",
     );
-    expect(same).not.toHaveProperty("globalHostOverrides");
+    expect(same).not.toHaveProperty("routes");
   });
 
   it("keeps the tags here, unless everything is replaced", () => {
     const current = { tagDefinitions: [tag("t2", "Home"), tag("t3", "work")] };
     const names = (mode: "settings" | "everything") =>
-      importedSettings(current, data, mode).tagDefinitions;
+      importedSettings(current, data, mode).set.tagDefinitions;
     expect(names("settings")).toEqual([tag("t1", "Work"), tag("t2", "Home")]);
     expect(names("everything")).toEqual([tag("t1", "Work")]);
   });

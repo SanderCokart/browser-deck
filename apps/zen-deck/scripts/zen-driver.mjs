@@ -170,7 +170,13 @@ export async function launchZen({ binary, headed = false }) {
   const port = await freePort();
   writeFileSync(
     path.join(profile, "user.js"),
-    Object.entries({ ...PREFS, "marionette.port": port })
+    Object.entries({
+      ...PREFS,
+      "marionette.port": port,
+      // Never in the user's own Downloads folder.
+      "browser.download.folderList": 2,
+      "browser.download.dir": profile,
+    })
       .map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});\n`)
       .join(""),
   );

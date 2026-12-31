@@ -5,10 +5,11 @@ add-on. This page says why, what it does with that, and how to check.
 
 ## In short
 
-- Your tabs, names, todos and settings stay on your computer.
+- Your tabs, names, todos and settings stay on your computer, unless you export them or
+  turn on sync for your settings.
 - There is no account, no analytics, no tracking and no server of ours.
 - By itself, it goes online for one thing: asking GitHub for a new version.
-- Host overrides and AI agents are off until you turn them on.
+- Sync, host overrides and AI agents are off until you turn them on.
 - The code is open, so you can check all of this.
 
 ## The two settings in about:config
@@ -51,14 +52,15 @@ and request pages.
 
 ## When it goes online
 
-| When                                 | What is sent, and where                                                                               |
-| :----------------------------------- | :---------------------------------------------------------------------------------------------------- |
-| Zen starts, and every 6 hours after  | A request to GitHub for this project's list of releases. Nothing about you or your tabs is in it      |
-| You click **Install now**            | A download from this project's GitHub releases                                                        |
-| You search the web from the search   | Your words, to the search engine you chose                                                            |
-| You click **Download MCP server**    | A download from this project's GitHub releases                                                        |
-| You turn on a host override          | Requests for the hostnames you listed go to the IP you chose                                          |
-| You turn on [AI agents](./ai-agents) | Tab data goes to a program on your own computer. What the AI client does with it is up to that client |
+| When                                              | What is sent, and where                                                                                        |
+| :------------------------------------------------ | :------------------------------------------------------------------------------------------------------------- |
+| Zen starts, and every 6 hours after               | A request to GitHub for this project's list of releases. Nothing about you or your tabs is in it               |
+| You click **Install now**                         | A download from this project's GitHub releases                                                                 |
+| You search the web from the search                | Your words, to the search engine you chose                                                                     |
+| You click **Download MCP server**                 | A download from this project's GitHub releases                                                                 |
+| You turn on a host override                       | Requests for the hostnames you listed go to the IP you chose                                                   |
+| You turn on [sync](./settings#sync-your-settings) | Your display settings, quick actions, tags and space themes go to your own Mozilla account, through Zen's sync |
+| You turn on [AI agents](./ai-agents)              | Tab data goes to a program on your own computer. What the AI client does with it is up to that client          |
 
 None of it goes to the developer.
 

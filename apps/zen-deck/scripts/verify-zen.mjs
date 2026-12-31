@@ -10,17 +10,17 @@
 //
 // Exits non-zero if any check fails. Never touches your own Zen or its profile.
 
-/* global browser, document, DataTransfer, DragEvent, Event, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
+/* global browser, document, DataTransfer, DragEvent, Event, File, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
    -- in functions that run inside Zen */
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
 import { buildMcp, MCP_OUTFILE } from "./build-mcp.mjs";
-import { findZen, KEYS, launchZen, until } from "./zen-driver.mjs";
+import { findZen, KEYS, launchZen, sleep, until } from "./zen-driver.mjs";
 
 const ADDON_ID = "zen-deck@extension.example";
 const OVERLAY = "[id^='zen-deck-omnibar-'] browser";
@@ -881,6 +881,115 @@ try {
     await expectOrder("G1 Loose G2 G3", "a loose tab dropped between two");
     await screenshot("list-folder");
     await closeOverlay();
+  });
+
+  // ---- The settings page: export, import and sync ----
+
+  const onPage = (fn, ...args) => zen.inBrowser(CURRENT_PAGE, fn, ...args);
+  const press = (testId) =>
+    onPage((id) => document.querySelector(`[data-testid="${id}"]`).click(), testId);
+  const showsId = (testId) => shows(CURRENT_PAGE, `[data-testid="${testId}"]`);
+  const stored = (area, key) =>
+    onPage(async (name, k) => (await browser.storage[name].get(k))[k] ?? null, area, key);
+  const store = (area, items) => onPage((name, i) => browser.storage[name].set(i), area, items);
+  const tag = (id, name) => ({ id, name, color: "red" });
+  const todo = { id: "todo", title: "Call", createdAt: 1 };
+  const look = {
+    [home.id]: { color: "#336699", texture: "none", strength: 40, scale: 100 },
+  };
+  const route = {
+    ...{ id: "r", ip: "10.0.0.1", description: "" },
+    ...{ hostnames: ["a.example.com"], enabled: false },
+  };
+
+  await check("export and import: settings only, then everything", async () => {
+    ids.Settings = await zen.inBrowser(
+      OVERLAY,
+      async () => (await browser.tabs.create({ url: browser.runtime.getURL("options.html") })).id,
+    );
+    await selectTab("Settings");
+    await until(() => showsId("zen-export"), "the settings page");
+    await store("local", {
+      tagDefinitions: [tag("1", "Work")],
+      customTodos: [todo],
+      spaceLooks: look,
+    });
+    await onPage(
+      (groups) => browser.runtime.sendMessage({ type: "setGlobalHostOverrides", groups }),
+      [{ ...route, enabled: true }],
+    );
+    await press("zen-export");
+    const name = await until(
+      () => readdirSync(zen.profile).find((file) => /^zen-deck-[\d-]+\.json$/.test(file)),
+      "the export file",
+    );
+    const text = await until(() => readFileSync(path.join(zen.profile, name), "utf8"), "its text");
+
+    await store("local", {
+      ...{ tagDefinitions: [tag("2", "Home")], customTodos: [], spaceLooks: {} },
+    });
+    await onPage(() => browser.runtime.sendMessage({ type: "setGlobalHostOverrides", groups: [] }));
+    const pick = async () => {
+      await onPage((content) => {
+        const input = document.querySelector("[data-testid='zen-import-file']");
+        const files = new DataTransfer();
+        files.items.add(new File([content], "export.json", { type: "application/json" }));
+        input.files = files.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }, text);
+      await until(() => showsId("zen-import-choice"), "the choice");
+    };
+    const note = () =>
+      onPage(() => document.querySelector("[data-testid='zen-import-note']")?.textContent ?? null);
+    await pick();
+    await onPage(() =>
+      document.querySelector("[data-testid='zen-export']").scrollIntoView({ block: "center" }),
+    );
+    await screenshot("import-choice");
+    await press("zen-import-settings");
+    await expectEqual(note, "The settings are imported.", "note");
+    await expectEqual(
+      async () => (await stored("local", "tagDefinitions")).map((entry) => entry.name),
+      ["Work", "Home"],
+      "tags",
+    );
+    await expectEqual(() => stored("local", "spaceLooks"), look, "space themes");
+    await expectEqual(() => stored("local", "customTodos"), [], "todos left alone");
+    // What the background uses, not only what is stored.
+    await expectEqual(
+      () => onPage(() => browser.runtime.sendMessage({ type: "getGlobalHostOverrides" })),
+      [route],
+      "routes, turned off",
+    );
+    await pick();
+    await press("zen-import-everything");
+    await until(() => showsId("zen-import-confirm-yes"), "the question");
+    await press("zen-import-confirm-yes");
+    await expectEqual(note, "Everything is imported.", "note");
+    await expectEqual(() => stored("local", "customTodos"), [todo], "todos");
+    await expectEqual(() => stored("local", "tagDefinitions"), [tag("1", "Work")], "tags replaced");
+  });
+
+  await check("settings sync: both ways while on, nothing while off", async () => {
+    await expectEqual(() => stored("sync", "tagDefinitions"), null, "account while off");
+    await press("zen-settingsSync");
+    await expectEqual(() => stored("sync", "tagDefinitions"), [tag("1", "Work")], "tags");
+    await expectEqual(() => stored("sync", "spaceLooks"), look, "space themes");
+    // As another computer would.
+    await store("sync", { tagDefinitions: [tag("3", "Elsewhere")] });
+    await expectEqual(
+      () => stored("local", "tagDefinitions"),
+      [tag("3", "Elsewhere")],
+      "tags here",
+    );
+    await store("local", { spaceLooks: {} });
+    await expectEqual(() => stored("sync", "spaceLooks"), {}, "a theme taken off");
+    await screenshot("settings-sync");
+    await press("zen-settingsSync");
+    await expectEqual(() => stored("local", "settingsSyncEnabled"), false, "switch");
+    await store("local", { tagDefinitions: [] });
+    await sleep(2_500);
+    await expectEqual(() => stored("sync", "tagDefinitions"), [tag("3", "Elsewhere")], "account");
   });
   await screenshot("sidebar");
 } catch (error) {

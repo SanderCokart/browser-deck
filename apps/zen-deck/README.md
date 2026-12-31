@@ -185,6 +185,8 @@ the documentation.
   - [Look](https://sandercokart.github.io/browser-deck/zen-deck/settings#look): Shape it until it fits.
     - Light, dark or system · Your own colours · Transparency · Font size and density · Gaps · Opening animation
   - [Sound](https://sandercokart.github.io/browser-deck/zen-deck/settings#sound): Clicks and chimes like a real device, or silence.
+  - [Export and import](https://sandercokart.github.io/browser-deck/zen-deck/settings#move-to-another-computer-or-account): Settings, tags and todos in one file, for another account or as a backup.
+  - [Settings sync](https://sandercokart.github.io/browser-deck/zen-deck/settings#sync-your-settings): The same settings, tags and space themes in every Zen with your account. Off until you turn it on.
 - **For development**
   - [Host overrides](https://sandercokart.github.io/browser-deck/zen-deck/host-overrides) _(Dev)_: Send a hostname to another server, for one tab or for all. No helper, nothing decrypted.
   - [AI agents (MCP)](https://sandercokart.github.io/browser-deck/zen-deck/ai-agents) _(Dev)_: 20 tools for Claude, Cursor and others. Off until you turn it on.

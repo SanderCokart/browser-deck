@@ -75,18 +75,29 @@ describe("wipeExtensionData", () => {
   it("clears storage and the profile backup, then reloads", async () => {
     const clearStorage = vi.fn(async () => undefined);
     const clearSettingsBackup = vi.fn(async () => undefined);
+    const clearSynced = vi.fn(async () => undefined);
     const reload = vi.fn();
-    await wipeExtensionData({
-      api: {
-        readSettingsBackup: vi.fn(async () => null),
-        writeSettingsBackup: vi.fn(async () => undefined),
-        clearSettingsBackup,
-      },
-      clearStorage,
-      reload,
-    });
+    const isSynced = vi.fn(async () => false);
+    const wipe = () =>
+      wipeExtensionData({
+        api: {
+          readSettingsBackup: vi.fn(async () => null),
+          writeSettingsBackup: vi.fn(async () => undefined),
+          clearSettingsBackup,
+        },
+        isSynced,
+        clearStorage,
+        clearSynced,
+        reload,
+      });
+    await wipe();
     expect(clearStorage).toHaveBeenCalledOnce();
     expect(clearSettingsBackup).toHaveBeenCalledOnce();
     expect(reload).toHaveBeenCalledOnce();
+    expect(clearSynced).not.toHaveBeenCalled();
+
+    isSynced.mockResolvedValue(true);
+    await wipe();
+    expect(clearSynced).toHaveBeenCalledOnce();
   });
 });

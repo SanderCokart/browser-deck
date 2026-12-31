@@ -1,4 +1,5 @@
 import { debugLog, debugWarn } from "@browser-deck/core/debug";
+import { SETTINGS_SYNC_ENABLED_KEY } from "@browser-deck/deck/features/settings/model/settings-sync";
 import { formatError, LOG_PREFIX } from "@browser-deck/deck/shared/log";
 import {
   BACKED_UP_STORAGE_KEYS,
@@ -84,17 +85,31 @@ export async function startSettingsBackup({
 /**
  * Empties storage.local and the profile backup, then reloads. Uninstalling
  * the add-on is not enough: the backup file outlives that and is restored.
+ * While settings sync, their copy in the user's Mozilla account goes too.
  */
 export async function wipeExtensionData({
   api = getZenBackupApi(),
+  isSynced = async () =>
+    (await browser.storage.local.get(SETTINGS_SYNC_ENABLED_KEY))[SETTINGS_SYNC_ENABLED_KEY] ===
+    true,
   clearStorage = () => browser.storage.local.clear(),
+  clearSynced = () => browser.storage.sync.clear(),
   reload = () => browser.runtime.reload(),
 }: {
   api?: ZenBackupApi;
+  isSynced?: () => Promise<boolean>;
   clearStorage?: () => Promise<void>;
+  clearSynced?: () => Promise<void>;
   reload?: () => void;
 } = {}): Promise<void> {
+  const synced = await isSynced();
+  // First, so that sync is off by the time the account's copy goes.
   await clearStorage();
   await api?.clearSettingsBackup();
+  if (synced) {
+    await clearSynced().catch((error: unknown) =>
+      debugWarn(`${LOG_PREFIX} Could not clear the synced settings:`, formatError(error)),
+    );
+  }
   reload();
 }

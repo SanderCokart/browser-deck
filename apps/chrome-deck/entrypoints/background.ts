@@ -13,7 +13,8 @@ import { openSettingsPopup } from "@/features/settings/background/popup";
 import { forgetTimerPopupWindow, openTimerPopup } from "@/features/timers/background/popup";
 import { registerTablessTimers } from "@/features/timers/background/tabless-timers";
 import { registerBackupImport } from "@/features/settings/background/backup";
-import { registerSettingsSync } from "@/features/settings/background/settings-sync";
+import { registerSettingsSync } from "@browser-deck/deck/features/settings/background/settings-sync";
+import { SHARED_SYNCED_SETTINGS } from "@browser-deck/deck/features/settings/model/settings-sync";
 import { wipeExtensionData } from "@/features/settings/background/wipe";
 import {
   deckTabOfTimerNotification,
@@ -95,7 +96,7 @@ export default defineBackground(() => {
   });
   broadcastSnapshotChanges();
   registerBackupImport();
-  registerSettingsSync();
+  registerSettingsSync(SHARED_SYNCED_SETTINGS);
   registerCustomTodoTimers();
   registerTabTimers();
   // Clicking "Tab timer finished" opens that tab, loading it if needed (as Zen does).

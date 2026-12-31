@@ -5,6 +5,8 @@ import { registerContextMenus } from "@/app/background/context-menus";
 import { formatError, LOG_PREFIX } from "@browser-deck/deck/shared/log";
 import { registerPopupWindowTracking } from "@/app/background/popup-tracking";
 import { openSettingsPopup } from "@/features/settings/background/popup";
+import { registerSettingsSync } from "@browser-deck/deck/features/settings/background/settings-sync";
+import { ZEN_SYNCED_SETTINGS } from "@/features/settings/model/synced-settings";
 import {
   startSettingsBackup,
   wipeExtensionData,
@@ -96,6 +98,7 @@ export default defineBackground(() => {
   void startSettingsBackup().catch((error) => {
     debugWarn(`${LOG_PREFIX} Could not start settings backup:`, formatError(error));
   });
+  registerSettingsSync(ZEN_SYNCED_SETTINGS);
   const workspace = createZenWorkspaceAdapter({
     logDebugInfo: (context, anchorTabId) => logZenDebugInfo(workspace, context, anchorTabId),
   });

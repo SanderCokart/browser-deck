@@ -17,7 +17,7 @@ and kept the space bar in Alt+F. That was not how it should feel.
 Gotcha: do not turn `browseActiveSpace` on for Chrome search again. Zen still
 filters the empty overlay to the space you are in.
 
-## Chrome Deck: export, import and settings sync (2026-12-31)
+## Export, import and settings sync, both apps (2026-12-31)
 
 - The user wanted both: a file for different accounts, `storage.sync` within one.
   Sync is off by default, as the privacy policy says data stays in the browser.
@@ -25,8 +25,12 @@ filters the empty overlay to the space you are in.
   When both sides changed, the account wins; tags are merged for a browser that joins.
 - The settings page now follows `displaySettings` changed elsewhere (both apps). It
   ignores its own saves coming back, or a moving slider would jump.
-- **Unverified:** real sync between two computers. `verify:backup` only plays the
-  account by writing `storage.sync` itself.
+- Zen Deck syncs space themes too, by space id. Its file has no spaces or tabs: Zen
+  1.28b syncs those itself (`services.sync.engine.spaces`, off by default; normal tabs
+  with `zen.spaces-sync.normal-tabs`). Read in its code; its docs do not mention it.
+- **Unverified:** real sync between two computers, in either app, and that Zen gives a
+  space the same id on both. `verify:backup` and `verify:zen` only play the account by
+  writing `storage.sync` themselves.
 - **Before the next store upload:** paste the changed texts of `store/listing.md`. The
   privacy page goes live with the push to `main`; do that first.
 
@@ -227,7 +231,7 @@ bridge protocol is unchanged (1).
   fallback overlay cannot change them (icon data). Zen's list shows
   the active space while nothing is typed; `features/zen/list-requests.ts`
   carries out drags on Zen's own tabs.
-- **`pnpm verify:zen`** (in `apps/zen-deck`) runs 23 checks in the real Zen with
+- **`pnpm verify:zen`** (in `apps/zen-deck`) runs 25 checks in the real Zen with
   a throwaway profile. Zen's quirks when moving tabs: that app's `AGENTS.md`.
 - **Media:** Chrome screenshots, Chrome recordings, Zen screenshots and
   `scripts/record-gif.mjs` can run at the same time (about 3 minutes); the store
