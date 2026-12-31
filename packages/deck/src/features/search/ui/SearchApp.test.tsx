@@ -2525,6 +2525,7 @@ describe("SearchApp", () => {
           url: "https://github.com/acme/app/pull/8",
           favIconUrl: "",
           windowId: 1,
+      // In one request: the first tab to show would take this page away.
         },
         {
           // A todo-marked issue: filtered out of the navigator list, but
@@ -2561,21 +2562,14 @@ describe("SearchApp", () => {
       // Grouping is built into the Deck navigator: no Organize filing button.
       expect(root.querySelector("[data-testid='zen-organize-forge']")).toBeNull();
       expect(root.querySelector("[data-testid='zen-issue-folder']")?.textContent).toContain("#4");
-      // The first tab switch fails; the rest must still be attempted.
-      sendMessage.mockImplementationOnce(async () => {
-        throw new Error("boom");
-      });
       root.querySelector<HTMLButtonElement>("[data-testid='zen-open-all-forge']")!.click();
       await vi.waitFor(() =>
-        expect(sendMessage).toHaveBeenCalledWith(
-          expect.objectContaining({ type: "switchTab", domId: "deck-todo-issue" }),
-        ),
+        expect(sendMessage).toHaveBeenCalledWith({
+          type: "openTabs",
+          tabIds: [],
+          deckTabIds: ["deck-issue", "deck-mr", "deck-todo-issue"],
+        }),
       );
-      const switches = sendMessage.mock.calls
-        .map(([message]) => message as { type: string; domId?: string })
-        .filter((message) => message.type === "switchTab")
-        .map((message) => message.domId);
-      expect(switches).toEqual(["deck-issue", "deck-mr", "deck-todo-issue"]);
       expect(onClose).not.toHaveBeenCalled();
       render(null, root);
       root.remove();

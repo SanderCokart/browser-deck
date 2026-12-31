@@ -2000,22 +2000,17 @@ export function SearchApp({
                           onOpenAllForgeEntries: () => {
                             sound.play("tick");
                             // Every forge tab in the space, whatever the kind
-                            // filter, query or todo marks left listed; a tab
-                            // that fails to open does not stop the rest.
-                            const targets = buildForgeIssueEntries(tabs);
-                            void (async () => {
-                              for (const entry of targets) {
-                                try {
-                                  await sendExtensionMessage({
-                                    type: "switchTab",
-                                    tabId: tabBrowserId(entry.tab),
-                                    domId: entry.tab.domId || undefined,
-                                  });
-                                } catch (error) {
-                                  debugError("Could not open issue tab:", error);
-                                }
-                              }
-                            })();
+                            // filter, query or todo marks left listed. In one
+                            // message: the first to show hides this page.
+                            const targets = buildForgeIssueEntries(tabs).map(({ tab }) => tab);
+                            const deckTabIds = targets.flatMap((tab) => tab.domId || []);
+                            void sendExtensionMessage({
+                              type: "openTabs",
+                              tabIds: tabBrowserIds(targets.filter((tab) => !tab.domId)),
+                              deckTabIds,
+                            }).catch((error) =>
+                              debugError("Could not open the issue tabs:", error),
+                            );
                           },
                         }
                       : {
