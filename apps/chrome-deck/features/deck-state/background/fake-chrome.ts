@@ -180,6 +180,10 @@ export class FakeChrome {
         }
         if (active) this.activate(tab.windowId, id);
       },
+      windowEndingWith: async (id) => {
+        const windowId = this.tabs.get(id)?.windowId;
+        return windowId != null && this.window(windowId).tabs.length === 1 ? windowId : undefined;
+      },
       removeTab: async (id) => {
         this.busy();
         const tab = this.tabs.get(id);

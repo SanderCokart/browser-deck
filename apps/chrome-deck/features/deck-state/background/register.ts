@@ -12,7 +12,7 @@ import {
   type DeckAdapterDeps,
 } from "./adapter";
 import { findTabByChromeId, isPlaceholderUrl, type DeckEvent } from "../model/reducer";
-import { isDeckNewTabTab } from "@/features/search/deck-new-tab";
+import { isDeckNewTabTab, olderNewTabs } from "@/features/search/deck-new-tab";
 import type { DeckModel } from "../model/schema";
 import { readDisplaySettings } from "@browser-deck/deck/features/settings/model/display-settings";
 import { isExternalOpen, isRestored } from "./external";
@@ -278,10 +278,7 @@ export function registerDeckState(): void {
       const created = tab.id;
       void enqueue(async () => {
         if (!(await isDeckWindow(tab.windowId))) return;
-        const others = await browser.tabs.query({ windowId: tab.windowId });
-        const older = others.flatMap((other) =>
-          other.id != null && other.id !== created && isDeckNewTabTab(other) ? [other.id] : [],
-        );
+        const older = olderNewTabs(await browser.tabs.query({ windowId: tab.windowId }), created);
         if (older.length > 0) await browser.tabs.remove(older).catch(() => undefined);
       });
     }

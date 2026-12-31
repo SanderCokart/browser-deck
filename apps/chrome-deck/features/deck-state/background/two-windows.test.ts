@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { FakeChrome } from "./fake-chrome";
-import { model, normal } from "../model/test-helpers";
+import { folder, model, normal, pinned, space } from "../model/test-helpers";
 
 const YT = "https://x.test/yt";
 const G = "https://x.test/g";
@@ -185,5 +185,41 @@ describe("the reported run from two fresh windows", () => {
     // B: switch to the YouTube tab on the strip. It must come out of stasis.
     await chrome.clickTab(2, await chrome.tabFor(2, YT));
     expect(chrome.active(2)?.url, "YouTube live in B").toBe(YT);
+  });
+});
+
+describe("a window never runs out of tabs", () => {
+  /** Window 1 shows only the tab of folder f. `known`: what Deck thinks it shows. */
+  const oneTab = (known?: number) =>
+    new FakeChrome(
+      model({
+        spaces: [space("s1"), space("s2")],
+        folders: [folder("f", "s1")],
+        tabs: [pinned("p", "s1", 0, { folderId: "f" })],
+        links: { p: 100 },
+        active: known ? { 1: known } : {},
+      }),
+      [{ id: 100, windowId: 1, url: "https://x.test/p", active: true }],
+    );
+  const urls = (chrome: FakeChrome) => [...chrome.tabs.values()].map((tab) => tab.url);
+
+  it.each([
+    ["Deck knows what is on screen", 100],
+    ["Deck thinks another tab is on screen", 999],
+    ["Deck does not know what is on screen", undefined],
+  ])("deleting the folder of its only tab opens one New Tab: %s", async (_name, known) => {
+    const chrome = oneTab(known);
+    await chrome.deck.dispatch({ type: "deleteFolder", folderId: "f" });
+    await chrome.settle();
+    expect(urls(chrome)).toEqual(["chrome://newtab/"]);
+    expect(chrome.log[0]).toMatch(/^create/);
+  });
+
+  it("deleting its space opens something first too", async () => {
+    const chrome = oneTab(100);
+    await chrome.deck.dispatch({ type: "deleteSpace", spaceId: "s1" });
+    await chrome.settle();
+    expect(urls(chrome)).toEqual(["chrome://newtab/"]);
+    expect(chrome.log[0]).toMatch(/^create/);
   });
 });

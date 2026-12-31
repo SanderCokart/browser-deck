@@ -27,6 +27,8 @@ export type DeckChromePort = {
     options: { active?: boolean; url?: string; pinned?: boolean },
   ): Promise<void>;
   removeTab(chromeTabId: number): Promise<void>;
+  /** The window that has only this tab, and would close with it. */
+  windowEndingWith(chromeTabId: number): Promise<number | undefined>;
   focusWindow(windowId: number): Promise<void>;
   moveTabs(chromeTabIds: number[], windowId: number): Promise<void>;
   tabIndex(chromeTabId: number): Promise<number | undefined>;
@@ -249,8 +251,13 @@ export function createDeckAdapter(deps: DeckAdapterDeps): DeckAdapter {
       }
       case "activateTab":
         return chrome.updateTab(effect.chromeTabId, { active: true });
-      case "removeTab":
+      case "removeTab": {
+        // Deck never closes a window: whatever the model thought was on screen,
+        // the last tab makes way for a New Tab page.
+        const windowId = await chrome.windowEndingWith(effect.chromeTabId).catch(() => undefined);
+        if (windowId != null) await chrome.createTab({ windowId, active: true });
         return chrome.removeTab(effect.chromeTabId);
+      }
       case "navigateTab":
         return chrome.updateTab(effect.chromeTabId, { url: effect.url });
       case "unpinChromeTab":
@@ -291,6 +298,11 @@ export function browserDeckChromePort(): DeckChromePort {
     },
     async updateTab(chromeTabId, options) {
       await browser.tabs.update(chromeTabId, options);
+    },
+    async windowEndingWith(chromeTabId) {
+      const { windowId } = await browser.tabs.get(chromeTabId);
+      const tabs = await browser.tabs.query({ windowId });
+      return tabs.length === 1 ? windowId : undefined;
     },
     async removeTab(chromeTabId) {
       await browser.tabs.remove(chromeTabId);

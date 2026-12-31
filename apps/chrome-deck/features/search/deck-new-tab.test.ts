@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isDeckNewTabTab, isDeckNewTabUrl, skipOmnibarToolbarPopup } from "./deck-new-tab";
+import {
+  isDeckNewTabTab,
+  isDeckNewTabUrl,
+  skipOmnibarToolbarPopup,
+  olderNewTabs,
+} from "./deck-new-tab";
 
 describe("isDeckNewTabUrl", () => {
   it("matches the override page Chrome reports for a Deck New Tab", () => {
@@ -51,5 +56,22 @@ describe("isDeckNewTabTab", () => {
     expect(isDeckNewTabTab({ url: "chrome-extension://abc/newtab.html", incognito: true })).toBe(
       true,
     );
+  });
+});
+
+describe("olderNewTabs", () => {
+  const page = (id: number) => ({ id, url: "chrome://newtab/" });
+
+  it("a new one replaces the ones before it, and leaves other pages", () => {
+    expect(olderNewTabs([page(1), { id: 2, url: "https://x.test/" }, page(3)], 3)).toEqual([1]);
+  });
+
+  it("two made together leave one, whichever is handled first", () => {
+    expect(olderNewTabs([page(1), page(2)], 1)).toEqual([]);
+    expect(olderNewTabs([page(1), page(2)], 2)).toEqual([1]);
+  });
+
+  it("one that is gone already replaces nothing", () => {
+    expect(olderNewTabs([page(1)], 2)).toEqual([]);
   });
 });

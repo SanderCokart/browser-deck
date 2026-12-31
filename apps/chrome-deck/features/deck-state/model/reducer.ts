@@ -964,9 +964,10 @@ class Draft {
   private deleteSpace(id: string): void {
     if (this.state.spaces.length <= 1 || !this.state.spaces.some((space) => space.id === id))
       return;
+    const closing: DeckEffect[] = [];
     for (const tab of this.state.tabs.filter((row) => row.spaceId === id)) {
       const link = this.link(tab.id);
-      if (link) this.effects.push({ kind: "removeTab", chromeTabId: link.chromeTabId });
+      if (link) closing.push({ kind: "removeTab", chromeTabId: link.chromeTabId });
       this.removeTabRow(tab.id);
     }
     this.state.folders = this.state.folders.filter((folder) => folder.spaceId !== id);
@@ -976,6 +977,8 @@ class Draft {
     for (const [windowId, view] of Object.entries(this.session.windows)) {
       if (view.spaceId === id && fallback) this.switchSpace(Number(windowId), fallback, true);
     }
+    // After the windows show something else, so none runs out of tabs.
+    this.effects.push(...closing);
   }
 
   /**

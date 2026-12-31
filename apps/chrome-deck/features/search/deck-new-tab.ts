@@ -39,6 +39,21 @@ export function isDeckNewTabTab(tab: NewTabProbe | undefined | null): boolean {
   );
 }
 
+/**
+ * The New Tab pages one that was just created replaces: only those made before it
+ * (Chrome counts tab ids up). Two created together would otherwise remove each
+ * other, and the window with them.
+ */
+export function olderNewTabs(
+  tabs: readonly (NewTabProbe & { id?: number })[],
+  createdId: number,
+): number[] {
+  if (!tabs.some((tab) => tab.id === createdId)) return [];
+  return tabs.flatMap((tab) =>
+    tab.id != null && tab.id < createdId && isDeckNewTabTab(tab) ? [tab.id] : [],
+  );
+}
+
 /** Alt+F must do nothing on Deck's New Tab: the search is already there. */
 export function skipOmnibarToolbarPopup(tab: NewTabProbe | undefined | null): boolean {
   return isDeckNewTabTab(tab);

@@ -28,6 +28,7 @@ function fakeChrome() {
     removeTab: vi.fn(async (id) => {
       calls.push(`remove ${id}`);
     }),
+    windowEndingWith: vi.fn(async () => undefined as number | undefined),
     focusWindow: vi.fn(async (id) => {
       calls.push(`focus ${id}`);
     }),
