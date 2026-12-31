@@ -25,6 +25,7 @@ export const COMMAND = {
   previousSpace: "5-previous-space",
   rename: "6-rename-tab",
   timer: "7-set-tab-timer",
+  duplicate: "8-duplicate-tab",
 } as const;
 
 export type DeckCommandId = (typeof COMMAND)[keyof typeof COMMAND];
@@ -88,6 +89,13 @@ export const DECK_COMMANDS: readonly DeckCommand[] = [
     key: "Alt+T",
     description: "Set a timer on the current tab",
     purpose: "sets a timer on the tab",
+  },
+  {
+    id: COMMAND.duplicate,
+    // Not Alt+D: that is Chrome's key for the address bar.
+    key: "Alt+Shift+D",
+    description: "Duplicate the current tab",
+    purpose: "duplicates the tab",
   },
 ];
 

@@ -236,6 +236,7 @@ an extension's name.
 | `Alt+Shift+→` / `Alt+Shift+←` | Go to the next or previous space           |
 | `Alt+R`                       | Rename the tab                             |
 | `Alt+T`                       | Set a timer on the tab                     |
+| `Alt+Shift+D`                 | Duplicate the tab                          |
 
 [Installing and updating, step by step](https://sandercokart.github.io/browser-deck/chrome-deck/install)
 

@@ -34,6 +34,11 @@ filters the empty overlay to the space you are in.
 - **Before the next store upload:** paste the changed texts of `store/listing.md`. The
   privacy page goes live with the push to `main`; do that first.
 
+## Chrome Deck: duplicate shortcut (2026-12-31)
+
+- `8-duplicate-tab`, Alt+Shift+D, bound by hand like the others: Chrome's four suggested
+  keys are used up. The user wants more shortcuts; which ones is not said yet.
+
 ## Chrome MCP: connecting (2026-12-31)
 
 - Calls take a few milliseconds; the wait was the connection. Chrome closed the

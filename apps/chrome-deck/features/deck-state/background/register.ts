@@ -458,6 +458,31 @@ export async function deckRenameActiveTab(): Promise<void> {
   await deckDispatch({ type: "renameTab", deckTabId: deckTab.id, name });
 }
 
+/** Duplicate the active tab, as the tab's menu does: the copy opens right below it. */
+export async function deckDuplicateActiveTab(): Promise<void> {
+  // The tab at the key press, not when the queue gets to it.
+  const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+  if (tab?.id == null || isDeckNewTabTab(tab)) return;
+  const { id: chromeTabId, windowId } = tab;
+  await enqueue(async () => {
+    const model = await deckAdapter().read();
+    const deckTabId =
+      findTabByChromeId(model, chromeTabId)?.id ??
+      model.session.placeholders[String(chromeTabId)]?.deckTabId;
+    if (deckTabId) {
+      await deckAdapter().dispatch({
+        type: "duplicate",
+        deckTabIds: [deckTabId],
+        windowId,
+        open: true,
+      });
+      return;
+    }
+    // Incognito, or a page that is not Deck's.
+    await browser.tabs.duplicate(chromeTabId).catch(() => undefined);
+  });
+}
+
 /** Switch the window's space. Unloads nothing (plan story 9). */
 export function deckSwitchSpace(windowId: number, spaceId: string): Promise<void> {
   return enqueue(() => deckAdapter().dispatch({ type: "switchSpace", windowId, spaceId }));

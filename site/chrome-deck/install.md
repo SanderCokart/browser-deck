@@ -29,6 +29,7 @@ Chrome does not let an extension claim every key. Open
 | `Alt+Shift+→` / `Alt+Shift+←` | Go to the next or previous space           |
 | `Alt+R`                       | Rename the current tab                     |
 | `Alt+T`                       | Set a timer on the current tab             |
+| `Alt+Shift+D`                 | Duplicate the current tab                  |
 
 **Do not skip `Ctrl+W`.** With it, you land on the right tab of the same space.
 Without it, Chrome picks the next tab itself, and closes the window with the last

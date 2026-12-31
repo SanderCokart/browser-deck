@@ -82,7 +82,7 @@ the clipboard.
 
 Each space remembers its own pick.
 
-**Duplicate** keeps a tab's name and its own host overrides. It does not copy the
+**Duplicate** (`Alt+Shift+D` for the current tab) keeps a tab's name and its own host overrides. It does not copy the
 Back history, timer, todo, tags or colour.
 
 <!--@include: ../_shared/reuse.md-->

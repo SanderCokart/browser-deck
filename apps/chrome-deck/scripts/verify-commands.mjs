@@ -658,6 +658,27 @@ try {
       );
     });
   }
+
+  await check("Alt+Shift+D: the copy opens right below the tab on screen", async () => {
+    const activeDeckTab = () =>
+      surface.evaluate(async () => {
+        const [tab] = await globalThis.chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        const { deckSession } = await globalThis.chrome.storage.session.get("deckSession");
+        const links = Object.entries(deckSession.links);
+        return links.find(([, link]) => link.chromeTabId === tab.id)?.[0];
+      });
+    const original = await until(activeDeckTab, "a Deck tab on screen", 5_000);
+    // Playwright's keys go to the page, not to Chrome's shortcuts.
+    await worker.evaluate(() => globalThis.chrome.commands.onCommand.dispatch("8-duplicate-tab"));
+    const copy = await until(async () => {
+      const active = await activeDeckTab();
+      return active && active !== original ? active : null;
+    }, "the copy on screen");
+    const { tabs } = await deckState();
+    const at = tabs.findIndex((tab) => tab.id === original);
+    if (tabs[at + 1]?.id !== copy) throw new Error("the copy is not right below its original");
+    if (tabs[at + 1].url !== tabs[at].url) throw new Error("the copy has another page");
+  });
 } catch (error) {
   failures.push("setup");
   console.log(`FAIL setup\n     ${error instanceof Error ? error.message : String(error)}`);

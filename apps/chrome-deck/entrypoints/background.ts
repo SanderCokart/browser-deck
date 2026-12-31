@@ -33,6 +33,7 @@ import {
 import { restrictStorageToTrustedContexts } from "@/features/deck-state/background/access-level";
 import {
   deckCtrlW,
+  deckDuplicateActiveTab,
   deckStepSpace,
   registerDeckState,
   deckOpenTab,
@@ -125,6 +126,7 @@ export default defineBackground(() => {
   browser.commands.onCommand.addListener((command) => {
     if (command === COMMAND.close) void deckCtrlW();
     if (command === COMMAND.nextSpace) void deckStepSpace(1);
+    if (command === COMMAND.duplicate) void deckDuplicateActiveTab();
     if (command === COMMAND.rename) void deckRenameActiveTab();
     if (command === COMMAND.timer) {
       void browser.tabs
