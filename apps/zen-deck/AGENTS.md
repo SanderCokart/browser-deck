@@ -39,7 +39,8 @@ Shared tooling comes from workspace packages, not local copies:
 (`screenshots/` keeps the mock, demo data and scenes; the server, Playwright config
 and capture loop come from the package).
 
-Other scripts: `pnpm dev` (live-reloading dev build), `pnpm build`,
+Other scripts: `pnpm dev` (live-reloading dev build), `pnpm build` (also writes
+`.output/zen-deck-demo-firefox.zip`, to install in the browser),
 `pnpm format`, `pnpm lint` (ESLint), `pnpm lint:web-ext` (builds, then runs the Firefox
 add-on linter), `pnpm mcp:build` (bundles the MCP server to
 `mcp/dist/zen-deck-mcp.mjs`), `pnpm screenshots` (Playwright captures

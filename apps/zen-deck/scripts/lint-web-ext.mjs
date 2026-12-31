@@ -16,7 +16,7 @@ function run(command, args, options = {}) {
   return result;
 }
 
-run("pnpm", ["run", "build"]);
+run("pnpm", ["exec", "wxt", "build", "-b", "firefox"]);
 
 const lint = run(
   "pnpm",

@@ -553,7 +553,7 @@ plugin. Output goes to `.output/firefox-mv2/`.
 
 ```bash
 pnpm dev      # live-reloading dev build
-pnpm build    # production build
+pnpm build    # production build, and .output/zen-deck-demo-firefox.zip to install
 pnpm check    # typecheck + eslint + tests — run this before committing
 pnpm format   # prettier
 pnpm lint     # eslint

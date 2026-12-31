@@ -43,7 +43,7 @@ if (!binary) {
 }
 if (process.env.VERIFY_SKIP_BUILD !== "1") {
   console.log("Building Zen Deck…");
-  const build = spawnSync("pnpm build", {
+  const build = spawnSync("pnpm exec wxt build -b firefox", {
     cwd: appDir,
     shell: true,
     stdio: "inherit",

@@ -16,7 +16,7 @@ git clone https://github.com/SanderCokart/browser-deck.git
 cd browser-deck
 pnpm install            # at the root only: one lockfile for the monorepo
 cd apps/zen-deck
-pnpm zip
+pnpm build
 ```
 
 This writes `.output/zen-deck-demo-firefox.zip`. Install it like a
