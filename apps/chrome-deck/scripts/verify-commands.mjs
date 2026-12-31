@@ -305,7 +305,9 @@ try {
   });
 
   await check(">dedupe deletes the spare copy by Deck id", async () => {
-    await send({ type: "reloadTabs", tabIds: [], deckTabIds: [alpha.domId] });
+    // The copy used last is the one that stays.
+    await send({ type: "switchTab", domId: alpha.domId });
+    await sleep(1_000);
     await runCommand(">dedupe");
     await until(async () => {
       const state = await deckState();

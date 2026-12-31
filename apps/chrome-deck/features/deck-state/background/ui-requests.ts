@@ -201,10 +201,11 @@ export async function handleDeckRequest(
       for (const id of message.deckTabIds) {
         const link = model.session.links[id];
         if (link) chromeIds.push(link.chromeTabId);
-        // Unloaded: reloading loads it in this window.
-        else if (findTab(model.state, id)) {
-          await deps.dispatch({ type: "open", deckTabId: id, windowId });
-        }
+        else if (findTab(model.state, id)) unloaded.push(id);
+      }
+      // Reloading an unloaded tab loads it in this window, behind the one on screen (Zen).
+      if (unloaded.length > 0) {
+        await deps.dispatch({ type: "load", deckTabIds: unloaded, windowId });
       }
       await Promise.all(
         [...message.tabIds, ...chromeIds].map((chromeTabId) => browser.tabs.reload(chromeTabId)),
@@ -252,6 +253,7 @@ export async function handleDeckRequest(
     case "placeDeckItems": {
       // Placed in this window's space: what was brought over from another space
       // (held on its icon while dragging) moves here. The search lists every space
+      const unloaded: string[] = [];
       // and says which.
       const model = await deps.read();
       const spaceId =

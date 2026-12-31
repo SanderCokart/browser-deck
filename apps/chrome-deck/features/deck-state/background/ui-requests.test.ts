@@ -48,7 +48,7 @@ describe("handleDeckRequest reload/unload by Deck id", () => {
     expect(result).toBeUndefined();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalledWith(55);
-    expect(dispatched).toContainEqual({ type: "open", deckTabId: "u", windowId: 1 });
+    expect(dispatched).toEqual([{ type: "load", deckTabIds: ["u"], windowId: 1 }]);
   });
 
   it("plain Chrome-id reloads stay on the Chrome path", async () => {

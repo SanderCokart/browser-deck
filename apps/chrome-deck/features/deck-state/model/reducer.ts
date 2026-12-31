@@ -77,6 +77,8 @@ export type MoveTarget =
   | { section: "normal"; spaceId: string; folderId?: string; beforeId?: string };
 
 export type DeckEvent =
+  /** Loads the unloaded ones behind the tab on screen. */
+  | { type: "load"; deckTabIds: string[]; windowId: number }
   /** Loads every tab and shows the last (Zen). `replaceChromeTabId` as for `open`. */
   | { type: "openAll"; deckTabIds: string[]; windowId: number; replaceChromeTabId?: number }
   // From the side panel, search and commands.
@@ -375,19 +377,14 @@ class Draft {
         // The one to look at first; the others load behind it.
         this.open(shown, event.windowId);
         this.dropNewTab(event.replaceChromeTabId);
-        for (const id of ids) {
-          const tab = this.tab(id)!;
-          if (id === shown || this.link(id)) continue;
-          this.effects.push({
-            kind: "createTab",
-            deckTabId: id,
-            windowId: event.windowId,
-            url: tab.url,
-            active: false,
-          });
-        }
+        this.load(
+          ids.filter((id) => id !== shown),
+          event.windowId,
+        );
         return;
       }
+      case "load":
+        return this.load(event.deckTabIds, event.windowId);
       case "closeOrUnload":
         return this.closeOrUnload(event);
       case "pin":
@@ -656,6 +653,20 @@ class Draft {
   }
 
   // ------------------------------------------------------------ open
+
+  private load(ids: readonly string[], windowId: number): void {
+    for (const id of ids) {
+      const tab = this.tab(id);
+      if (!tab || this.link(id)) continue;
+      this.effects.push({
+        kind: "createTab",
+        deckTabId: id,
+        windowId,
+        url: tab.url,
+        active: false,
+      });
+    }
+  }
 
   /** The New Tab page a tab was opened from, which makes way for it. */
   private dropNewTab(chromeTabId: number | undefined): void {
