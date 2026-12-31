@@ -11,6 +11,7 @@
  */
 import * as v from "valibot";
 import { spaceLookSchema } from "@browser-deck/deck/features/spaces/model/space-look";
+import { repairParents, settleOrder } from "./order";
 
 export const DECK_STATE_VERSION = 1;
 export const DECK_STATE_KEY = "deckState";
@@ -50,6 +51,8 @@ export const deckTabSchema = v.object({
 export const deckFolderSchema = v.object({
   id: idSchema,
   spaceId: idSchema,
+  /** The folder it sits in, always of the same space and section. */
+  parentId: v.optional(idSchema),
   name: v.string(),
   collapsed: v.optional(v.boolean(), false),
   /**
@@ -75,6 +78,7 @@ const deckStateEnvelopeSchema = v.object({
   spaces: v.array(v.unknown()),
   folders: v.array(v.unknown()),
   tabs: v.array(v.unknown()),
+  order: v.fallback(v.optional(v.record(v.string(), v.array(v.string()))), undefined),
   lastSpaceId: v.optional(idSchema),
   closedTabs: v.optional(v.array(v.unknown()), []),
 });
@@ -85,13 +89,16 @@ export type DeckSpace = v.InferOutput<typeof deckSpaceSchema>;
 
 /**
  * Array order is display order: a list (essentials, a space's pins, a
- * folder, a space's normal tabs) is the matching tabs in array order.
+ * folder, a space's normal tabs) is the matching tabs in array order. `order`
+ * says where the folders go between them (`order.ts`).
  */
 export type DeckState = {
   version: typeof DECK_STATE_VERSION;
   spaces: DeckSpace[];
   folders: DeckFolder[];
   tabs: DeckTab[];
+  /** Tab and folder ids of each list that has folders. */
+  order?: Record<string, string[]>;
   /** The space the last focused window showed; the first window after a restart gets it. */
   lastSpaceId?: string;
   /**
@@ -168,8 +175,10 @@ export function parseDeckState(raw: unknown): DeckState | undefined {
   if (!envelope.success) return undefined;
   const spaces = parseItems(envelope.output.spaces, deckSpaceSchema);
   const spaceIds = new Set(spaces.map((space) => space.id));
-  const folders = parseItems(envelope.output.folders, deckFolderSchema).filter((folder) =>
-    spaceIds.has(folder.spaceId),
+  const folders = repairParents(
+    parseItems(envelope.output.folders, deckFolderSchema).filter((folder) =>
+      spaceIds.has(folder.spaceId),
+    ),
   );
   const folderSections = new Map(folders.map((folder) => [folder.id, folder.pinned !== false]));
   const tabs = parseItems(envelope.output.tabs, deckTabSchema)
@@ -178,14 +187,17 @@ export function parseDeckState(raw: unknown): DeckState | undefined {
     )
     .map((tab) => normalizeTab(tab, folderSections));
   const lastSpaceId = envelope.output.lastSpaceId;
-  return {
+  const state: DeckState = {
     version: DECK_STATE_VERSION,
     spaces,
     folders,
     tabs,
+    ...(envelope.output.order ? { order: envelope.output.order } : {}),
     ...(lastSpaceId && spaceIds.has(lastSpaceId) ? { lastSpaceId } : {}),
     closedTabs: parseItems(envelope.output.closedTabs, deckTabSchema).slice(-MAX_CLOSED_TABS),
   };
+  settleOrder(state);
+  return state;
 }
 
 /** Keeps each kind's fields honest: essentials have no folder, normal tabs no pinned URL. */

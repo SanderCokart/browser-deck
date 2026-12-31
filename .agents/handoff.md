@@ -29,7 +29,7 @@ filters the empty overlay to the space you are in.
   hidden page's own timers once a minute after five minutes. The server holds the first calls up to 8
   seconds (`waitForChrome`).
 - `chrome_open_tab` needs only a URL. `chrome_apply_patch` follows Deck's own model:
-  no `hostOverrides`, no parent folder on a folder, unknown fields refused.
+  no `hostOverrides`, unknown fields refused.
 - **No token since 2026-12-31** (user's choice, no migration): the server accepts only
   the origin of `CHROME_DECK_EXTENSION_ID`; bridge protocol 2, so extension and server
   must both be new. A switch (`mcpBridgeEnabled`) turns it on. The first Chrome Deck to
@@ -49,6 +49,24 @@ filters the empty overlay to the space you are in.
   and `zen_open_tab`, through the shared `packages/mcp-bridge`. The one difference:
   Firefox's extension origins are random per install, so the server accepts any
   extension that says it is Zen Deck. Zen users have to turn the switch on again.
+
+## Chrome Deck: folders like Zen's (2026-12-31)
+
+- Folders nest (`parentId`, five deep). Tabs and folders share one order per list:
+  `state.tabs` orders the tabs, `state.order` says where the folders go between them, and
+  `settleOrder` repairs it after every event (`deck-state/model/order.ts`). Place anything
+  with the `place` event (`placeDeckItems`), not by touching `order`.
+- The side panel draws `sidebarTree` and drops by `tree-drop.ts`. The search keeps the
+  shared, flat `tab-list/model/drop.ts`: it nests folders but lists them after the loose
+  tabs, and cannot drag a folder. **Next**: give it the mixed order too.
+- Sizes and colours come from Zen's CSS; Zen's code is MPL, so the folder icon is our own.
+  Unlike Zen, folders are allowed below the divider.
+- MCP protocol 4: `parentId` on folders, `chrome_move_tab` takes `id` and `targetId`, tab
+  or folder. Extension and server must both be new.
+- Deck never closes a window (2026-12-31): the adapter opens a New Tab before it removes a
+  window's last tab (`windowEndingWith`), and `olderNewTabs` lets a New Tab page replace
+  only earlier ones. Two made together used to remove each other, closing the window.
+- Pictures and clips of the side panel in `apps/chrome-deck/docs` still show the old look.
 
 ## State
 

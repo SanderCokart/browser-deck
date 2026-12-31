@@ -40,6 +40,16 @@ import type {
 } from "@browser-deck/deck/shared/messaging/protocol";
 import { NOT_HANDLED } from "@/features/deck-state/background/ui-requests";
 import type { DeckEvent } from "@/features/deck-state/model/reducer";
+import {
+  deckItemId,
+  fitsInFolder,
+  folderPath,
+  listItems,
+  listKey,
+  MAX_FOLDER_DEPTH,
+  sectionOf,
+} from "@/features/deck-state/model/order";
+import { deckTabsForSearch, folderInfosOf } from "@/features/deck-state/background/snapshot";
 import type { DeckFolder, DeckModel, DeckTab } from "@/features/deck-state/model/schema";
 
 export type ChromeBridgeTabRef = number | string;
@@ -114,6 +124,27 @@ function requireFolder(model: DeckModel, folderId: string): DeckFolder {
   return folder;
 }
 
+const TOO_DEEP = `Folders go ${MAX_FOLDER_DEPTH} deep at most.`;
+
+/** The list a tab or folder is in, with its tabs and folders in order. */
+function locate(model: DeckModel, id: string) {
+  const { state } = model;
+  const folder = state.folders.find((row) => row.id === id);
+  const tab = folder ? undefined : requireTab(model, id);
+  if (tab?.kind === "essential") {
+    return { key: "essentials", siblings: [], isFolder: false };
+  }
+  const spaceId = (folder?.spaceId ?? tab?.spaceId)!;
+  const section = folder ? sectionOf(folder) : tab?.kind === "normal" ? "normal" : "pinned";
+  const parentId = folder ? folder.parentId : tab?.folderId;
+  return {
+    key: listKey(spaceId, section, parentId),
+    siblings: listItems(state, spaceId, section, parentId).map(deckItemId),
+    isFolder: folder !== undefined,
+    place: { spaceId, section, ...(parentId ? { parentId } : {}) } as const,
+  };
+}
+
 function spaceNameOf(model: DeckModel, spaceId: string | undefined): string | undefined {
   return spaceId
     ? model.state.spaces.find((candidate) => candidate.id === spaceId)?.name
@@ -121,7 +152,6 @@ function spaceNameOf(model: DeckModel, spaceId: string | undefined): string | un
 }
 
 async function summaries(model: DeckModel, deps: ChromeBridgeDeps): Promise<ChromeTabSummary[]> {
-  const folders = new Map(model.state.folders.map((folder) => [folder.id, folder]));
   const spaces = new Map(model.state.spaces.map((space) => [space.id, space]));
   const allDeckIds = model.state.tabs.map((tab) => tab.id);
   const [statusRows, todoRows, timerRows, overlay] = await Promise.all([
@@ -139,10 +169,11 @@ async function summaries(model: DeckModel, deps: ChromeBridgeDeps): Promise<Chro
   for (const timer of timerRows) {
     if (timer.domId) timerById.set(timer.domId, timer);
   }
-  return model.state.tabs.map((tab) => {
+  return deckTabsForSearch(model).map((tab) => {
     const link = model.session.links[tab.id];
     const chromeTabId = link?.chromeTabId ?? null;
-    const folder = tab.folderId ? folders.get(tab.folderId) : undefined;
+    const path = folderPath(model.state.folders, tab.folderId);
+    const folder = path.at(-1);
     const timer = timerById.get(tab.id);
     const overlayLabel = chromeTabId != null ? overlay.get(chromeTabId) : undefined;
     const spaceId = tab.kind === "essential" ? null : (tab.spaceId ?? null);
@@ -161,7 +192,7 @@ async function summaries(model: DeckModel, deps: ChromeBridgeDeps): Promise<Chro
       spaceName: spaceId ? (spaces.get(spaceId)?.name ?? null) : null,
       folderId: tab.folderId ?? null,
       ...(folder
-        ? { folderName: folder.name, folderPath: [{ id: folder.id, name: folder.name }] }
+        ? { folderName: folder.name, folderPath: path.map(({ id, name }) => ({ id, name })) }
         : {}),
       ...(colorById.get(tab.id)
         ? { color: colorById.get(tab.id) as ChromeTabSummary["color"] }
@@ -225,14 +256,7 @@ export async function executeChromeBridgeCommand(
         .map((tab) => (active.has(tab.deckId) ? { ...tab, active: true } : tab));
     }
     case "listFolders":
-      return model.state.folders.map((folder) => ({
-        id: folder.id,
-        name: folder.name,
-        spaceId: folder.spaceId,
-        spaceName: spaceNameOf(model, folder.spaceId) ?? "",
-        collapsed: folder.collapsed ?? false,
-        pinned: folder.pinned !== false,
-      }));
+      return model.state.spaces.flatMap((space) => folderInfosOf(model.state, space.id));
     case "activateTab":
       requireTab(model, command.deckTabId);
       await deckReq({ type: "switchTab", domId: command.deckTabId });
@@ -276,18 +300,24 @@ export async function executeChromeBridgeCommand(
       return { deleted: command.spaceIds.length };
     }
     case "createFolder": {
+      const parent = command.parentId ? requireFolder(model, command.parentId) : undefined;
       const spaceId =
+        parent?.spaceId ??
         command.spaceId ??
         model.session.windows[String(windowId)]?.spaceId ??
         model.state.lastSpaceId;
       if (!spaceId) throw new Error("No space to add the folder to.");
       requireSpace(model, spaceId);
+      if (parent && folderPath(model.state.folders, parent.id).length >= MAX_FOLDER_DEPTH) {
+        throw new Error(TOO_DEEP);
+      }
       const known = new Set(model.state.folders.map((folder) => folder.id));
       await deps.dispatch({
         type: "createFolder",
         spaceId,
         name: command.name,
         ...(command.pinned != null ? { pinned: command.pinned } : {}),
+        ...(parent ? { parentId: parent.id } : {}),
       });
       const created = (await deps.readModel()).state.folders.find(
         (folder) => !known.has(folder.id),
@@ -320,11 +350,19 @@ export async function executeChromeBridgeCommand(
     case "moveFolder": {
       const folder = requireFolder(model, command.folderId);
       requireSpace(model, command.spaceId);
+      const parent = command.parentId ? requireFolder(model, command.parentId) : undefined;
+      if (parent && !fitsInFolder(model.state.folders, folder.id, parent.id)) {
+        const inside = folderPath(model.state.folders, parent.id).some(
+          ({ id }) => id === folder.id,
+        );
+        throw new Error(inside ? "A folder cannot go into itself or a folder in it." : TOO_DEEP);
+      }
       await deps.dispatch({
-        type: "placeFolder",
-        folderId: folder.id,
-        pinned: folder.pinned !== false,
-        spaceId: command.spaceId,
+        type: "place",
+        item: { folderId: folder.id },
+        spaceId: parent?.spaceId ?? command.spaceId,
+        section: sectionOf(parent ?? folder),
+        ...(parent ? { parentId: parent.id } : {}),
       });
       return { moved: command.folderId };
     }
@@ -375,27 +413,30 @@ export async function executeChromeBridgeCommand(
       requireTab(model, command.deckTabId);
       await deps.dispatch({ type: "renameTab", deckTabId: command.deckTabId, name: command.label });
       return { renamed: command.deckTabId };
-    case "moveTabAfter": {
-      const mover = requireTab(model, command.deckTabId);
-      const target = requireTab(model, command.targetDeckTabId);
-      const groupOf = (tab: DeckTab) =>
-        tab.kind === "essential"
-          ? "essential"
-          : tab.folderId
-            ? `folder:${tab.folderId}`
-            : `${tab.spaceId ?? ""}:${tab.kind}`;
-      if (groupOf(mover) !== groupOf(target)) {
-        throw new Error("moveTabAfter stays within one space section or folder in Chrome Deck.");
+    case "moveItemAfter": {
+      const { id, targetId } = command;
+      if (id === targetId) throw new Error("A tab or folder cannot go after itself.");
+      const mover = locate(model, id);
+      const target = locate(model, targetId);
+      if (mover.key !== target.key) {
+        throw new Error("Both have to be in the same space section or folder already.");
       }
-      const group = model.state.tabs.filter((tab) => groupOf(tab) === groupOf(target));
-      const without = group.filter((tab) => tab.id !== mover.id);
-      const at = without.findIndex((tab) => tab.id === target.id);
-      if (at < 0) throw new Error("Target tab is not in the same list.");
-      const order = [...without.slice(0, at + 1), mover, ...without.slice(at + 1)].map(
-        (tab) => tab.id,
-      );
-      await deps.dispatch({ type: "reorder", deckTabIds: order });
-      return { moved: command.deckTabId };
+      if (!target.place) {
+        const essentials = model.state.tabs.filter((tab) => tab.kind === "essential");
+        const order = essentials.map((tab) => tab.id).filter((other) => other !== id);
+        order.splice(order.indexOf(targetId) + 1, 0, id);
+        await deps.dispatch({ type: "reorder", deckTabIds: order });
+        return { moved: id };
+      }
+      const rest = target.siblings.filter((other) => other !== id);
+      const beforeId = rest[rest.indexOf(targetId) + 1];
+      await deps.dispatch({
+        type: "place",
+        item: mover.isFolder ? { folderId: id } : { deckTabIds: [id] },
+        ...target.place,
+        ...(beforeId ? { beforeId } : {}),
+      });
+      return { moved: id };
     }
     case "openTab": {
       if (command.spaceId) requireSpace(model, command.spaceId);

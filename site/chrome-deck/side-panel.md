@@ -44,7 +44,8 @@ just as well with the panel closed.
 A line between two rows shows where the tab will land.
 
 - **Across the divider** pins or unpins it.
-- **On a folder** files it there. Folders can be dragged too.
+- **On a folder** puts it inside; at the top or bottom edge of the folder, next to
+  it. A folder can be dragged too, into another folder as well.
 - **To the very top** makes it an essential. Drag the tile back out to undo that.
 - **On a space icon** moves it to that space. Hold it there for half a second to
   go along with it.

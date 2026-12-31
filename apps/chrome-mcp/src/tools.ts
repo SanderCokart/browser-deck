@@ -191,12 +191,17 @@ export function registerChromeTools(server: McpServer, bridge: ChromeBridge): vo
 
   workflow(
     "chrome_list_folders",
-    'Folders (including empty), with space and section. Chrome Deck folders are flat and one level deep; path is the folder name.',
+    'Folders (including empty), with space, section and parentId, in the order they are shown. path names the folders it is in, as "Work / Docs". beforeId is the tab or folder right after it in the same list.',
     z.object({}),
     readOnly,
     async () => {
       const folders = await fetchFolders();
-      return folders.map((entry) => ({ ...entry, path: entry.name }));
+      const byId = new Map(folders.map((folder) => [folder.id, folder]));
+      const pathOf = (folder: (typeof folders)[number]): string => {
+        const parent = folder.parentId ? byId.get(folder.parentId) : undefined;
+        return parent ? `${pathOf(parent)} / ${folder.name}` : folder.name;
+      };
+      return folders.map((entry) => ({ ...entry, path: pathOf(entry) }));
     },
   );
 
@@ -262,7 +267,7 @@ export function registerChromeTools(server: McpServer, bridge: ChromeBridge): vo
 
   tool(
     "chrome_delete_folder",
-    "Delete folders AND every tab in them (loaded tabs close too). This cannot be undone except via Reopen in Chrome Deck.",
+    "Delete folders AND every folder and tab in them (loaded tabs close too). This cannot be undone except via Reopen in Chrome Deck.",
     { folderIds },
     destructive,
     (input) => ({ type: "deleteFolder", folderIds: input.folderIds }),
@@ -299,16 +304,16 @@ export function registerChromeTools(server: McpServer, bridge: ChromeBridge): vo
 
   tool(
     "chrome_move_tab",
-    "Move a tab directly after another tab in the same space section or folder.",
+    "Move a tab or folder directly after another tab or folder in the same space section or folder. To move it into a folder or to another space, use chrome_apply_patch.",
     {
-      deckTabId,
-      targetDeckTabId: deckTabId.describe("The tab to end up after"),
+      id: z.string().min(1).describe("Deck tab ID or folder ID to move"),
+      targetId: z.string().min(1).describe("The tab or folder to end up after"),
     },
     idempotentWrites,
     (input) => ({
-      type: "moveTabAfter",
-      deckTabId: input.deckTabId,
-      targetDeckTabId: input.targetDeckTabId,
+      type: "moveItemAfter",
+      id: input.id,
+      targetId: input.targetId,
     }),
   );
 
@@ -475,7 +480,7 @@ export function registerChromeTools(server: McpServer, bridge: ChromeBridge): vo
 
   workflow(
     "chrome_apply_patch",
-    "Create, rename and move spaces, folders and tabs as a tree. Nested children inherit space/folder. Nodes with id are patched; without id are created (tabs need url; spaces and folders need name). Root nodes without a space land in the current one. Folders are flat: a folder nested under a folder lands as a sibling. Does not close or delete. dryRun returns the plan. Use this for renaming, moving and layouts; to just open a page use chrome_open_tab.",
+    "Create, rename and move spaces, folders and tabs as a tree. Nested children inherit space/folder. Nodes with id are patched; without id are created (tabs need url; spaces and folders need name). Root nodes without a space land in the current one. Folders nest, five deep at most; children keep the given order, tabs and folders mixed. Does not close or delete. dryRun returns the plan. Use this for renaming, moving and layouts; to just open a page use chrome_open_tab.",
     z.object({
       nodes: z
         .array(patchTreeNode)
@@ -501,6 +506,7 @@ export function registerChromeTools(server: McpServer, bridge: ChromeBridge): vo
             name: folder.name,
             spaceId: folder.spaceId,
             pinned: folder.pinned !== false,
+            parentId: folder.parentId,
           })),
           tabs: tabs.map((tab) => ({
             deckId: tab.deckId,

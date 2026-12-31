@@ -69,7 +69,7 @@ describe("deckTabInfos", () => {
 
   it("the search list includes every space; only the tab on screen is active", () => {
     const rows = deckSearchTabInfos(start(), 1);
-    expect(rows.map((row) => row.domId)).toEqual(["e1", "p1", "p2", "n1", "other", "n2"]);
+    expect(rows.map((row) => row.domId)).toEqual(["e1", "p1", "p2", "n1", "n2", "other"]);
     expect(rows.find((row) => row.domId === "other")).toMatchObject({
       workspaceId: "s2",
       workspaceName: "s2",

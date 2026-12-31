@@ -9,8 +9,7 @@ import type { SpaceInfo } from "@browser-deck/deck/shared/messaging/protocol";
  * Tree patching for Chrome Deck, adapted from Zen Deck's `zen_apply_patch`:
  * nested children inherit space/folder, `id` patches, missing `id` creates,
  * and nothing is deleted. It follows Chrome Deck's own model: tabs are addressed
- * by Deck id, new root nodes land in the current space, and folders are flat (a
- * folder nested under a folder lands as a sibling in the same space).
+ * by Deck id, and new root nodes land in the current space.
  */
 
 export type TabPatchNode = {
@@ -64,6 +63,7 @@ export type PatchSnapshot = {
     name: string;
     spaceId: string;
     pinned: boolean;
+    parentId?: string;
   }>;
   tabs: Array<
     Pick<ChromeTabSummary, "deckId" | "title" | "spaceId" | "folderId" | "essential" | "pinned">
@@ -439,14 +439,14 @@ export async function applyPatchTree(
     }
   }
 
-  // 3. Create / rename / move folders, parents before children (pre-order). Folders are flat:
-  // a folder nested under a folder lands as a sibling in the same space.
+  // 3. Create / rename / move folders, parents before children (pre-order).
   for (const node of live()) {
     if (node.type !== "folder") {
       continue;
     }
     try {
       const spaceId = resolveSpaceId(node) ?? folderSpaceId(node, snapshot);
+      const parentId = resolveFolderId(node);
       if (node.inputId === undefined) {
         node.status = "created";
         if (dryRun) {
@@ -462,13 +462,21 @@ export async function applyPatchTree(
             type: "createFolder",
             name: node.name!,
             spaceId,
-            ...(node.folderPinned !== undefined ? { pinned: node.folderPinned } : {}),
+            // Inside a folder it takes that folder's section.
+            ...(parentId
+              ? { parentId }
+              : node.folderPinned !== undefined
+                ? { pinned: node.folderPinned }
+                : {}),
           }),
         );
         node.resolvedId = created.folderId;
       } else {
         const current = snapshot.folders.find((folder) => folder.id === node.inputId);
-        const moving = spaceId !== undefined && current !== undefined && current.spaceId !== spaceId;
+        const moving =
+          ancestorIsNew(node) ||
+          (spaceId !== undefined && current?.spaceId !== spaceId) ||
+          (parentId !== undefined && (current?.parentId ?? null) !== parentId);
         node.resolvedId = node.inputId;
         node.status = moving ? "moved" : "patched";
         if (dryRun) {
@@ -481,8 +489,14 @@ export async function applyPatchTree(
             name: node.name,
           });
         }
-        if (moving && spaceId) {
-          await request({ type: "moveFolder", folderId: node.inputId, spaceId });
+        const target = spaceId ?? current?.spaceId;
+        if (moving && target) {
+          await request({
+            type: "moveFolder",
+            folderId: node.inputId,
+            spaceId: target,
+            ...(parentId ? { parentId } : {}),
+          });
         }
       }
     } catch (error) {
@@ -571,32 +585,21 @@ export async function applyPatchTree(
     }
   }
 
-  // 6. Sibling tab order is the desired order of `children` (best-effort).
+  // 6. The order of `children` is the desired order, tabs and folders alike (best-effort).
   if (!dryRun) {
-    const groups = [tree, ...all.map((node) => node.children)];
-    for (const siblings of groups) {
-      const placed = siblings.filter(
-        (node) => node.status !== "failed" && node.resolvedId !== undefined,
+    for (const siblings of [tree, ...all.map((node) => node.children)]) {
+      const placed = siblings.flatMap((node) =>
+        node.type !== "space" && node.status !== "failed" && node.resolvedId ? [node.resolvedId] : [],
       );
       for (let index = 1; index < placed.length; index++) {
-        const previous = placed[index - 1]!;
-        const current = placed[index]!;
-        if (current.type !== "tab" || previous.type !== "tab") {
-          continue;
-        }
-        const currentId = current.resolvedId;
-        const previousId = previous.resolvedId;
-        if (!currentId || !previousId) {
-          continue;
-        }
-        try {
-          await request({
-            type: "moveTabAfter",
-            deckTabId: currentId,
-            targetDeckTabId: previousId,
-          });
-        } catch {
-          // Ordering is best-effort; the node already exists at the right place.
+        // The one before it can be across the divider; then it goes after the nearest that is not.
+        for (let before = index - 1; before >= 0; before--) {
+          try {
+            await request({ type: "moveItemAfter", id: placed[index]!, targetId: placed[before]! });
+            break;
+          } catch {
+            // Not in one list: try the one above it. The node is at the right place already.
+          }
         }
       }
     }

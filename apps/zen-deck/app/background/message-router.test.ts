@@ -172,9 +172,8 @@ describe("dispatchExtensionMessage", () => {
     await send(space);
     expect(api.changeTabList).toHaveBeenNthCalledWith(1, drag, 9);
     expect(api.changeTabList).toHaveBeenNthCalledWith(2, space, 9);
-    await expect(send({ type: "placeDeckFolder", folderId: "f", pinned: false })).rejects.toThrow(
-      "does not support",
-    );
+    const folder = { type: "placeDeckItems", item: { folderId: "f" }, pinned: false } as const;
+    await expect(send(folder)).rejects.toThrow("does not support");
   });
 
   it("uses a usable sender tab as the anchor", async () => {

@@ -32,7 +32,7 @@ export const CHROME_BRIDGE_PORT = 47653;
 export const CHROME_BRIDGE_URL = `ws://127.0.0.1:${CHROME_BRIDGE_PORT}`;
 
 /** Bump when a command is added or changed, so mismatched builds say so. */
-export const CHROME_BRIDGE_PROTOCOL_VERSION = 3;
+export const CHROME_BRIDGE_PROTOCOL_VERSION = 4;
 
 const deckIdSchema = v.pipe(v.string(), v.minLength(1));
 const deckIdsSchema = v.pipe(v.array(deckIdSchema), v.minLength(1), v.maxLength(200));
@@ -146,11 +146,19 @@ export const chromeBridgeCommandSchema = v.variant("type", [
     name: folderNameSchema,
     spaceId: v.optional(idSchema),
     pinned: v.optional(v.boolean()),
+    /** Inside this folder, in its space and section. */
+    parentId: v.optional(idSchema),
     deckTabIds: v.optional(deckIdsSchema),
   }),
   v.object({ type: v.literal("renameFolder"), folderId: idSchema, name: folderNameSchema }),
   v.object({ type: v.literal("deleteFolder"), folderIds: idsSchema }),
-  v.object({ type: v.literal("moveFolder"), folderId: idSchema, spaceId: idSchema }),
+  v.object({
+    type: v.literal("moveFolder"),
+    folderId: idSchema,
+    spaceId: idSchema,
+    /** Into this folder; without it, out of any folder. */
+    parentId: v.optional(idSchema),
+  }),
   v.object({
     type: v.literal("moveTabsToFolder"),
     deckTabIds: deckIdsSchema,
@@ -175,9 +183,10 @@ export const chromeBridgeCommandSchema = v.variant("type", [
     label: v.pipe(v.string(), v.maxLength(200)),
   }),
   v.object({
-    type: v.literal("moveTabAfter"),
-    deckTabId: deckIdSchema,
-    targetDeckTabId: deckIdSchema,
+    /** Right after another tab or folder of the same list; each id is a tab's or a folder's. */
+    type: v.literal("moveItemAfter"),
+    id: idSchema,
+    targetId: idSchema,
   }),
   v.object({
     type: v.literal("openTab"),

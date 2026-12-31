@@ -278,6 +278,8 @@ export const overlayFolderInfoSchema = v.object({
   spaceName: v.string(),
   parentId: v.optional(v.string()),
   collapsed: v.fallback(v.boolean(), false),
+  /** Chrome Deck: the tab or folder after it in the same list; absent for the last. */
+  beforeId: v.optional(v.string()),
   /** Chrome Deck: false when the folder sits among the normal tabs. */
   pinned: v.optional(v.boolean()),
 });
@@ -576,11 +578,18 @@ export const extensionRequestSchema = v.variant("type", [
     name: v.pipe(v.string(), v.maxLength(120)),
   }),
   v.object({
-    /** Drags a Deck folder to the pinned or normal section, before another folder or last. */
-    type: v.literal("placeDeckFolder"),
-    folderId: v.pipe(v.string(), v.minLength(1)),
+    /**
+     * Drops tabs, or one folder with what is in it, in a list: the pins, the normal
+     * tabs or a folder. Before the tab or folder `beforeId`, else last.
+     */
+    type: v.literal("placeDeckItems"),
+    item: v.union([
+      v.object({ ids: v.pipe(v.array(v.pipe(v.string(), v.minLength(1))), v.minLength(1)) }),
+      v.object({ folderId: v.pipe(v.string(), v.minLength(1)) }),
+    ]),
     pinned: v.boolean(),
-    beforeFolderId: v.optional(v.pipe(v.string(), v.minLength(1))),
+    parentId: v.optional(v.pipe(v.string(), v.minLength(1))),
+    beforeId: v.optional(v.pipe(v.string(), v.minLength(1))),
   }),
   v.object({
     /** Opens or shuts a Deck folder; every window follows. */
@@ -674,6 +683,8 @@ export const extensionRequestSchema = v.variant("type", [
     name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(80)),
     /** Which section the folder sits in (above or below the divider); default pinned. */
     pinned: v.optional(v.boolean()),
+    /** Inside this folder. */
+    parentId: v.optional(v.pipe(v.string(), v.minLength(1))),
   }),
   v.object({
     type: v.literal("renameDeckFolder"),
@@ -871,7 +882,7 @@ export const EXTENSION_REQUEST_TYPES = [
   "reorderDeckTabs",
   "arrangeDeckTabs",
   "toggleDeckFolder",
-  "placeDeckFolder",
+  "placeDeckItems",
   "renameDeckTab",
   "moveDeckTabsToFolder",
   "setDeckTabsPinned",
@@ -1002,7 +1013,7 @@ export type ExtensionSuccessMap = {
   reorderDeckTabs: void;
   arrangeDeckTabs: void;
   toggleDeckFolder: void;
-  placeDeckFolder: void;
+  placeDeckItems: void;
   renameDeckTab: void;
   moveDeckTabsToFolder: void;
   setDeckTabsPinned: void;
@@ -1188,7 +1199,7 @@ export function parseExtensionSuccess<T extends ExtensionRequestType>(
     case "reorderDeckTabs":
     case "arrangeDeckTabs":
     case "toggleDeckFolder":
-    case "placeDeckFolder":
+    case "placeDeckItems":
     case "renameDeckTab":
     case "moveDeckTabsToFolder":
     case "setDeckTabsPinned":

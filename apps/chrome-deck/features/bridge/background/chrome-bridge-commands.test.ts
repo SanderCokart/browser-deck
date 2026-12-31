@@ -272,11 +272,31 @@ describe("executeChromeBridgeCommand", () => {
     });
     const { deps, calls } = fakeDeps(model);
     await executeChromeBridgeCommand(
-      { type: "moveTabAfter", deckTabId: "d-beta", targetDeckTabId: "d-issue" },
+      { type: "moveItemAfter", id: "d-beta", targetId: "d-issue" },
       deps,
     );
-    const reorder = calls.dispatches.find((event) => event.type === "reorder");
-    expect(reorder).toMatchObject({ type: "reorder", deckTabIds: ["d-issue", "d-beta"] });
+    expect(calls.dispatches).toEqual([
+      { type: "place", item: { deckTabIds: ["d-beta"] }, spaceId: "s1", section: "normal" },
+    ]);
+  });
+
+  it("puts a folder in another, and refuses one in itself", async () => {
+    const model = fakeModel();
+    model.state.folders.push({ ...model.state.folders[0]!, id: "f-in", name: "Inner" });
+    const { deps, calls } = fakeDeps(model);
+    await executeChromeBridgeCommand(
+      { type: "moveFolder", folderId: "f-in", spaceId: "s1", parentId: "f1" },
+      deps,
+    );
+    expect(calls.dispatches).toEqual([
+      expect.objectContaining({ type: "place", item: { folderId: "f-in" }, parentId: "f1" }),
+    ]);
+    await expect(
+      executeChromeBridgeCommand(
+        { type: "moveFolder", folderId: "f1", spaceId: "s1", parentId: "f1" },
+        deps,
+      ),
+    ).rejects.toThrow("into itself");
   });
 
   it("creates a tab of its own and files it into the requested folder", async () => {

@@ -251,12 +251,9 @@ describe("TabSidebar", () => {
     });
     expect(root.querySelector(".cd-pin-zone")).toBeNull();
     await dividerEvent(root, "dragover", "above");
-    // No pins yet, so there is no row to draw the line at: the space's name lights up.
-    expect(root.querySelector(".cd-space-name")!.getAttribute("data-drop")).toBe("true");
+    expect(dropLine(root)).toEqual(["after Work"]);
     await dividerEvent(root, "drop", "above");
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["n2"], normal: ["n1"] }),
-    );
+    expect(sent).toContainEqual({ type: "placeDeckItems", item: { ids: ["n2"] }, pinned: true });
   });
 
   it("dragging a pin: dropping below the divider line unpins it", async () => {
@@ -271,9 +268,12 @@ describe("TabSidebar", () => {
     await dividerEvent(root, "dragover", "below");
     expect(dropLine(root)).toEqual(["before Title n1"]);
     await dividerEvent(root, "drop", "below");
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: [], normal: ["p", "n1"] }),
-    );
+    expect(sent).toContainEqual({
+      type: "placeDeckItems",
+      item: { ids: ["p"] },
+      pinned: false,
+      beforeId: "n1",
+    });
   });
 
   it("dropping on the New Tab row (dead space below the line) unpins, by side of the line", async () => {
@@ -299,9 +299,12 @@ describe("TabSidebar", () => {
           new MouseEvent(dragEvent("drop"), { bubbles: true, cancelable: true, clientY: 1 }),
         );
     });
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: [], normal: ["p", "n1"] }),
-    );
+    expect(sent).toContainEqual({
+      type: "placeDeckItems",
+      item: { ids: ["p"] },
+      pinned: false,
+      beforeId: "n1",
+    });
   });
 
   it("dropping on the top of the space name (where essentials would sit) makes the tab an essential", async () => {
@@ -330,9 +333,12 @@ describe("TabSidebar", () => {
     await nameEvent(root, "dragover", "lower");
     expect(root.querySelector(".cd-space-name")!.getAttribute("data-drop")).toBe("true");
     await nameEvent(root, "drop", "lower");
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["n1", "p"], normal: [] }),
-    );
+    expect(sent).toContainEqual({
+      type: "placeDeckItems",
+      item: { ids: ["n1"] },
+      pinned: true,
+      beforeId: "p",
+    });
   });
 
   it("has no divider without unpinned tabs, not even during a drag; New Tab takes its place", async () => {
@@ -352,9 +358,7 @@ describe("TabSidebar", () => {
     expect(dropLine(root)).toEqual(["after New Tab"]);
     expect(dividerEl(root)).toBeNull();
     await drag("drop");
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["q"], normal: ["p"] }),
-    );
+    expect(sent).toContainEqual({ type: "placeDeckItems", item: { ids: ["p"] }, pinned: false });
   });
 
   it("the space bar: a dot or the icon per space, switch on click, + adds one", async () => {
@@ -450,9 +454,7 @@ describe("TabSidebar", () => {
     });
     await showTabs([row("p", { pinned: true }), row("m1")]);
     await dividerEvent(root, "drop", "above");
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["p", "n1"], normal: ["m1"] }),
-    );
+    expect(sent).toContainEqual({ type: "placeDeckItems", item: { ids: ["n1"] }, pinned: true });
   });
 
   it("with no essentials, the slot spans the row and says what it is for", async () => {
@@ -699,9 +701,11 @@ describe("TabSidebar", () => {
         .dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
     await dividerEvent(root, "drop", "below");
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["p1"], normal: ["e", "n1"] }),
-    );
+    expect(sent).toContainEqual({
+      type: "placeDeckItems",
+      item: { ids: ["e", "n1"] },
+      pinned: false,
+    });
   });
 
   it("dragging a picked row drags the whole pick: dropping above the divider pins them all", async () => {
@@ -714,9 +718,11 @@ describe("TabSidebar", () => {
     expect(findRow(root, "n1").getAttribute("data-dragging")).toBe("true");
     expect(findRow(root, "n3").getAttribute("data-dragging")).toBeNull();
     await dividerEvent(root, "drop", "above");
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["n1", "n2"], normal: ["n3"] }),
-    );
+    expect(sent).toContainEqual({
+      type: "placeDeckItems",
+      item: { ids: ["n1", "n2"] },
+      pinned: true,
+    });
   });
 
   it("dragging a picked block onto a folder header files every picked tab there", async () => {
@@ -730,9 +736,12 @@ describe("TabSidebar", () => {
     await act(async () => {
       head.dispatchEvent(new Event(dragEvent("drop"), { bubbles: true, cancelable: true }));
     });
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "moveDeckTabsToFolder", ids: ["p", "n1"], folderId: "f1" }),
-    );
+    expect(sent).toContainEqual({
+      type: "placeDeckItems",
+      item: { ids: ["p", "n1"] },
+      pinned: true,
+      parentId: "f1",
+    });
   });
 
   it("letting go of a picked block on a space icon moves every picked tab there", async () => {
@@ -763,7 +772,7 @@ describe("TabSidebar", () => {
     });
     expect(root.querySelector(".cd-pin-zone")).toBeNull();
     await dividerEvent(root, "dragover", "above");
-    expect(dropLine(root)).toEqual(["after Title p1"]);
+    expect(dropLine(root)).toEqual(["after Work"]);
     await dividerEvent(root, "dragover", "below");
     expect(dropLine(root)).toEqual(["before Title n1"]);
   });
@@ -780,9 +789,12 @@ describe("TabSidebar", () => {
         .dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
     await dividerEvent(root, "drop", "below");
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["p1"], normal: ["e1", "n1"] }),
-    );
+    expect(sent).toContainEqual({
+      type: "placeDeckItems",
+      item: { ids: ["e1"] },
+      pinned: false,
+      beforeId: "n1",
+    });
   });
 
   it("a second essential dragged out after the first still moves, to either area", async () => {
@@ -798,9 +810,7 @@ describe("TabSidebar", () => {
       tile(0).dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
     await dividerEvent(root, "drop", "above");
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: "arrangeDeckTabs", pinned: ["p1", "e1"], normal: ["n1"] }),
-    );
+    expect(sent).toContainEqual({ type: "placeDeckItems", item: { ids: ["e1"] }, pinned: true });
     // As the snapshot then reads: e1 a pin, e2 the only essential left.
     await showTabs([
       row("e2", { essential: true }),
@@ -812,13 +822,12 @@ describe("TabSidebar", () => {
       tile(0).dispatchEvent(new Event(dragEvent("dragstart"), { bubbles: true }));
     });
     await dividerEvent(root, "drop", "below");
-    expect(sent).toContainEqual(
-      expect.objectContaining({
-        type: "arrangeDeckTabs",
-        pinned: ["p1", "e1"],
-        normal: ["e2", "n1"],
-      }),
-    );
+    expect(sent).toContainEqual({
+      type: "placeDeckItems",
+      item: { ids: ["e2"] },
+      pinned: false,
+      beforeId: "n1",
+    });
   });
 
   it("Clear at the divider removes every unpinned tab and leaves pins, folders and essentials", async () => {
@@ -1279,22 +1288,92 @@ describe("TabSidebar", () => {
     );
   });
 
-  it("the orange cursor follows the tab that is active in the browser", async () => {
+  it("the filled row follows the tab that is active in the browser, with no ring until the keys are used", async () => {
     const { root, showTabs } = await mount([
       row("n1"),
       row("n2", { active: true, id: 2 }),
       row("n3"),
     ]);
     expect(findRow(root, "n2").getAttribute("data-active")).toBe("true");
-    expect(findRow(root, "n2").getAttribute("data-cursor")).toBe("true");
     expect(findRow(root, "n1").getAttribute("data-active")).toBeNull();
     expect(findRow(root, "n1").getAttribute("data-cursor")).toBeNull();
 
     await showTabs([row("n1"), row("n2", { id: 2 }), row("n3", { active: true, id: 3 })]);
     expect(findRow(root, "n3").getAttribute("data-active")).toBe("true");
-    expect(findRow(root, "n3").getAttribute("data-cursor")).toBe("true");
     expect(findRow(root, "n2").getAttribute("data-active")).toBeNull();
     expect(findRow(root, "n2").getAttribute("data-cursor")).toBeNull();
+    expect(root.querySelector("[data-cursor]")).toBeNull();
+  });
+
+  describe("folders in folders", () => {
+    const folderA = { id: "a", name: "A", spaceId: "s1", spaceName: "Default", collapsed: false };
+    const folderB = { ...folderA, id: "b", name: "B", parentId: "a", beforeId: "a2" };
+    const tabs = () => [
+      row("a1", { pinned: true, folderId: "a" }),
+      row("b1", { pinned: true, folderId: "b", active: true, id: 7, loaded: true }),
+      row("a2", { pinned: true, folderId: "a" }),
+      row("n1"),
+    ];
+    const shown = (root: HTMLElement) =>
+      [...root.querySelectorAll(".cd-folder-head .cd-title, .cd-title-main")].map(
+        (el) => el.textContent,
+      );
+    const head = (root: HTMLElement, name: string) =>
+      [...root.querySelectorAll<HTMLElement>(".cd-folder-head")].find(
+        (el) => el.textContent === name,
+      )!;
+
+    it("shows a folder between the tabs of the folder it is in", async () => {
+      const { root, showFolders } = await mount(tabs());
+      await showFolders([folderA, folderB]);
+      expect(shown(root)).toEqual(["A", "Title a1", "B", "Title b1", "Title a2", "Title n1"]);
+      expect(head(root, "B").closest(".cd-folder-kids")).not.toBeNull();
+    });
+
+    it("a shut folder keeps the tab on screen, and the ones that were, until they are unloaded", async () => {
+      const { root, sent, showFolders, showTabs } = await mount(tabs());
+      await showFolders([{ ...folderA, collapsed: true }, folderB]);
+      expect(shown(root)).toEqual(["A", "Title b1", "Title n1"]);
+      expect(head(root, "A").querySelector("[data-active]")).not.toBeNull();
+
+      const [a1, b1, a2, n1] = tabs();
+      await showTabs([a1!, { ...b1!, active: false }, a2!, { ...n1!, active: true, id: 8 }]);
+      expect(shown(root)).toEqual(["A", "Title b1", "Title n1"]);
+
+      await act(async () => {
+        head(root, "A").querySelector<HTMLElement>(".cd-close")!.click();
+      });
+      expect(sent).toContainEqual({ type: "sleepTabs", tabIds: [7] });
+      await showTabs([a1!, { ...b1!, active: false, id: null, loaded: false }, a2!, n1!]);
+      expect(shown(root)).toEqual(["A", "Title n1"]);
+      expect(head(root, "A").querySelector(".cd-close")).toBeNull();
+    });
+
+    it("New subfolder makes a folder inside the folder", async () => {
+      const { root, sent, showFolders } = await mount(tabs());
+      await showFolders([folderA, folderB]);
+      await act(async () => {
+        head(root, "A").dispatchEvent(
+          new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+        );
+      });
+      await act(async () => {
+        [...root.querySelectorAll<HTMLElement>("[role='menu'] button")]
+          .find((button) => button.textContent?.includes("New subfolder"))!
+          .click();
+      });
+      const input = root.querySelector<HTMLInputElement>(".zs-dialog-field")!;
+      await act(async () => {
+        input.value = "Deep";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => {
+        input
+          .closest("form")!
+          .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      });
+      expect(sent).toContainEqual({ type: "createDeckFolder", name: "Deep", parentId: "a" });
+    });
   });
 
   it("arrow keys move the cursor row and Enter opens it plainly", async () => {

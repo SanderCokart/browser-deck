@@ -392,6 +392,44 @@ try {
     }
   });
 
+  await check("folders nest between tabs, move and delete with what is in them", async () => {
+    const url = (name) => `https://example.com/${name}`;
+    const { results } = await callTool("chrome_apply_patch", {
+      nodes: [
+        {
+          type: "folder",
+          name: "Outer",
+          children: [
+            { type: "tab", name: "First", url: url("first") },
+            {
+              type: "folder",
+              name: "Inner",
+              children: [{ type: "tab", name: "Deep", url: url("deep") }],
+            },
+            { type: "tab", name: "Last", url: url("last") },
+          ],
+        },
+      ],
+    });
+    const [outer, first, inner, , last] = results.map((result) => result.id);
+    const folder = async (id) =>
+      (await callTool("chrome_list_folders")).find((row) => row.id === id);
+    const between = await folder(inner);
+    if (between?.path !== "Outer / Inner" || between.beforeId !== last) {
+      throw new Error(`not between the tabs: ${JSON.stringify({ between, results })}`);
+    }
+    await callTool("chrome_move_tab", { id: inner, targetId: last });
+    if ((await folder(inner))?.beforeId) throw new Error("the folder did not go last");
+    await callTool("chrome_move_tab", { id: last, targetId: first });
+    await callTool("chrome_delete_folder", { folderIds: [outer] });
+    if (await folder(inner)) throw new Error("the inner folder outlived the outer one");
+    const { tabs, ...rest } = await callTool("chrome_list_tabs", {
+      fields: "titles",
+      groupBy: "none",
+    });
+    if (JSON.stringify(tabs ?? rest).includes("Deep")) throw new Error("its tab is still there");
+  });
+
   await check("chrome custom todos add, list and delete", async () => {
     const created = await callTool("chrome_add_custom_todo", { title: "Call Sam", when: "20m" });
     if (!created?.id || !created?.endAt) {

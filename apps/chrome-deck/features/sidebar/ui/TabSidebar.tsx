@@ -14,7 +14,22 @@ import { TabContextMenu } from "@browser-deck/deck/features/search/ui/components
 import { TextPromptDialog } from "@browser-deck/deck/features/search/ui/components/TextPromptDialog";
 import { useClampedPosition } from "@browser-deck/deck/features/search/ui/hooks/useClampedPosition";
 import { useResolvedTheme } from "@browser-deck/ui/theme";
-import { rowLabels, rowTitle, sidebarSections, type SidebarFolder } from "../model/sections";
+import { rowLabels, rowTitle } from "../model/labels";
+import {
+  foldersIn,
+  itemId,
+  sidebarTree,
+  tabsIn,
+  type SidebarFolder,
+  type SidebarItem,
+} from "../model/tree";
+import {
+  folderTarget,
+  treeDropMark,
+  treeDropRequests,
+  type Dragged,
+  type DropTarget,
+} from "../model/tree-drop";
 import {
   clickListItem,
   emptyListSelection,
@@ -25,16 +40,7 @@ import {
 } from "@browser-deck/deck/features/search/model/list-multi-select";
 import { useDisplaySettings } from "@browser-deck/deck/features/search/ui/hooks/useDisplaySettings";
 import { bookmarkTabs } from "@browser-deck/deck/features/search/model/bookmark-tabs";
-import {
-  dropMark,
-  dropPlan,
-  dropRequests,
-  essentialColumns,
-  MAX_ESSENTIALS,
-  sameDropTarget,
-  type Dragged,
-  type DropTarget,
-} from "@browser-deck/deck/features/tab-list/model/drop";
+import { essentialColumns, MAX_ESSENTIALS } from "@browser-deck/deck/features/tab-list/model/drop";
 import { useRowGlide } from "@browser-deck/deck/features/tab-list/ui/useRowGlide";
 import { DeckIcon } from "@browser-deck/deck/features/icons/ui/DeckIcon";
 import { frameStyle } from "@browser-deck/deck/features/spaces/model/frame-style";
@@ -42,6 +48,7 @@ import { useSpaceLook } from "@browser-deck/deck/features/spaces/ui/useSpaceLook
 import { IconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { NewSpaceDialog } from "@browser-deck/deck/features/spaces/ui/NewSpaceDialog";
 import { SpaceMenu } from "@browser-deck/deck/features/spaces/ui/SpaceMenu";
+import { MAX_FOLDER_DEPTH } from "@/features/deck-state/model/order";
 import { chromeFaviconUrl } from "@/features/deck-state/background/snapshot";
 import { TimerCountdown } from "@browser-deck/deck/features/timers/ui/TimerCountdown";
 import {
@@ -60,6 +67,12 @@ import {
 
 /** How long a dragged tab rests on a space icon before the sidebar goes there. */
 export const SPACE_HOVER_MS = 500;
+
+/** How long a folder's rows take to slide shut (`sidebar.css`). */
+const FOLDER_SLIDE_MS = 200;
+
+const sameDropTarget = (a: DropTarget | null, b: DropTarget) =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 const warn = (what: string) => (error: unknown) => console.warn(`[chrome-deck] ${what}`, error);
 
@@ -91,7 +104,14 @@ type Menu =
 type Prompt =
   | { kind: "pinnedUrl"; tab: TabInfo; value: string }
   | { kind: "renameTab"; tab: TabInfo; value: string }
-  | { kind: "newFolder"; tab?: TabInfo; tabs?: readonly TabInfo[]; pinned?: boolean; value: string }
+  | {
+      kind: "newFolder";
+      tab?: TabInfo;
+      tabs?: readonly TabInfo[];
+      pinned?: boolean;
+      parentId?: string;
+      value: string;
+    }
   | { kind: "bookmarkFolder"; tabs: readonly TabInfo[]; value: string }
   | { kind: "renameFolder"; folder: OverlayFolderInfo; value: string }
   | { kind: "newSpace" };
@@ -148,6 +168,8 @@ export function TabSidebar() {
   const [picksBySpace, setPicksBySpace] = useState<Record<string, ListSelection<string>>>({});
   /** The row the arrow keys sit on (Enter opens it plainly). */
   const [cursorId, setCursorId] = useState<string | null>(null);
+  /** The ring around that row only shows while the keys are used; Zen has none. */
+  const [cursorShown, setCursorShown] = useState(false);
   const [over, setOver] = useState<DropTarget | null>(null);
   /** The space icon a tab is dragged over; held there, the sidebar switches to it. */
   const [overSpace, setOverSpace] = useState<string | null>(null);
@@ -200,7 +222,24 @@ export function TabSidebar() {
     };
   }, [menu]);
 
-  const sections = sidebarSections(tabs, folders);
+  const sections = sidebarTree(tabs, folders);
+  /**
+   * What stays in view under a shut folder, as in Zen: the tab on screen, and the
+   * ones that were since it was shut, until they are unloaded or it is opened.
+   */
+  const keptInView = useRef<ReadonlySet<string>>(new Set());
+  const shownWhenShut = (entry: SidebarFolder): TabInfo[] =>
+    tabsIn(entry.items).filter(
+      (tab) => tab.active || (tab.loaded !== false && keptInView.current.has(tabListId(tab))),
+    );
+  const allFolders = [...foldersIn(sections.pinned), ...foldersIn(sections.normal)];
+  useEffect(() => {
+    keptInView.current = new Set(
+      allFolders
+        .filter((entry) => entry.folder.collapsed)
+        .flatMap((entry) => shownWhenShut(entry).map(tabListId)),
+    );
+  });
   const activeSpace = spaces.find((space) => space.isActive);
 
   /** The shown space's pick (ids pruned to tabs that still exist; a shut folder's picks stay). */
@@ -223,33 +262,26 @@ export function TabSidebar() {
   const clearPick = useCallback(() => setSelection(emptyListSelection<string>()), [setSelection]);
 
   /** Visible rows in display order, for Shift-click ranges (a shut folder shows its active tab). */
+  const visibleTabs = (items: readonly SidebarItem[]): TabInfo[] =>
+    items.flatMap((item) => {
+      if (item.kind === "tab") return [item.tab];
+      return item.folder.collapsed ? shownWhenShut(item) : visibleTabs(item.items);
+    });
   const orderedPickIds = [
-    ...sections.essentials.map(tabListId),
-    ...sections.pinned.map(tabListId),
-    ...sections.pinnedFolders.flatMap(({ folder, tabs: inFolder }) =>
-      (folder.collapsed ? inFolder.filter((tab) => tab.active) : inFolder).map(tabListId),
-    ),
-    ...sections.normalFolders.flatMap(({ folder, tabs: inFolder }) =>
-      (folder.collapsed ? inFolder.filter((tab) => tab.active) : inFolder).map(tabListId),
-    ),
-    ...sections.normal.map(tabListId),
-  ];
+    ...sections.essentials,
+    ...visibleTabs(sections.pinned),
+    ...visibleTabs(sections.normal),
+  ].map(tabListId);
   const tabsInFolder = (folderId: string): TabInfo[] =>
-    [...sections.pinnedFolders, ...sections.normalFolders].find(
-      (entry) => entry.folder.id === folderId,
-    )?.tabs ?? [];
+    tabsIn(allFolders.find((entry) => entry.folder.id === folderId)?.items ?? []);
   /**
    * Picked tabs in list order, including picks inside a shut folder: they
    * stay picked (unseen) and still count for bulk actions and drags.
    */
   const tabsForIds = (picked: ReadonlySet<string>): TabInfo[] =>
-    [
-      ...sections.essentials,
-      ...sections.pinned,
-      ...sections.pinnedFolders.flatMap((entry) => entry.tabs),
-      ...sections.normalFolders.flatMap((entry) => entry.tabs),
-      ...sections.normal,
-    ].filter((tab) => picked.has(tabListId(tab)));
+    [...sections.essentials, ...tabsIn(sections.pinned), ...tabsIn(sections.normal)].filter((tab) =>
+      picked.has(tabListId(tab)),
+    );
   /** The tab on screen: always picked, and where an unanchored Shift-click ranges from. */
   const activeTab = tabs.find((tab) => tab.active);
   const activePickId = activeTab ? tabListId(activeTab) : undefined;
@@ -329,6 +361,7 @@ export function TabSidebar() {
         const next = Math.min(Math.max(start + dir, 0), orderedPickIds.length - 1);
         const id = orderedPickIds[next]!;
         setCursorId(id);
+        setCursorShown(true);
         const el = document.querySelector(`[data-pick-id="${CSS.escape(id)}"]`);
         if (el && typeof el.scrollIntoView === "function") {
           el.scrollIntoView({ block: "nearest" });
@@ -366,6 +399,7 @@ export function TabSidebar() {
    */
   const rowClick = (tab: TabInfo) => (event: MouseEvent) => {
     const id = tabListId(tab);
+    setCursorShown(false);
     const result = clickListItem(
       orderedPickIds,
       id,
@@ -439,8 +473,7 @@ export function TabSidebar() {
     setSelection({ ids: new Set(orderedPickIds), anchor: orderedPickIds[0] ?? null });
 
   const place = (what: Dragged, target: DropTarget) => {
-    const plan = dropPlan(sections, what, target);
-    for (const request of plan ? dropRequests(plan) : []) {
+    for (const request of treeDropRequests(sections, what, target)) {
       void sendExtensionMessage(request).catch(warn("could not move it"));
     }
   };
@@ -536,7 +569,7 @@ export function TabSidebar() {
    * never the divider.
    */
   const listRef = useRef<HTMLDivElement>(null);
-  useRowGlide(listRef, "li.cd-row", (row) => row.dataset.pickId);
+  useRowGlide(listRef, "li.cd-row, .cd-folder-head", (row) => row.dataset.glideId);
   const dividerRef = useRef<HTMLDivElement>(null);
   const newTabRef = useRef<HTMLButtonElement>(null);
   const spaceNameRef = useRef<HTMLDivElement>(null);
@@ -546,13 +579,10 @@ export function TabSidebar() {
   };
   const sideOfDivider = (event: DragEvent): DropTarget =>
     isAboveBoundary(event.clientY) ? { kind: "pinnedEnd" } : { kind: "normalStart" };
-  const mark = dragging && over ? dropMark(sections, dragging, over) : undefined;
+  const mark = dragging && over ? treeDropMark(sections, dragging, over) : undefined;
 
   /** Zen's Clear at the divider: every normal tab below the line, folders included. */
-  const clearIds = [
-    ...sections.normalFolders.flatMap(({ tabs: inFolder }) => inFolder),
-    ...sections.normal,
-  ].flatMap((tab) => (tab.domId ? [tab.domId] : []));
+  const clearIds = tabsIn(sections.normal).flatMap((tab) => (tab.domId ? [tab.domId] : []));
   const clearNormals = () => {
     if (clearIds.length === 0) return;
     const noun = clearIds.length === 1 ? "tab" : "tabs";
@@ -646,22 +676,19 @@ export function TabSidebar() {
     onDragEnd: endDrag,
   });
 
-  /** A row takes a drop above itself on its upper half, below on its lower half. */
-  const rowDropProps = (id: string) => {
-    const half = (event: DragEvent): DropTarget => {
+  /** Asks for the target again at every step: it depends on where in the row the pointer is. */
+  const dropPropsAt = (targetAt: (part: number) => DropTarget) => {
+    const target = (event: DragEvent) => {
       const box = (event.currentTarget as Element).getBoundingClientRect();
-      return event.clientY > box.top + box.height / 2
-        ? { kind: "after", id }
-        : { kind: "before", id };
+      return targetAt((event.clientY - box.top) / box.height);
     };
     return {
-      onDragOver: (event: DragEvent) => dropProps(half(event)).onDragOver(event),
-      onDrop: (event: DragEvent) => dropProps(half(event)).onDrop(event),
+      onDragOver: (event: DragEvent) => dropProps(target(event)).onDragOver(event),
+      onDrop: (event: DragEvent) => dropProps(target(event)).onDrop(event),
     };
   };
-
-  const rowDropMark = (id: string) =>
-    mark?.at === "row" && mark.id === id ? mark.edge : undefined;
+  const itemDropMark = (id: string) =>
+    mark?.at === "item" && mark.id === id ? mark.edge : undefined;
 
   const row = (tab: TabInfo) => {
     const id = tab.domId ?? `chrome:${tab.id}`;
@@ -674,12 +701,13 @@ export function TabSidebar() {
         key={id}
         class="cd-row"
         data-pick-id={tabListId(tab)}
-        data-cursor={cursorId === tabListId(tab) || undefined}
+        data-glide-id={tabListId(tab)}
+        data-cursor={(cursorShown && cursorId === tabListId(tab)) || undefined}
         data-active={tab.active || undefined}
         data-picked={selection.ids.has(tabListId(tab)) || undefined}
         data-unloaded={!loaded || undefined}
         data-named={labels.hover ? "" : undefined}
-        data-drop={rowDropMark(id)}
+        data-drop={itemDropMark(id)}
         data-dragging={isDraggingTab(tab.domId) || undefined}
         title={tab.url}
         onClick={rowClick(tab)}
@@ -688,7 +716,7 @@ export function TabSidebar() {
         }}
         onContextMenu={tabMenu(tab)}
         {...dragProps(tab.domId ? { kind: "tab", id: tab.domId } : undefined, tab.url)}
-        {...rowDropProps(id)}
+        {...dropPropsAt((part) => ({ kind: part > 0.5 ? "after" : "before", id }))}
       >
         <Favicon tab={tab} />
         <span class="cd-title">
@@ -721,19 +749,31 @@ export function TabSidebar() {
     );
   };
 
-  const folderBlock = ({ folder, tabs: inFolder }: SidebarFolder) => {
-    const shown = folder.collapsed ? inFolder.filter((tab) => tab.active) : inFolder;
-    const target: DropTarget = { kind: "folder", folderId: folder.id };
+  const unload = (picked: readonly TabInfo[]) => {
+    const keys = tabKeys(picked.filter(isLoadedTab));
+    if (keys.length === 0) return;
+    void sendExtensionMessage({ type: "sleepTabs", ...splitTabKeys(keys) }).catch(
+      warn("could not unload the folder's tabs"),
+    );
+  };
+
+  const items = (list: readonly SidebarItem[]) =>
+    list.map((item) => (item.kind === "tab" ? row(item.tab) : folderBlock(item)));
+
+  const folderBlock = (entry: SidebarFolder): ComponentChildren => {
+    const { folder } = entry;
+    const kept = folder.collapsed ? shownWhenShut(entry) : [];
     return (
       <li
         key={folder.id}
         class="cd-folder"
         data-open={!folder.collapsed || undefined}
         data-dragging={(dragging?.kind === "folder" && dragging.id === folder.id) || undefined}
-        data-drop={mark?.at === "folder" && mark.id === folder.id ? mark.edge : undefined}
+        data-drop={itemDropMark(itemId(entry))}
       >
         <div
           class="cd-folder-head"
+          data-glide-id={folder.id}
           data-drop-into={(mark?.at === "into" && mark.id === folder.id) || undefined}
           onClick={() =>
             void sendExtensionMessage({ type: "toggleDeckFolder", folderId: folder.id }).catch(
@@ -745,15 +785,27 @@ export function TabSidebar() {
             setMenu({ kind: "folder", folder, x: event.clientX, y: event.clientY });
           }}
           {...dragProps({ kind: "folder", id: folder.id }, folder.name)}
-          {...dropProps(target)}
+          {...dropPropsAt((part) => folderTarget(entry, part))}
         >
-          <FolderIcon open={!folder.collapsed} />
+          <FolderIcon open={!folder.collapsed} active={kept.length > 0} />
           <span class="cd-title">{folder.name}</span>
-          {folder.collapsed && inFolder.length > 0 && (
-            <span class="cd-count">{inFolder.length}</span>
+          {kept.length > 0 && (
+            <button
+              type="button"
+              class="cd-close"
+              aria-label="Unload the folder's tabs"
+              title="Unload the folder's tabs"
+              onClick={(event) => {
+                event.stopPropagation();
+                unload(tabsIn(entry.items));
+              }}
+            >
+              <UnloadIcon />
+            </button>
           )}
         </div>
-        {shown.length > 0 && <ul class="cd-list cd-folder-kids">{shown.map(row)}</ul>}
+        {kept.length > 0 && <ul class="cd-list cd-folder-kids">{kept.map(row)}</ul>}
+        <FolderPanel open={!folder.collapsed}>{() => items(entry.items)}</FolderPanel>
       </li>
     );
   };
@@ -818,7 +870,7 @@ export function TabSidebar() {
                   key={tab.domId ?? tab.id}
                   class="cd-essential"
                   data-pick-id={tabListId(tab)}
-                  data-cursor={cursorId === tabListId(tab) || undefined}
+                  data-cursor={(cursorShown && cursorId === tabListId(tab)) || undefined}
                   data-active={tab.active || undefined}
                   data-picked={selection.ids.has(tabListId(tab)) || undefined}
                   data-unloaded={tab.loaded === false || undefined}
@@ -862,13 +914,15 @@ export function TabSidebar() {
             class="cd-space-name"
             data-drop={mark?.at === "name" || undefined}
           >
-            {activeSpace.name || "Space"}
+            {activeSpace.icon && (
+              <DeckIcon icon={activeSpace.icon} class="block size-[16px]" emojiAsDrawing />
+            )}
+            <span class="cd-title">{activeSpace.name || "Space"}</span>
           </div>
         )}
 
         <ul class="cd-list cd-pinned" {...dropProps({ kind: "pinnedEnd" })}>
-          {sections.pinned.map(row)}
-          {sections.pinnedFolders.map(folderBlock)}
+          {items(sections.pinned)}
         </ul>
 
         {/* Zen's divider with Clear on it: everything below the line goes, pins and
@@ -909,8 +963,7 @@ export function TabSidebar() {
         </button>
 
         <ul class="cd-list cd-normal" {...dropProps({ kind: "normalEnd" })}>
-          {sections.normalFolders.map(folderBlock)}
-          {sections.normal.map(row)}
+          {items(sections.normal)}
         </ul>
         {/* The empty space below the list takes drops too. */}
         <div class="cd-tail" {...dropProps({ kind: "normalEnd" })} />
@@ -1168,9 +1221,7 @@ export function TabSidebar() {
             setMenu(null);
             if (!tab.domId) return;
             // Out of the folder, staying in the folder's section.
-            const inPinned = sections.pinnedFolders.some(
-              (entry) => entry.folder.id === tab.folderId,
-            );
+            const inPinned = folders.find((row) => row.id === tab.folderId)?.pinned !== false;
             place({ kind: "tab", id: tab.domId }, { kind: inPinned ? "pinnedEnd" : "normalStart" });
           }}
           onCreateFolder={() => {
@@ -1200,6 +1251,11 @@ export function TabSidebar() {
           tabs={tabsInFolder(menu.folder.id)}
           onDone={() => setMenu(null)}
           onRename={(folder) => setPrompt({ kind: "renameFolder", folder, value: folder.name })}
+          onNewSubfolder={
+            folderDepth(folders, menu.folder.id) < MAX_FOLDER_DEPTH
+              ? (folder) => setPrompt({ kind: "newFolder", parentId: folder.id, value: "" })
+              : undefined
+          }
           onMove={(folder) =>
             place(
               { kind: "folder", id: folder.id },
@@ -1212,13 +1268,7 @@ export function TabSidebar() {
               anchor: picked[0] ? tabListId(picked[0]) : null,
             });
           }}
-          onUnloadAll={(picked) => {
-            const keys = tabKeys(picked.filter(isLoadedTab));
-            if (keys.length === 0) return;
-            void sendExtensionMessage({ type: "sleepTabs", ...splitTabKeys(keys) }).catch(
-              warn("could not unload the folder's tabs"),
-            );
-          }}
+          onUnloadAll={unload}
           onDeleteAll={(picked) => {
             const ids = picked.flatMap((tab) => (tab.domId ? [tab.domId] : []));
             if (ids.length === 0) return;
@@ -1322,6 +1372,7 @@ export function TabSidebar() {
               type: "createDeckFolder",
               name,
               ...(current.pinned != null ? { pinned: current.pinned } : {}),
+              ...(current.parentId ? { parentId: current.parentId } : {}),
             })
               .then((created) => {
                 // A picked set (or the one tab) goes straight into the new folder.
@@ -1478,6 +1529,7 @@ function FolderMenu({
   tabs,
   onDone,
   onRename,
+  onNewSubfolder,
   onMove,
   onSelectAll,
   onUnloadAll,
@@ -1487,6 +1539,8 @@ function FolderMenu({
   tabs: readonly TabInfo[];
   onDone: () => void;
   onRename: (folder: OverlayFolderInfo) => void;
+  /** Absent for a folder as deep as they go. */
+  onNewSubfolder?: ((folder: OverlayFolderInfo) => void) | undefined;
   onMove: (folder: OverlayFolderInfo) => void;
   onSelectAll: (tabs: readonly TabInfo[]) => void;
   onUnloadAll: (tabs: readonly TabInfo[]) => void;
@@ -1512,6 +1566,13 @@ function FolderMenu({
         onClick={act(() => onRename(folder))}
       >
         Rename
+      </MenuButton>
+      <MenuButton
+        icon={<path d="M3 6h6l2 2h10v10H3zM12 11v5M9.5 13.5h5" />}
+        disabled={!onNewSubfolder}
+        onClick={act(() => onNewSubfolder?.(folder))}
+      >
+        New subfolder
       </MenuButton>
       <MenuButton
         icon={<path d="M12 17v5M9 10V4h6v6l2 3H7l2-3z" />}
@@ -1552,7 +1613,8 @@ function FolderMenu({
       <MenuButton
         icon={<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />}
         onClick={act(() => {
-          if (!window.confirm(`Delete folder “${folder.name}”? Its tabs are closed too.`)) return;
+          if (!window.confirm(`Delete folder “${folder.name}”? Everything in it is closed too.`))
+            return;
           return sendExtensionMessage({ type: "deleteDeckFolder", id: folder.id });
         })}
       >
@@ -1651,10 +1713,65 @@ function StarIcon() {
   );
 }
 
-function FolderIcon({ open }: { open: boolean }) {
+/** Rows slide out of the header and back in. Shut, they are not on the page. */
+function FolderPanel({ open, children }: { open: boolean; children: () => ComponentChildren }) {
+  const [present, setPresent] = useState(open);
+  // Kept through the slide: Deck's list no longer has to be asked for them.
+  const [slid, setSlid] = useState(open);
+  useEffect(() => {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (open) {
+      setPresent(true);
+      if (still) setSlid(true);
+      else requestAnimationFrame(() => requestAnimationFrame(() => setSlid(true)));
+      return;
+    }
+    setSlid(false);
+    if (still) {
+      setPresent(false);
+      return;
+    }
+    const timer = setTimeout(() => setPresent(false), FOLDER_SLIDE_MS);
+    return () => clearTimeout(timer);
+  }, [open]);
+  if (!open && !present) return null;
   return (
-    <svg class="cd-favicon" viewBox="0 0 24 24" aria-hidden="true">
-      {open ? <path d="M3 7h6l2 2h10v9H3zM3 11h18" /> : <path d="M3 6h6l2 2h10v10H3z" />}
+    <div class="cd-folder-panel" data-open={(open && slid) || undefined}>
+      <ul class="cd-list cd-folder-kids" inert={!open}>
+        {children()}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * A folder of two sheets that tilt apart when it opens. Three dots stand for a tab
+ * that is still in view while the folder is shut.
+ */
+function FolderIcon({ open, active }: { open: boolean; active: boolean }) {
+  return (
+    <svg
+      class="cd-folder-icon"
+      viewBox="0 0 28 28"
+      data-open={open || undefined}
+      data-active={(active && !open) || undefined}
+      aria-hidden="true"
+    >
+      <path
+        class="cd-folder-back"
+        d="M6 9.5A3 3 0 0 1 9 6.5h3.2a2 2 0 0 1 1.3.5l1 .9a2 2 0 0 0 1.3.5H19a3 3 0 0 1 3 3V19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z"
+      />
+      <rect class="cd-folder-front" x="6" y="10.5" width="16" height="11.5" rx="2.5" />
+      <g class="cd-folder-dots">
+        <circle cx="10.25" cy="16.25" r="1.2" />
+        <circle cx="14" cy="16.25" r="1.2" />
+        <circle cx="17.750" cy="16.25" r="1.2" />
+      </g>
     </svg>
   );
+}
+
+function folderDepth(folders: readonly OverlayFolderInfo[], id: string | undefined): number {
+  const folder = folders.find((row) => row.id === id);
+  return folder ? 1 + folderDepth(folders, folder.parentId) : 0;
 }

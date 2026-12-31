@@ -1,5 +1,7 @@
 /* Chrome Deck's side panel: Deck's tab list, Zen-style. Plain CSS (Tailwind
-   does not scan this app), on the design system's tokens. */
+   does not scan this app), on the design system's tokens. Sizes, spacing and
+   motion are Zen's own (its `zen-folders.css` and `zen-tabs.css`): rows of 36px, 4px
+   apart, and 14px in for every folder. */
 .cd-sidebar {
   display: flex;
   height: 100%;
@@ -7,9 +9,27 @@
   /* The texture is the space's own. */
   background: var(--zs-texture, none) var(--zs-chassis);
   color: var(--zs-ink-1);
-  font-family: var(--font-sans, Inter, system-ui, sans-serif);
-  font-size: 13px;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  /* What Zen derives folders and the insertion line from: its primary colour, a dark
+     navy. */
+  --cd-primary: rgb(0 40 77);
+  /* Zen tints with the text colour, so rows fit any background. */
+  --cd-hover: color-mix(in srgb, currentColor 5%, transparent);
+  --cd-selected: color-mix(in srgb, currentColor 11%, transparent);
+  --cd-line: color-mix(in srgb, var(--cd-primary) 50%, rgb(255 255 255 / 95%));
+  --cd-folder-stroke: color-mix(in srgb, var(--cd-primary) 15%, #ebebeb);
+  --cd-folder-back: color-mix(in srgb, var(--cd-primary) 60%, #c1c1c1);
+  --cd-folder-front: color-mix(in srgb, var(--cd-primary), black 40%);
   user-select: none;
+}
+
+.cd-sidebar[data-theme="light"] {
+  --cd-selected: rgb(255 255 255 / 74%);
+  --cd-line: color-mix(in srgb, var(--cd-primary) 50%, rgb(0 0 0 / 85%));
+  --cd-folder-stroke: color-mix(in srgb, var(--cd-primary) 50%, black);
+  --cd-folder-back: color-mix(in srgb, var(--cd-primary) 60%, gray);
+  --cd-folder-front: color-mix(in srgb, var(--cd-primary), white 70%);
 }
 
 .cd-scroll {
@@ -17,7 +37,8 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 8px 6px;
 }
@@ -25,7 +46,7 @@
 .cd-list {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -35,10 +56,11 @@
   position: relative;
   display: flex;
   min-width: 0;
-  height: 32px;
+  height: 36px;
+  flex: none;
   align-items: center;
-  gap: 8px;
-  padding: 0 6px 0 8px;
+  gap: 10px;
+  padding: 0 7px 0 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -49,7 +71,7 @@
 }
 
 .cd-row:hover {
-  background: var(--zs-card);
+  background: var(--cd-hover);
 }
 
 .cd-row[data-lifted] {
@@ -57,10 +79,12 @@
   box-shadow: 0 1px 2px var(--zs-shadow, rgb(0 0 0 / 20%));
 }
 
-/* The tab on screen in the browser: the same orange ring Alt+F uses. */
+/* The tab on screen in the browser: filled, as in Zen. */
 .cd-row[data-active],
+.cd-row[data-active]:hover,
 .cd-essential[data-active] {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--zs-red) 55%, transparent);
+  background: var(--cd-selected);
+  box-shadow: 0 1px 1.5px rgb(0 0 0 / 12%);
 }
 
 .cd-essential[data-lifted] {
@@ -86,19 +110,13 @@ li.cd-row:active,
   }
 }
 
-/* Ctrl/Shift-picked for a bulk action (right-click menu), as the Alt+F list rings them. */
+/* Ctrl/Shift-picked for a bulk action (right-click menu): filled like the tab on screen (Zen). */
 .cd-row[data-picked] {
-  background: var(--zs-card-hi);
-  box-shadow: inset 0 0 0 2px var(--zs-ink-2);
+  background: var(--cd-selected);
 }
 
 .cd-essential[data-picked] {
   box-shadow: inset 0 0 0 2px var(--zs-ink-2);
-}
-
-.cd-row[data-active][data-picked],
-.cd-essential[data-active][data-picked] {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--zs-red) 55%, transparent);
 }
 
 /* The arrow-key cursor row, in the accent colour so it reads apart from a pick. */
@@ -116,49 +134,45 @@ li.cd-row:active,
   opacity: 0.55;
 }
 
-/* Where the dragged thing will land: Zen's insertion line, always between two
-   rows, in the accent colour with a dot at the left end. The dragged row itself
-   stays as it was. */
-.cd-row[data-drop]::before,
-.cd-folder[data-drop]::before {
+/* Where the dragged thing will land: Zen's insertion line, in the gap between two
+   rows, with a ring at its left end. It starts where the row does, so it is as deep
+   as the place it stands for. The dragged row itself stays as it was. */
+[data-drop="before"]:is(.cd-row, .cd-folder)::before,
+[data-drop="after"]:is(.cd-row, .cd-folder)::before {
   position: absolute;
-  z-index: 1;
-  top: -2px;
-  right: 0;
-  left: 0;
+  z-index: 2;
+  top: -3px;
+  right: 2px;
+  left: 10px;
   height: 2px;
-  border-radius: 1px;
-  background: var(--zs-red);
+  background: var(--cd-line);
   content: "";
   pointer-events: none;
 }
 
-.cd-row[data-drop]::after,
-.cd-folder[data-drop]::after {
+[data-drop="before"]:is(.cd-row, .cd-folder)::after,
+[data-drop="after"]:is(.cd-row, .cd-folder)::after {
   position: absolute;
-  z-index: 1;
-  top: -5px;
-  left: -4px;
+  z-index: 2;
+  top: -6px;
+  left: 2px;
   width: 8px;
   height: 8px;
   box-sizing: border-box;
-  border: 2px solid var(--zs-red);
+  border: 2px solid var(--cd-line);
   border-radius: 50%;
-  background: var(--zs-chassis);
   content: "";
   pointer-events: none;
 }
 
-.cd-row[data-drop="after"]::before,
-.cd-folder[data-drop="after"]::before {
+[data-drop="after"]:is(.cd-row, .cd-folder)::before {
   top: auto;
-  bottom: -2px;
+  bottom: -3px;
 }
 
-.cd-row[data-drop="after"]::after,
-.cd-folder[data-drop="after"]::after {
+[data-drop="after"]:is(.cd-row, .cd-folder)::after {
   top: auto;
-  bottom: -5px;
+  bottom: -6px;
 }
 
 .cd-folder {
@@ -197,8 +211,8 @@ li.cd-row:active,
 
 .cd-close {
   display: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -218,12 +232,13 @@ li.cd-row:active,
   stroke-width: 2;
 }
 
-.cd-row:hover .cd-close {
+.cd-row:hover .cd-close,
+.cd-folder-head:hover .cd-close {
   display: inline-flex;
 }
 
 .cd-close:hover {
-  background: var(--zs-card-hi);
+  background: var(--cd-selected);
   color: var(--zs-ink-1);
 }
 
@@ -240,77 +255,160 @@ li.cd-row:active,
 
 .cd-essential {
   display: flex;
-  height: 44px;
+  height: 46px;
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: var(--zs-card);
+  background: var(--cd-hover);
 }
 
 .cd-essential:hover {
-  background: var(--zs-card-hi);
+  background: var(--cd-selected);
 }
 
 .cd-space-name {
   display: flex;
-  height: 30px;
+  height: 36px;
   flex: none;
   align-items: center;
+  gap: 10px;
   padding: 0 8px;
   border-radius: 8px;
-  color: var(--zs-ink-2);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 /* First among the pins: the name lights up instead of a line above the list. */
 .cd-space-name[data-drop] {
-  background: color-mix(in srgb, var(--zs-red) 28%, transparent);
-  color: var(--zs-ink-1);
+  background: var(--cd-primary);
+  color: #fff;
 }
 
 .cd-folder-head {
   position: relative;
+  z-index: 0;
   display: flex;
-  height: 30px;
+  height: 36px;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px;
+  gap: 4px;
+  padding: 0 7px 0 2px;
   border-radius: 8px;
-  color: var(--zs-ink-2);
+  font-weight: 600;
+  cursor: default;
 }
 
 .cd-folder-head:hover {
-  background: var(--zs-card);
+  background: var(--cd-hover);
 }
 
+/* Into the folder: the whole width of the sidebar lights up, however deep it is. */
 .cd-folder-head[data-drop-into] {
-  background: var(--zs-card-hi);
-  box-shadow: inset 0 0 0 1px var(--zs-ink-2);
+  background: none;
+  color: #fff;
+}
+
+.cd-folder-head[data-drop-into]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -100vw;
+  background: var(--cd-primary);
+  content: "";
+  pointer-events: none;
 }
 
 .cd-folder-kids {
-  padding-left: 14px;
+  padding: 4px 0 0 14px;
 }
 
-.cd-count {
-  color: var(--zs-ink-3, var(--zs-ink-2));
-  font-size: 11px;
+/* The insertion line and its ring reach a little outside the rows. */
+.cd-folder-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: clip;
+  overflow-clip-margin: 8px;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.42, 0, 0, 1),
+    opacity 200ms cubic-bezier(0.42, 0, 0, 1);
+}
+
+.cd-folder-panel > .cd-folder-kids {
+  min-height: 0;
+}
+
+.cd-folder-panel:not([data-open]) > .cd-folder-kids {
+  overflow: hidden;
+  padding-block: 0;
+}
+
+.cd-folder-panel[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.cd-folder-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  overflow: visible;
+}
+
+.cd-folder-back,
+.cd-folder-front {
+  stroke: var(--cd-folder-stroke);
+  stroke-width: 1.5;
+}
+
+.cd-folder-back {
+  fill: var(--cd-folder-back);
+}
+
+.cd-folder-front {
+  fill: var(--cd-folder-front);
+}
+
+.cd-folder-dots {
+  fill: var(--cd-folder-stroke);
+  opacity: 0;
+}
+
+.cd-folder-icon[data-active] .cd-folder-dots {
+  opacity: 1;
+}
+
+.cd-folder-back,
+.cd-folder-front,
+.cd-folder-dots {
+  transition:
+    transform 300ms cubic-bezier(0.42, 0, 0, 1),
+    opacity 300ms cubic-bezier(0.42, 0, 0, 1);
+}
+
+.cd-folder-icon[data-open] .cd-folder-back {
+  transform: skewX(16deg) translate(-4px, 2px) scale(0.85);
+}
+
+.cd-folder-icon[data-open] :is(.cd-folder-front, .cd-folder-dots) {
+  transform: skewX(-16deg) translate(8px, 2px) scale(0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cd-folder-panel,
+  .cd-folder-back,
+  .cd-folder-front,
+  .cd-folder-dots {
+    transition: none;
+  }
 }
 
 /* Only there while there are normal tabs; never lit, the insertion line shows
    where a drop lands. */
 .cd-divider-strip {
   display: flex;
-  height: 31px;
+  height: 22px;
   flex: none;
   align-items: center;
   gap: 6px;
-  margin: 2px 0;
-  padding: 6px 0;
-  box-sizing: border-box;
 }
 
 .cd-divider {
@@ -474,7 +572,7 @@ li.cd-row:active,
 
 /* Dropping on an essential puts the dragged tab before it. */
 .cd-essential[data-drop] {
-  box-shadow: inset 2px 0 0 var(--zs-red);
+  box-shadow: inset 2px 0 0 var(--cd-line);
 }
 
 .cd-menu {

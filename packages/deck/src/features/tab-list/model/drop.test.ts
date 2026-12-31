@@ -1,36 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type { TabInfo } from "@browser-deck/deck/shared/messaging/protocol";
-import { sidebarSections } from "./sections";
-import {
-  dropMark,
-  dropPlan,
-  essentialColumns,
-  MAX_ESSENTIALS,
-} from "@browser-deck/deck/features/tab-list/model/drop";
+import { dropMark, dropPlan, essentialColumns, MAX_ESSENTIALS, type DropSections } from "./drop";
 
-const row = (domId: string, extra: Partial<TabInfo> = {}): TabInfo => ({
-  id: null,
-  domId,
-  title: domId,
-  url: "",
-  favIconUrl: "",
-  windowId: 1,
-  ...extra,
+const rows = (...ids: string[]) => ids.map((domId) => ({ domId }));
+const list = (parts: Partial<DropSections>): DropSections => ({
+  essentials: [],
+  pinned: [],
+  pinnedFolders: [],
+  normalFolders: [],
+  normal: [],
+  ...parts,
 });
-const sections = sidebarSections(
-  [
-    row("e", { essential: true }),
-    row("p1", { pinned: true }),
-    row("p2", { pinned: true }),
-    row("pf", { pinned: true, folderId: "f1" }),
-    row("n1"),
-    row("n2"),
-  ],
-  [
-    { id: "f1", name: "F", spaceId: "s1", spaceName: "Default", collapsed: false },
-    { id: "g1", name: "G", spaceId: "s1", spaceName: "Default", collapsed: false, pinned: false },
-  ],
-);
+const sections = list({
+  essentials: rows("e"),
+  pinned: rows("p1", "p2"),
+  pinnedFolders: [{ folder: { id: "f1" }, tabs: rows("pf") }],
+  normalFolders: [{ folder: { id: "g1" }, tabs: [] }],
+  normal: rows("n1", "n2"),
+});
 
 describe("dropPlan", () => {
   it("dropping a normal tab on a pin pins it just above that pin", () => {
@@ -81,49 +67,6 @@ describe("dropPlan", () => {
   });
 });
 
-describe("dragging a folder", () => {
-  const folderDrop = (target: Parameters<typeof dropPlan>[2]) =>
-    dropPlan(sections, { kind: "folder", id: "f1" }, target);
-
-  it("onto the divider or the normal tabs moves it below the divider", () => {
-    expect(folderDrop({ kind: "normalStart" })).toEqual({
-      kind: "placeFolder",
-      folderId: "f1",
-      pinned: false,
-      beforeFolderId: "g1",
-    });
-    expect(folderDrop({ kind: "before", id: "n1" })).toEqual({
-      kind: "placeFolder",
-      folderId: "f1",
-      pinned: false,
-    });
-    expect(folderDrop({ kind: "normalEnd" })).toEqual({
-      kind: "placeFolder",
-      folderId: "f1",
-      pinned: false,
-    });
-  });
-
-  it("onto another folder's header goes before it, in that folder's section", () => {
-    expect(folderDrop({ kind: "folder", folderId: "g1" })).toEqual({
-      kind: "placeFolder",
-      folderId: "f1",
-      pinned: false,
-      beforeFolderId: "g1",
-    });
-  });
-
-  it("onto the pins keeps it pinned; onto itself does nothing", () => {
-    expect(folderDrop({ kind: "before", id: "p1" })).toEqual({
-      kind: "placeFolder",
-      folderId: "f1",
-      pinned: true,
-    });
-    expect(folderDrop({ kind: "folder", folderId: "f1" })).toBeNull();
-    expect(folderDrop({ kind: "before", id: "pf" })).toBeNull();
-  });
-});
-
 describe("dropping on a row's lower half", () => {
   it("puts the top pin below the other pin, still pinned", () => {
     expect(dropPlan(sections, { kind: "tab", id: "p1" }, { kind: "after", id: "p2" })).toEqual({
@@ -144,15 +87,7 @@ describe("dropping on a row's lower half", () => {
 
 describe("essentials", () => {
   const withEssentials = () =>
-    sidebarSections(
-      [
-        row("e1", { essential: true, pinned: true }),
-        row("e2", { essential: true, pinned: true }),
-        row("p1", { pinned: true }),
-        row("n1"),
-      ],
-      [],
-    );
+    list({ essentials: rows("e1", "e2"), pinned: rows("p1"), normal: rows("n1") });
 
   it("a tab dropped on the essentials row becomes the last essential", () => {
     expect(dropPlan(withEssentials(), { kind: "tab", id: "n1" }, { kind: "essentials" })).toEqual({
@@ -170,15 +105,12 @@ describe("essentials", () => {
     ).toEqual({ kind: "essential", ids: ["e2"], beforeId: "e1" });
   });
 
-  it("an essential dragged into the pins becomes a pin there; folders never become essentials", () => {
+  it("an essential dragged into the pins becomes a pin there", () => {
     expect(dropPlan(withEssentials(), { kind: "tab", id: "e1" }, { kind: "pinnedEnd" })).toEqual({
       kind: "arrange",
       pinned: ["p1", "e1"],
       normal: ["n1"],
     });
-    expect(
-      dropPlan(withEssentials(), { kind: "folder", id: "f" }, { kind: "essentials" }),
-    ).toBeNull();
   });
 });
 
@@ -230,10 +162,7 @@ describe("dragging a picked block", () => {
   });
 
   it("a picked block dropped on the essentials row becomes essentials together, room permitting", () => {
-    const withEssentials = sidebarSections(
-      [row("e1", { essential: true, pinned: true }), row("p1", { pinned: true }), row("n1")],
-      [],
-    );
+    const withEssentials = list({ essentials: rows("e1"), pinned: rows("p1"), normal: rows("n1") });
     expect(
       dropPlan(withEssentials, block("n1", ["p1", "n1"]), { kind: "essentials", beforeId: "e1" }),
     ).toEqual({ kind: "essential", ids: ["p1", "n1"], beforeId: "e1" });
@@ -246,15 +175,10 @@ describe("essentials grid", () => {
   });
 
   it("takes no thirteenth essential, but still reorders a full row", () => {
-    const full = sidebarSections(
-      [
-        ...Array.from({ length: MAX_ESSENTIALS }, (_, index) =>
-          row(`e${index}`, { essential: true }),
-        ),
-        row("n1"),
-      ],
-      [],
-    );
+    const full = list({
+      essentials: Array.from({ length: MAX_ESSENTIALS }, (_, index) => ({ domId: `e${index}` })),
+      normal: rows("n1"),
+    });
     expect(dropPlan(full, { kind: "tab", id: "n1" }, { kind: "essentials" })).toBeNull();
     expect(
       dropPlan(full, { kind: "tab", id: "e3" }, { kind: "essentials", beforeId: "e0" }),
@@ -268,8 +192,7 @@ describe("essentials grid", () => {
 
 describe("dropMark", () => {
   const tab = (id: string) => ({ kind: "tab", id }) as const;
-  const folder = (id: string) => ({ kind: "folder", id }) as const;
-  const none = sidebarSections([], []);
+  const none = list({});
 
   it("draws the line where the tab lands, at the edge of a row", () => {
     expect(dropMark(sections, tab("n1"), { kind: "pinnedEnd" })).toEqual({
@@ -289,17 +212,10 @@ describe("dropMark", () => {
     expect(dropMark(none, tab("x"), { kind: "normalEnd" })).toEqual({ at: "newTab" });
   });
 
-  it("a tab goes into a folder, a folder goes beside one", () => {
+  it("a tab goes into a folder", () => {
     expect(dropMark(sections, tab("n1"), { kind: "folder", folderId: "f1" })).toEqual({
       ...{ at: "into", id: "f1" },
     });
-    expect(dropMark(sections, folder("g1"), { kind: "folder", folderId: "f1" })).toEqual({
-      ...{ at: "folder", id: "f1", edge: "before" },
-    });
-    expect(dropMark(sections, folder("g1"), { kind: "pinnedEnd" })).toEqual({
-      ...{ at: "folder", id: "f1", edge: "after" },
-    });
-    expect(dropMark(sections, folder("f1"), { kind: "normalStart" })).toEqual({ at: "newTab" });
   });
 
   it("shows nothing where a drop does nothing", () => {

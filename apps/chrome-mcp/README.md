@@ -237,17 +237,17 @@ Anyone who can log in to the server can reach the bridge port, and could drive y
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `chrome_status`                          | Whether Chrome Deck is connected; if not, why (see [Troubleshooting](#troubleshooting))                                          |
 | `chrome_list_tabs`                       | Totals per space and folder, then tabs (Deck IDs live here; loaded and unloaded alike)                                           |
-| `chrome_list_folders`                    | Folders, including empty ones, with space and section                                                                            |
+| `chrome_list_folders`                    | Folders, including empty ones, with space, section and path                                                                      |
 | `chrome_apply_patch`                     | Create, rename and move spaces, folders and tabs as a tree; `dryRun` returns the plan                                            |
 | `chrome_open_tab`                        | Open a URL in a new tab and show it; only `url` is needed                                                                        |
 | `chrome_activate_tab`                    | Focus a tab (loads it first if unloaded, switches space/window if needed)                                                        |
 | `chrome_close_tab`                       | Delete tabs entirely (`deckTabIds`); pins and essentials included                                                                |
 | `chrome_unload_tab`                      | Unload tabs; the Deck row stays, keeping name, timers and todos                                                                  |
-| `chrome_delete_folder`                   | Delete folders **and every tab in them** (`folderIds`)                                                                           |
+| `chrome_delete_folder`                   | Delete folders **and everything in them** (`folderIds`)                                                                          |
 | `chrome_delete_space`                    | Delete spaces and the tabs in them (essentials kept); cannot delete the last space                                               |
 | `chrome_get_space_icon`                  | A space's icon, with its drawing where another browser needs it                                                                  |
 | `chrome_set_space_icon`                  | Set a space's icon: an emoji, a [Lucide](https://lucide.dev/icons) name, or an icon copied from the other Deck; empty removes it |
-| `chrome_move_tab`                        | Place a tab directly after another tab in the same space section or folder                                                       |
+| `chrome_move_tab`                        | Place a tab or folder (`id`) right after another (`targetId`) in the same space section or folder                                |
 | `chrome_get_pinned_url`                  | Stored restore URL of a pinned or essential tab, plus the page currently open there                                              |
 | `chrome_set_pinned_url`                  | Set that stored URL (`deckTabId` + http(s) `url`); does not navigate the tab                                                     |
 | `chrome_replace_pinned_url_with_current` | Store the page the tab shows now as its restore URL                                                                              |
@@ -329,12 +329,12 @@ Each node in the result is `created`, `patched`, `moved` or `failed`, with the r
 
 ## Behaviour worth knowing
 
-- **Folders are flat and hold a section each.** A tab filed into a pinned folder is a pin; into a normal folder, a normal tab. A folder nested under a folder in a patch lands as a sibling in the same space.
-- **Deleting a folder deletes its tabs**, loaded ones included. `chrome_delete_folder` is destructive in a way Zen Deck's empty-only delete is not.
+- **Folders nest, five deep at most, and have a section each.** Everything in a folder takes its section: in a pinned folder tabs are pins, in a normal one normal tabs. Tabs and folders share one order, and `chrome_apply_patch` keeps the order of `children`.
+- **Deleting a folder deletes the folders and tabs in it**, loaded ones included. `chrome_delete_folder` is destructive in a way Zen Deck's empty-only delete is not.
 - **Closing and unloading are different.** `chrome_close_tab` removes Deck rows entirely. `chrome_unload_tab` keeps the row (the Chrome Deck equivalent of Zen Deck's close on a pin, for every kind).
 - **`chrome_apply_patch` creates when a node has no `id`**, so repeating a create-heavy tree will duplicate unless you pass the ids back. It does not close or delete.
 - **Essential tabs** are marked with `"essential": true` on a tab node (and cleared with `false`). Patch clears essential before a move, then sets it last.
-- **Reordering stays within a section.** `chrome_move_tab` moves within one space section or folder; move across sections with `chrome_apply_patch` (`pinned`, `folderId`) instead.
+- **Reordering stays within a section.** `chrome_move_tab` moves a tab or a folder within one space section or folder; move across sections with `chrome_apply_patch` (`pinned`, `folderId`) instead.
 - **Several sessions share one connection.** Only one process can listen on port 47653, so the first server owns the connection and servers started later, for example by another Claude or Cursor window, pass their calls through it. When the owner closes, another one takes over within about a second; a call that was running at that moment fails and says so. Sharing needs servers from the same release. Two Chrome profiles with Chrome Deck cannot both connect: the first one stays, the other waits. `CHROME_BRIDGE_PORT` changes the server's port for testing only; the extension always connects to 47653.
 - **The socket lives in an offscreen document.** The MV3 worker sleeps, so Chrome Deck holds the WebSocket in its offscreen page and wakes the worker per command. If Chrome closes the offscreen document, a one-minute keepalive alarm recreates it and reconnects.
 

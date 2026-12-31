@@ -242,16 +242,20 @@ export async function handleDeckRequest(
     case "renameDeckTab":
       await deps.dispatch({ type: "renameTab", deckTabId: message.deckTabId, name: message.name });
       return undefined;
-    case "placeDeckFolder": {
-      // Placed in this window's space: a folder brought over from another
-      // space (held on its icon while dragging) moves here with its tabs.
-      const spaceId = windowSpaceId((await deps.read()).session, windowId);
+    case "placeDeckItems": {
+      // Placed in this window's space: what was brought over from another space
+      // (held on its icon while dragging) moves here.
+      const model = await deps.read();
+      const spaceId = windowSpaceId(model.session, windowId) ?? model.state.lastSpaceId;
+      if (!spaceId) return undefined;
+      const { item, pinned, parentId, beforeId } = message;
       await deps.dispatch({
-        type: "placeFolder",
-        folderId: message.folderId,
-        pinned: message.pinned,
-        ...(message.beforeFolderId ? { beforeFolderId: message.beforeFolderId } : {}),
-        ...(spaceId ? { spaceId } : {}),
+        type: "place",
+        item: "ids" in item ? { deckTabIds: item.ids } : item,
+        spaceId,
+        section: pinned ? "pinned" : "normal",
+        ...(parentId ? { parentId } : {}),
+        ...(beforeId ? { beforeId } : {}),
       });
       return undefined;
     }
@@ -325,6 +329,7 @@ export async function handleDeckRequest(
         spaceId,
         name: message.name,
         ...(message.pinned != null ? { pinned: message.pinned } : {}),
+        ...(message.parentId ? { parentId: message.parentId } : {}),
       });
       const created = (await deps.read()).state.folders.find((folder) => !known.has(folder.id));
       if (!created) throw new Error("Could not create the folder.");

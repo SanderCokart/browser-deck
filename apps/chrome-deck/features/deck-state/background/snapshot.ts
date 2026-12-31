@@ -18,28 +18,40 @@ import type {
   TabInfo,
 } from "@browser-deck/deck/shared/messaging/protocol";
 import { windowSpaceId } from "../model/reducer";
-import type { DeckModel, DeckTab } from "../model/schema";
+import {
+  deckItemId,
+  folderPath,
+  sectionItems,
+  sectionOf,
+  tabsOf,
+  type DeckItem,
+  type Section,
+} from "../model/order";
+import type { DeckModel, DeckState, DeckTab } from "../model/schema";
 
-const SECTION_ORDER: Record<DeckTab["kind"], number> = { essential: 0, pinned: 1, normal: 2 };
-
-function tabsInSectionOrder(tabs: readonly DeckTab[]): DeckTab[] {
-  return tabs
-    .map((tab, index) => ({ tab, index }))
-    .sort((a, b) => SECTION_ORDER[a.tab.kind] - SECTION_ORDER[b.tab.kind] || a.index - b.index)
-    .map(({ tab }) => tab);
+/** The essentials, then the pins of each space, then its normal tabs, as they are shown. */
+function tabsInShownOrder(state: DeckState, spaceIds: readonly string[]): DeckTab[] {
+  const side = (section: Section) =>
+    spaceIds.flatMap((spaceId) => tabsOf(sectionItems(state, spaceId, section)));
+  return [
+    ...state.tabs.filter((tab) => tab.kind === "essential"),
+    ...side("pinned"),
+    ...side("normal"),
+  ];
 }
 
 /** The Deck tabs a window lists: essentials, then its space's pins and normal tabs. */
 export function deckTabsForWindow(model: DeckModel, windowId: number): DeckTab[] {
   const spaceId = windowSpaceId(model.session, windowId) ?? model.state.lastSpaceId;
-  return tabsInSectionOrder(
-    model.state.tabs.filter((tab) => tab.kind === "essential" || tab.spaceId === spaceId),
-  );
+  return tabsInShownOrder(model.state, spaceId ? [spaceId] : []);
 }
 
 /** Every Deck tab, for Alt+F: search ranks across spaces; the empty list filters. */
 export function deckTabsForSearch(model: DeckModel): DeckTab[] {
-  return tabsInSectionOrder(model.state.tabs);
+  return tabsInShownOrder(
+    model.state,
+    model.state.spaces.map((space) => space.id),
+  );
 }
 
 /** The Deck spaces as the search's Spaces grid wants them. */
@@ -75,7 +87,6 @@ function toTabInfo(
   model: DeckModel,
   windowId: number,
   tab: DeckTab,
-  folders: ReadonlyMap<string, DeckModel["state"]["folders"][number]>,
   spaces: ReadonlyMap<string, DeckModel["state"]["spaces"][number]>,
 ): TabInfo {
   const view = model.session.windows[String(windowId)];
@@ -84,7 +95,8 @@ function toTabInfo(
     onScreen != null ? model.session.placeholders[String(onScreen)]?.deckTabId : undefined;
   const link = model.session.links[tab.id];
   const here = link != null && link.windowId === windowId ? link.chromeTabId : null;
-  const folder = tab.folderId ? folders.get(tab.folderId) : undefined;
+  const path = folderPath(model.state.folders, tab.folderId);
+  const folder = path.at(-1);
   const space = tab.spaceId ? spaces.get(tab.spaceId) : undefined;
   return {
     id: here,
@@ -94,7 +106,13 @@ function toTabInfo(
     favIconUrl: tab.favicon || chromeFaviconUrl(tab.url),
     windowId,
     ...(space ? { workspaceId: space.id, workspaceName: space.name } : {}),
-    ...(folder ? { folderId: folder.id, folderName: folder.name } : {}),
+    ...(folder
+      ? {
+          folderId: folder.id,
+          folderName: folder.name,
+          folderPath: path.map(({ id, name }) => ({ id, name })),
+        }
+      : {}),
     ...(tab.name ? { customLabel: tab.name } : {}),
     ...(tab.pinnedUrl ? { pinnedUrl: tab.pinnedUrl } : {}),
     deckOwned: true,
@@ -108,9 +126,8 @@ function toTabInfo(
 }
 
 function tabInfosFor(model: DeckModel, windowId: number, tabs: readonly DeckTab[]): TabInfo[] {
-  const folders = new Map(model.state.folders.map((folder) => [folder.id, folder]));
   const spaces = new Map(model.state.spaces.map((space) => [space.id, space]));
-  return tabs.map((tab) => toTabInfo(model, windowId, tab, folders, spaces));
+  return tabs.map((tab) => toTabInfo(model, windowId, tab, spaces));
 }
 
 /** Side panel: this window's space only. */
@@ -123,19 +140,40 @@ export function deckSearchTabInfos(model: DeckModel, windowId: number): TabInfo[
   return tabInfosFor(model, windowId, deckTabsForSearch(model));
 }
 
-/** Folders of the window's space, for the "Move to folder" menu. */
+/**
+ * Folders of the window's space, in the order they are shown. `beforeId` is the tab
+ * or folder that comes next in the same list; without one it is the last.
+ */
 export function deckFolderInfos(model: DeckModel, windowId: number): OverlayFolderInfo[] {
   const spaceId = windowSpaceId(model.session, windowId) ?? model.state.lastSpaceId;
-  const space = model.state.spaces.find((candidate) => candidate.id === spaceId);
+  return spaceId ? folderInfosOf(model.state, spaceId) : [];
+}
+
+/** The folders of one space, in the order they are shown. */
+export function folderInfosOf(state: DeckState, spaceId: string): OverlayFolderInfo[] {
+  const space = state.spaces.find((candidate) => candidate.id === spaceId);
   if (!space) return [];
-  return model.state.folders
-    .filter((folder) => folder.spaceId === space.id)
-    .map((folder) => ({
-      id: folder.id,
-      name: folder.name,
-      spaceId: space.id,
-      spaceName: space.name,
-      collapsed: folder.collapsed,
-      pinned: folder.pinned !== false,
-    }));
+  const infosIn = (items: readonly DeckItem[]): OverlayFolderInfo[] =>
+    items.flatMap((item, index) => {
+      if (item.kind === "tab") return [];
+      const { folder } = item;
+      const next = items[index + 1];
+      return [
+        {
+          id: folder.id,
+          name: folder.name,
+          spaceId: space.id,
+          spaceName: space.name,
+          ...(folder.parentId ? { parentId: folder.parentId } : {}),
+          ...(next ? { beforeId: deckItemId(next) } : {}),
+          collapsed: folder.collapsed,
+          pinned: sectionOf(folder) === "pinned",
+        },
+        ...infosIn(item.items),
+      ];
+    });
+  return [
+    ...infosIn(sectionItems(state, space.id, "pinned")),
+    ...infosIn(sectionItems(state, space.id, "normal")),
+  ];
 }

@@ -305,7 +305,7 @@ function handleParsedRequest(
       return handlers.changeTabList(message, anchorTabId);
     case "reorderDeckTabs":
     case "toggleDeckFolder":
-    case "placeDeckFolder":
+    case "placeDeckItems":
     case "renameDeckTab":
     case "closeDeckTabs":
     case "removeDeckTabs":

@@ -53,15 +53,16 @@ an image of your own (PNG, JPG, WebP or SVG).
 ## Folders
 
 A folder above the divider holds pins. A folder below it holds normal tabs.
-Folders are one level deep.
+A folder can hold other folders, up to five deep, and sit anywhere between tabs.
 
-Click a folder to fold it. The tab you are on stays visible, so you always see
-where you are. **Collapse all** in the search folds every folder at once.
+Click a folder to fold it. In the side panel the tab you are on stays visible under
+it, and so do tabs you were on since you folded it. Hover the folder and click **–**
+to unload them. **Collapse all** in the search folds every folder at once.
 
 <Clip name="folder-collapse" alt="Collapse all folding every folder, then Expand all" />
 
-Right-click a folder to rename it, move it across the divider, unload its tabs, or
-delete it. Deleting a folder deletes the tabs in it, after asking.
+Right-click a folder to rename it, make a **New subfolder**, move it across the divider, unload its tabs, or
+delete it. Deleting a folder deletes the folders and tabs in it, after asking.
 
 **Move to folder** in a tab's menu lists the folders of the space, and **New
 folder…** makes one.

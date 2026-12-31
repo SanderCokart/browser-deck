@@ -122,4 +122,60 @@ describe("applyPatchTree (Chrome Deck)", () => {
     expect(results[0]?.error).toMatch(/pinned folder/);
     expect(request).not.toHaveBeenCalled();
   });
+
+  it("nests folders, and orders tabs and folders together", async () => {
+    const { request, commands } = fakeRequest();
+    await applyPatchTree(
+      [
+        {
+          type: "folder",
+          id: "f1",
+          children: [
+            { type: "tab", id: "t2" },
+            { type: "folder", name: "Deep", children: [{ type: "tab", id: "t1" }] },
+          ],
+        },
+      ],
+      { snapshot, request },
+    );
+    expect(commands).toEqual([
+      { type: "createFolder", name: "Deep", spaceId: "s1", parentId: "f1" },
+      { type: "moveTabsToFolder", deckTabIds: ["t1"], folderId: "f-new" },
+      { type: "moveItemAfter", id: "f-new", targetId: "t2" },
+    ]);
+  });
+
+  it("moves an existing folder in and out of another, and leaves one that is there", async () => {
+    const nested: PatchSnapshot = {
+      ...snapshot,
+      folders: [
+        ...snapshot.folders,
+        { id: "f2", name: "Loose", spaceId: "s1", pinned: true },
+        { id: "f3", name: "Inner", spaceId: "s1", pinned: true, parentId: "f1" },
+      ],
+    };
+    const { request, commands } = fakeRequest();
+    const { results } = await applyPatchTree(
+      [
+        { type: "folder", id: "f1", children: [{ type: "folder", id: "f2" }] },
+        { type: "space", id: "s1", children: [{ type: "folder", id: "f3" }] },
+      ],
+      { snapshot: nested, request },
+    );
+    expect(commands).toContainEqual({
+      type: "moveFolder",
+      folderId: "f2",
+      spaceId: "s1",
+      parentId: "f1",
+    });
+    expect(commands).toContainEqual({ type: "moveFolder", folderId: "f3", spaceId: "s1" });
+    expect(results.map((result) => result.status)).toEqual(["patched", "moved", "patched", "moved"]);
+
+    const again = fakeRequest();
+    await applyPatchTree(
+      [{ type: "folder", id: "f1", children: [{ type: "folder", id: "f3" }] }],
+      { snapshot: nested, request: again.request },
+    );
+    expect(again.commands).toEqual([]);
+  });
 });

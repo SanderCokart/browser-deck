@@ -1,6 +1,7 @@
 /**
- * Where a tab or folder lands when it is dragged in a Deck tab list. The side
- * panel and the search share these rules, so both feel the same.
+ * Where a tab lands when it is dragged in the search's tab list. The side panel,
+ * where folders are dragged too, has its own rules (`tree-drop.ts` in Chrome Deck)
+ * and shares those of the essentials.
  */
 import type { ExtensionRequest } from "../../../shared/messaging/protocol";
 import { MAX_DECK_ESSENTIALS } from "../../../shared/types";
@@ -39,7 +40,7 @@ export type DropTarget =
   | { kind: "before"; id: string }
   /** On a row's lower half: just below it, in that row's section. */
   | { kind: "after"; id: string }
-  /** On a folder's header: a tab goes into the folder; a folder goes before it. */
+  /** On a folder's header: into the folder. */
   | { kind: "folder"; folderId: string }
   /** On the space's name: first pin (Zen). */
   | { kind: "pinnedStart" }
@@ -56,20 +57,31 @@ export type DropPlan =
   | { kind: "folder"; folderId: string; ids: string[] }
   /** `arrangeDeckTabs`: loose pins above the divider, normal tabs below. */
   | { kind: "arrange"; pinned: string[]; normal: string[] }
-  /** `placeDeckEssential` (one tab) or `setDeckTabsEssential` (a picked block). */
-  | { kind: "essential"; ids: string[]; beforeId?: string }
-  /** `placeDeckFolder`. */
-  | { kind: "placeFolder"; folderId: string; pinned: boolean; beforeFolderId?: string };
+  | EssentialPlan;
+
+/** `placeDeckEssential` (one tab) or `setDeckTabsEssential` (a picked block). */
+export type EssentialPlan = { kind: "essential"; ids: string[]; beforeId?: string };
 
 /**
- * What is being dragged: a tab (by Deck id) or a whole folder. A picked block
- * dragged by one of its rows carries `ids`: every picked tab, in list order.
+ * The dragged tab, by Deck id. A picked block dragged by one of its rows carries
+ * `ids`: every picked tab, in list order.
  */
-export type Dragged =
-  | { kind: "tab"; id: string; ids?: readonly string[] }
-  | { kind: "folder"; id: string };
+export type Dragged = { kind: "tab"; id: string; ids?: readonly string[] };
 
 const ids = (tabs: readonly DeckRow[]) => tabs.flatMap((tab) => (tab.domId ? [tab.domId] : []));
+
+/** The tabs as essentials, while there is room for them. */
+export function essentialPlan(
+  essentials: readonly DeckRow[],
+  dragged: readonly string[],
+  beforeId?: string,
+): EssentialPlan | null {
+  if (beforeId && dragged.includes(beforeId)) return null;
+  const present = ids(essentials);
+  const fresh = dragged.filter((id) => !present.includes(id)).length;
+  if (present.length + fresh > MAX_ESSENTIALS) return null;
+  return { kind: "essential", ids: [...dragged], ...(beforeId ? { beforeId } : {}) };
+}
 
 /** What dropping `dragged` on `target` asks of Deck, or null for nothing. */
 export function dropPlan(
@@ -77,70 +89,10 @@ export function dropPlan(
   dragged: Dragged,
   target: DropTarget,
 ): DropPlan | null {
-  return dragged.kind === "folder"
-    ? folderDropPlan(sections, dragged.id, target)
-    : tabDropPlan(sections, dragged, target);
-}
-
-/**
- * A folder lands in the section it is dropped in: before the folder whose
- * header it is dropped on, first among the normal folders on the divider,
- * else last in that section.
- */
-function folderDropPlan(sections: DropSections, id: string, target: DropTarget): DropPlan | null {
-  const place = (pinned: boolean, beforeFolderId?: string): DropPlan => ({
-    kind: "placeFolder",
-    folderId: id,
-    pinned,
-    ...(beforeFolderId ? { beforeFolderId } : {}),
-  });
-  switch (target.kind) {
-    case "essentials":
-      return null;
-    case "folder": {
-      if (target.folderId === id) return null;
-      const pinned = sections.pinnedFolders.some((entry) => entry.folder.id === target.folderId);
-      return place(pinned, target.folderId);
-    }
-    case "pinnedStart":
-      return place(true, sections.pinnedFolders.find((entry) => entry.folder.id !== id)?.folder.id);
-    case "pinnedEnd":
-      return place(true);
-    case "normalStart": {
-      const first = sections.normalFolders.find((entry) => entry.folder.id !== id);
-      return place(false, first?.folder.id);
-    }
-    case "normalEnd":
-      return place(false);
-    case "before":
-    case "after": {
-      const inPinned =
-        ids(sections.pinned).includes(target.id) ||
-        sections.pinnedFolders.some((entry) => ids(entry.tabs).includes(target.id));
-      const owner = allFolders(sections).find((entry) => ids(entry.tabs).includes(target.id));
-      if (owner?.folder.id === id) return null;
-      return place(inPinned);
-    }
-  }
-}
-
-function tabDropPlan(
-  sections: DropSections,
-  dragged: Dragged & { kind: "tab" },
-  target: DropTarget,
-): DropPlan | null {
   const draggedIds = dragged.ids?.length ? [...dragged.ids] : [dragged.id];
   const isDragged = (id: string) => draggedIds.includes(id);
   if (target.kind === "essentials") {
-    if (target.beforeId && isDragged(target.beforeId)) return null;
-    const essentialIds = ids(sections.essentials);
-    const fresh = draggedIds.filter((id) => !essentialIds.includes(id)).length;
-    if (sections.essentials.length + fresh > MAX_ESSENTIALS) return null;
-    return {
-      kind: "essential",
-      ids: draggedIds,
-      ...(target.beforeId ? { beforeId: target.beforeId } : {}),
-    };
+    return essentialPlan(sections.essentials, draggedIds, target.beforeId);
   }
   if (target.kind === "folder")
     return { kind: "folder", folderId: target.folderId, ids: draggedIds };
@@ -205,19 +157,6 @@ export function dropMark(
     const row = rows.at(-1);
     return row ? { at: "row", id: row, edge: "after" } : fallback;
   };
-  if (dragged.kind === "folder") {
-    if (plan.kind !== "placeFolder") return undefined;
-    if (target.kind === "folder") return { at: "folder", id: target.folderId, edge: "before" };
-    // Folders come after the loose pins, and before the loose normal tabs.
-    if (plan.pinned) {
-      return plan.beforeFolderId
-        ? { at: "folder", id: plan.beforeFolderId, edge: "before" }
-        : under(ids(sections.pinned), sections.pinnedFolders, { at: "name" });
-    }
-    return plan.beforeFolderId
-      ? { at: "newTab" }
-      : under([], sections.normalFolders, { at: "newTab" });
-  }
   switch (target.kind) {
     case "before":
     case "after":
@@ -260,17 +199,6 @@ export function dropRequests(plan: DropPlan, moved?: readonly string[]): Extensi
           ...(moved ? { moved: [...moved] } : {}),
         },
       ];
-    case "placeFolder": {
-      const { folderId, pinned, beforeFolderId } = plan;
-      return [
-        {
-          type: "placeDeckFolder",
-          folderId,
-          pinned,
-          ...(beforeFolderId ? { beforeFolderId } : {}),
-        },
-      ];
-    }
     case "essential": {
       const { ids: tabs, beforeId } = plan;
       if (tabs.length > 1 && !beforeId) {

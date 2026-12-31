@@ -36,6 +36,7 @@ describe("parseDeckState", () => {
         },
         { id: "n", url: "https://n.test", title: "N", kind: "normal", spaceId: "s1", lastUsed: 0 },
       ],
+      order: { "s1:pinned": ["f"] },
       lastSpaceId: "s1",
       closedTabs: [],
     };

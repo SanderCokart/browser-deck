@@ -158,7 +158,7 @@ export const GROUPS = [
       {
         title: "Folders",
         text: {
-          chrome: "For pins and for normal tabs.",
+          chrome: "Folders inside folders, for pins and for normal tabs.",
           zen: "Folders inside folders, as in Zen.",
         },
         level: { chrome: 0, zen: 1 },

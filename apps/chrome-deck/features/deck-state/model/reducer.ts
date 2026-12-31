@@ -20,6 +20,15 @@ import { normalizeComparableUrl } from "@browser-deck/core/search/reuse-url";
 import { MAX_DECK_ESSENTIALS } from "@browser-deck/deck/shared/types";
 import { ctrlWLanding } from "./landing";
 import { MAX_CLOSED_TABS } from "./schema";
+import {
+  deckItemId,
+  fitsInFolder,
+  folderBranch,
+  listItems,
+  listKey,
+  settleOrder,
+  type Section,
+} from "./order";
 import type { DeckFolder, DeckModel, DeckSession, DeckSpace, DeckState, DeckTab } from "./schema";
 
 export type { DeckModel } from "./schema";
@@ -129,9 +138,10 @@ export type DeckEvent =
   | { type: "setPinnedUrl"; deckTabId: string; url?: string }
   /** The tab's own name, any kind; blank clears it. */
   | { type: "renameTab"; deckTabId: string; name: string }
-  | { type: "createFolder"; spaceId: string; name: string; pinned?: boolean }
+  /** `parentId`: inside that folder, in its section. */
+  | { type: "createFolder"; spaceId: string; name: string; pinned?: boolean; parentId?: string }
   | { type: "renameFolder"; folderId: string; name: string }
-  /** The folder and every tab in it go (closed for good). */
+  /** The folder and everything in it go (its tabs closed for good). */
   | { type: "deleteFolder"; folderId: string }
   /**
    * Drag a folder: into the pinned or the normal section, before another
@@ -144,6 +154,18 @@ export type DeckEvent =
       pinned: boolean;
       beforeFolderId?: string;
       spaceId?: string;
+    }
+  /**
+   * Tabs, or one folder, dropped in a list: a side of the divider or a folder,
+   * before the tab or folder `beforeId`, else last.
+   */
+  | {
+      type: "place";
+      item: { deckTabIds: string[] } | { folderId: string };
+      spaceId: string;
+      section: Section;
+      parentId?: string;
+      beforeId?: string;
     }
   | { type: "toggleFolder"; folderId: string }
   | { type: "createSpace"; name: string; icon?: string; windowId?: number }
@@ -305,6 +327,7 @@ function isKept(tab: DeckTab): boolean {
 export function reduceDeck(model: DeckModel, event: DeckEvent, ctx: DeckContext): DeckResult {
   const draft = new Draft(structuredClone(model), ctx);
   draft.apply(event);
+  settleOrder(draft.model.state);
   return { model: draft.model, effects: draft.effects };
 }
 
@@ -370,13 +393,15 @@ class Draft {
       case "renameTab":
         return this.renameTab(event.deckTabId, event.name);
       case "createFolder":
-        return this.createFolder(event.spaceId, event.name, event.pinned);
+        return this.createFolder(event.spaceId, event.name, event.pinned, event.parentId);
       case "renameFolder":
         return this.renameFolder(event.folderId, event.name);
       case "deleteFolder":
         return this.deleteFolder(event.folderId);
       case "placeFolder":
         return this.placeFolder(event.folderId, event.pinned, event.beforeFolderId, event.spaceId);
+      case "place":
+        return this.place(event);
       case "toggleFolder":
         return this.toggleFolder(event.folderId);
       case "createSpace":
@@ -829,15 +854,19 @@ class Draft {
 
   // ------------------------------------------------------------ folders
 
-  private createFolder(spaceId: string, name: string, pinned?: boolean): void {
+  private createFolder(spaceId: string, name: string, pinned = true, parentId?: string): void {
     const cleaned = cleanName(name);
     if (!cleaned || !this.state.spaces.some((space) => space.id === spaceId)) return;
+    const parent = parentId ? this.state.folders.find((row) => row.id === parentId) : undefined;
+    const id = this.ctx.newId();
+    if (parentId && (!parent || !fitsInFolder(this.state.folders, id, parentId))) return;
     const folder: DeckFolder = {
-      id: this.ctx.newId(),
-      spaceId,
+      id,
+      spaceId: parent?.spaceId ?? spaceId,
+      ...(parent ? { parentId: parent.id } : {}),
       name: cleaned,
       collapsed: false,
-      pinned: pinned ?? true,
+      pinned: parent ? parent.pinned !== false : pinned,
     };
     this.state.folders.push(folder);
   }
@@ -848,11 +877,12 @@ class Draft {
     if (folder && cleaned) folder.name = cleaned;
   }
 
-  /** The folder and its tabs go. A window showing one of them lands first. */
+  /** The folder, the folders in it and all their tabs go. A window showing one of them lands first. */
   private deleteFolder(id: string): void {
-    if (!this.state.folders.some((folder) => folder.id === id)) return;
-    this.state.folders = this.state.folders.filter((folder) => folder.id !== id);
-    this.removeTabs(this.state.tabs.filter((tab) => tab.folderId === id));
+    const gone = new Set(folderBranch(this.state.folders, id).map((folder) => folder.id));
+    if (gone.size === 0) return;
+    this.state.folders = this.state.folders.filter((folder) => !gone.has(folder.id));
+    this.removeTabs(this.state.tabs.filter((tab) => tab.folderId && gone.has(tab.folderId)));
   }
 
   /**
@@ -885,6 +915,7 @@ class Draft {
     }
   }
 
+  /** Beside `beforeFolderId`, in whatever list that is in; else last on that side of the divider. */
   private placeFolder(
     id: string,
     pinned: boolean,
@@ -892,21 +923,66 @@ class Draft {
     spaceId?: string,
   ): void {
     const folder = this.state.folders.find((row) => row.id === id);
-    if (!folder || beforeFolderId === id) return;
-    if (spaceId && !this.state.spaces.some((space) => space.id === spaceId)) return;
-    const target = spaceId ?? folder.spaceId;
-    folder.pinned = pinned;
-    folder.spaceId = target;
-    this.state.folders = this.state.folders.filter((row) => row !== folder);
-    const at = beforeFolderId
-      ? this.state.folders.findIndex((row) => row.id === beforeFolderId)
-      : -1;
-    if (at === -1) this.state.folders.push(folder);
-    else this.state.folders.splice(at, 0, folder);
-    const kind = pinned ? "pinned" : "normal";
+    const before = this.state.folders.find((row) => row.id === beforeFolderId);
+    if (!folder || (beforeFolderId && !before)) return;
+    this.place({
+      type: "place",
+      item: { folderId: id },
+      spaceId: before?.spaceId ?? spaceId ?? folder.spaceId,
+      section: (before?.pinned ?? pinned) ? "pinned" : "normal",
+      ...(before?.parentId ? { parentId: before.parentId } : {}),
+      ...(before ? { beforeId: before.id } : {}),
+    });
+  }
+
+  private place(event: Extract<DeckEvent, { type: "place" }>): void {
+    const { item, parentId, beforeId } = event;
+    const parent = parentId ? this.state.folders.find((row) => row.id === parentId) : undefined;
+    if (parentId && !parent) return;
+    const spaceId = parent?.spaceId ?? event.spaceId;
+    if (!this.state.spaces.some((space) => space.id === spaceId)) return;
+    // A folder decides the section of what is in it.
+    const section: Section = parent
+      ? parent.pinned === false
+        ? "normal"
+        : "pinned"
+      : event.section;
+
+    let ids: string[];
+    if ("folderId" in item) {
+      const folder = this.state.folders.find((row) => row.id === item.folderId);
+      if (!folder || beforeId === folder.id) return;
+      if (!fitsInFolder(this.state.folders, folder.id, parentId)) return;
+      if (parentId) folder.parentId = parentId;
+      else delete folder.parentId;
+      this.moveBranch(folder.id, spaceId, section);
+      ids = [folder.id];
+    } else {
+      ids = item.deckTabIds.filter((id) => this.tab(id));
+      if (ids.length === 0 || (beforeId && ids.includes(beforeId))) return;
+      this.move(ids, { section, spaceId, ...(parentId ? { folderId: parentId } : {}) });
+    }
+
+    const rest = listItems(this.state, spaceId, section, parentId)
+      .map(deckItemId)
+      .filter((id) => !ids.includes(id));
+    const at = beforeId ? rest.indexOf(beforeId) : -1;
+    rest.splice(at === -1 ? rest.length : at, 0, ...ids);
+    this.reorder(rest.filter((id) => this.tab(id)));
+    this.state.order = { ...this.state.order, [listKey(spaceId, section, parentId)]: rest };
+  }
+
+  /** The folder takes everything in it along to a space and a side of the divider. */
+  private moveBranch(id: string, spaceId: string, section: Section): void {
+    const branch = folderBranch(this.state.folders, id);
+    for (const folder of branch) {
+      folder.spaceId = spaceId;
+      folder.pinned = section === "pinned";
+    }
+    const ids = new Set(branch.map((folder) => folder.id));
     this.state.tabs = this.state.tabs.map((tab) =>
-      tab.folderId === id && (tab.kind !== kind || tab.spaceId !== target)
-        ? { ...asKind(tab, kind, target), folderId: id }
+      tab.folderId && ids.has(tab.folderId) && (tab.kind !== section || tab.spaceId !== spaceId)
+        ? { ...asKind(tab, section, spaceId), folderId: tab.folderId }
         : tab,
     );
   }

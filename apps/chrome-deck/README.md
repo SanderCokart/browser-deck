@@ -183,7 +183,7 @@ the documentation.
   - [Essentials](https://sandercokart.github.io/browser-deck/chrome-deck/organise#essentials): Up to twelve tiles, shared by every space.
   - [Spaces](https://sandercokart.github.io/browser-deck/chrome-deck/organise#spaces): The side panel is one space; Alt+F lists every space's tabs.
     - A colour and texture for each · 2,212 icons, any emoji or your own image
-  - [Folders](https://sandercokart.github.io/browser-deck/chrome-deck/organise#folders): For pins and for normal tabs.
+  - [Folders](https://sandercokart.github.io/browser-deck/chrome-deck/organise#folders): Folders inside folders, for pins and for normal tabs.
   - [Several tabs at once](https://sandercokart.github.io/browser-deck/chrome-deck/organise#several-tabs-at-once): Pick with `Ctrl`- or `Shift`-click, then act on all of them.
     - Copy all links · Close or unload · Pin · Duplicate · Move to a folder · Bookmark
   - [Reuse an open tab](https://sandercokart.github.io/browser-deck/chrome-deck/organise#reuse-an-open-tab) _(Enhanced)_: A link from Slack or your mail opens the tab you already have, not a copy.
