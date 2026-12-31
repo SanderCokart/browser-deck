@@ -1,34 +1,36 @@
 import { debugLog, debugWarn } from "@browser-deck/core/debug";
 import { LOG_PREFIX } from "@browser-deck/deck/shared/log";
-import { normalizeBridgeToken } from "@/features/bridge/model/token";
 import {
+  serverIsListening,
+  serverRetryDelay,
+} from "@browser-deck/deck/shared/messaging/find-server";
+import {
+  BRIDGE_ENABLED_STORAGE_KEY,
+  BRIDGE_PORT,
   BRIDGE_PROTOCOL_VERSION,
-  BRIDGE_TOKEN_STORAGE_KEY,
-  BRIDGE_URL,
+  ZEN_DECK_EXTENSION_ID,
   parseBridgeRequest,
   type BridgeCommand,
   type BridgeResponse,
 } from "@browser-deck/deck/shared/messaging/bridge-protocol";
 
-const MIN_RECONNECT_DELAY_MS = 2_000;
-const MAX_RECONNECT_DELAY_MS = 60_000;
+/** A test build looks on its own port, so tests never reach the Zen in daily use. */
+const PORT = Number(import.meta.env.WXT_BRIDGE_PORT) || BRIDGE_PORT;
 // WebSocket.OPEN; spelled out so tests can pass a plain fake socket.
 const SOCKET_OPEN = 1;
 
 export interface BridgeClientOptions {
   handle(command: BridgeCommand): Promise<unknown>;
-  url?: string;
-  readToken?: () => Promise<string | undefined>;
+  port?: number;
+  isEnabled?: () => Promise<boolean>;
+  isListening?: (port: number) => Promise<boolean>;
   createSocket?: (url: string) => WebSocket;
-  minReconnectDelayMs?: number;
-  maxReconnectDelayMs?: number;
   onConnectedChange?(connected: boolean): void;
 }
 
-function defaultReadToken(): Promise<string | undefined> {
-  return browser.storage.local
-    .get(BRIDGE_TOKEN_STORAGE_KEY)
-    .then((stored) => normalizeBridgeToken(stored[BRIDGE_TOKEN_STORAGE_KEY]));
+async function readSwitch(): Promise<boolean> {
+  const stored = await browser.storage.local.get(BRIDGE_ENABLED_STORAGE_KEY);
+  return stored[BRIDGE_ENABLED_STORAGE_KEY] === true;
 }
 
 function errorMessage(error: unknown): string {
@@ -38,25 +40,25 @@ function errorMessage(error: unknown): string {
 /**
  * Keeps one outbound connection to the MCP server and answers its commands.
  * The server cannot be reached from the page side, so this is the only path
- * from an agent into Zen. It stays idle until a token is stored.
+ * from an agent into Zen. It stays idle until the user turns it on.
  */
 export function startBridgeClient(options: BridgeClientOptions): {
   reconnect(): void;
   stop(): void;
   connected(): boolean;
 } {
-  const url = options.url ?? BRIDGE_URL;
-  const readToken = options.readToken ?? defaultReadToken;
+  const port = options.port ?? PORT;
+  const isEnabled = options.isEnabled ?? readSwitch;
+  const isListening = options.isListening ?? serverIsListening;
   const createSocket = options.createSocket ?? ((target: string) => new WebSocket(target));
-  const minDelay = options.minReconnectDelayMs ?? MIN_RECONNECT_DELAY_MS;
-  const maxDelay = options.maxReconnectDelayMs ?? MAX_RECONNECT_DELAY_MS;
 
   let socket: WebSocket | undefined;
   let connecting = false;
-  // Bumped by reconnect() so a connect() still reading the old token retries.
+  // Bumped by reconnect() so a connect() still reading the old switch retries.
   let generation = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
-  let delay = minDelay;
+  /** Connections in a row that ended without a welcome. */
+  let refusals = 0;
   let stopped = false;
   let connected = false;
 
@@ -68,8 +70,6 @@ export function startBridgeClient(options: BridgeClientOptions): {
     options.onConnectedChange?.(next);
   }
 
-  // Back off while the MCP server is not running: every failed attempt logs a
-  // connection error in Zen's console, so retrying every few seconds is noisy.
   function scheduleReconnect(): void {
     if (stopped || reconnectTimer !== undefined) {
       return;
@@ -77,8 +77,7 @@ export function startBridgeClient(options: BridgeClientOptions): {
     reconnectTimer = setTimeout(() => {
       reconnectTimer = undefined;
       void connect();
-    }, delay);
-    delay = Math.min(delay * 2, maxDelay);
+    }, serverRetryDelay(refusals));
   }
 
   function send(ws: WebSocket, payload: unknown): void {
@@ -97,7 +96,7 @@ export function startBridgeClient(options: BridgeClientOptions): {
 
     if (typeof message === "object" && message !== null && "type" in message) {
       if (message.type === "welcome") {
-        delay = minDelay;
+        refusals = 0;
         setConnected(true);
         debugLog(`${LOG_PREFIX} MCP bridge connected`);
       } else if (message.type === "rejected") {
@@ -107,7 +106,7 @@ export function startBridgeClient(options: BridgeClientOptions): {
           `${LOG_PREFIX} MCP bridge rejected the connection:`,
           protocol
             ? "the MCP server is from a different release; update both."
-            : "wrong token; check ZEN_BRIDGE_TOKEN.",
+            : "another Zen is connected already.",
         );
       }
       return;
@@ -140,20 +139,32 @@ export function startBridgeClient(options: BridgeClientOptions): {
     const startedAt = generation;
     let retry = false;
     try {
-      const token = await readToken().catch(() => undefined);
+      const enabled = await isEnabled().catch(() => false);
+      const listening = enabled && (await isListening(port));
       if (startedAt !== generation) {
         retry = true;
         return;
       }
-      if (!token) {
-        // Stay idle; storing a token calls reconnect().
+      if (!enabled) {
+        // Stay idle; turning it on calls reconnect().
+        return;
+      }
+      if (!listening) {
+        refusals = 0;
+        scheduleReconnect();
         return;
       }
 
-      const ws = createSocket(url);
+      const ws = createSocket(`ws://127.0.0.1:${port}`);
       socket = ws;
+      // Taken back by a welcome.
+      refusals += 1;
       ws.onopen = () => {
-        send(ws, { type: "hello", token, protocolVersion: BRIDGE_PROTOCOL_VERSION });
+        send(ws, {
+          type: "hello",
+          extensionId: ZEN_DECK_EXTENSION_ID,
+          protocolVersion: BRIDGE_PROTOCOL_VERSION,
+        });
       };
       ws.onmessage = (event: MessageEvent) => {
         void answer(ws, event.data);
@@ -185,7 +196,7 @@ export function startBridgeClient(options: BridgeClientOptions): {
       clearTimeout(reconnectTimer);
       reconnectTimer = undefined;
     }
-    delay = minDelay;
+    refusals = 0;
     generation++;
     const current = socket;
     socket = undefined;

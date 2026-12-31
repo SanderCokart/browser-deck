@@ -64,12 +64,12 @@ None of it goes to the developer.
 
 ## What it keeps on your computer
 
-| What                                                         | Where                                                                                                     |
-| :----------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- |
-| Settings, tags, todos and names of essentials                | The add-on's storage                                                                                      |
-| Timers, colours and tags of a tab                            | With that tab, in your browser session                                                                    |
-| A backup of your settings, including the token for AI agents | `zen-deck-settings.json` in your Zen profile folder                                                       |
-| Connection errors of host overrides                          | `zen-deck-hosts.log` in your system's temporary folder. It holds IP addresses and errors, no page content |
+| What                                          | Where                                                                                                     |
+| :-------------------------------------------- | :-------------------------------------------------------------------------------------------------------- |
+| Settings, tags, todos and names of essentials | The add-on's storage                                                                                      |
+| Timers, colours and tags of a tab             | With that tab, in your browser session                                                                    |
+| A backup of your settings                     | `zen-deck-settings.json` in your Zen profile folder                                                       |
+| Connection errors of host overrides           | `zen-deck-hosts.log` in your system's temporary folder. It holds IP addresses and errors, no page content |
 
 ## Updates
 
@@ -101,10 +101,12 @@ IP.
 The connection for AI agents is off by default. When you turn it on:
 
 - It works on your own computer only (`127.0.0.1`), never on the network.
-- A program needs the token from your settings. Web pages are refused, even if
-  they had the token.
-- **New token** cuts off everything that used the old one. Turning the option off
-  deletes the token.
+- Web pages are refused. Only an extension or a program on your own computer can
+  reach it.
+- It does not protect you from what you install: while it is on, a program that
+  runs as you could pose as the server, and another extension could pose as Zen
+  Deck.
+- Turning the option off disconnects everything.
 
 An agent you connect can see the titles and addresses of all your tabs, and can
 close and delete them. Connect only clients you trust. The

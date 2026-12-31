@@ -11,9 +11,12 @@ It is off until you turn it on, and takes about five minutes to set up.
 
 - **It stays on your computer.** The server listens on `127.0.0.1` only, so
   other computers cannot reach it.
-- **It needs a token** that you copy from Zen Deck's settings. Web pages are
-  refused, even if they had the token.
-- **You can stop it at any time.** Turning the option off deletes the token.
+- **Web pages are refused.** Only an extension or a program on your own computer can
+  reach the server.
+- **It does not protect you from what you install.** While the option is on, a program
+  that runs as you could pose as the server, and another extension could pose as Zen
+  Deck: Firefox does not tell the server which extension connects.
+- **You can stop it at any time.** Turn the option off and the extension disconnects.
 - **An agent can do real damage to your tab list.** It sees the titles and
   addresses of all your tabs, can close and delete them, and can set a tab's host
   overrides. It cannot read what is on a page. Connect only clients you trust, and
@@ -34,7 +37,7 @@ You need the Zen Deck extension from the same release (see the main
 ### 1. Turn it on in Zen Deck
 
 Open Zen Deck's settings and tick **AI agents (MCP) → Let a local MCP server
-control Zen**. It is part of the Dev preset. Copy the token it shows.
+control Zen**. It is part of the Dev preset. There is nothing to copy.
 
 ### 2. Get the server
 
@@ -72,12 +75,12 @@ node <home>/.zen-deck/zen-deck-mcp.mjs --version
 
 ### 3. Register the server with your MCP client
 
-Pass the token as `ZEN_BRIDGE_TOKEN` and use the absolute path to the file.
+Use the absolute path to the file.
 
 **Claude Code**
 
 ```bash
-claude mcp add zen-deck -e ZEN_BRIDGE_TOKEN=<token> -- node <home>/.zen-deck/zen-deck-mcp.mjs
+claude mcp add zen-deck -- node <home>/.zen-deck/zen-deck-mcp.mjs
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`) and **Cursor** (`~/.cursor/mcp.json` or a
@@ -88,8 +91,7 @@ project's `.cursor/mcp.json`):
   "mcpServers": {
     "zen-deck": {
       "command": "node",
-      "args": ["<home>/.zen-deck/zen-deck-mcp.mjs"],
-      "env": { "ZEN_BRIDGE_TOKEN": "<token>" }
+      "args": ["<home>/.zen-deck/zen-deck-mcp.mjs"]
     }
   }
 }
@@ -102,12 +104,12 @@ as nvm, mise or fnm. If the client says it cannot find `node`, set `command` to 
 ### 4. Check the connection
 
 Ask the agent to call `zen_status`. Within a few seconds of the client starting the server it
-should report `"connected": true`. If the server was down for a while, the extension can take up
-to a minute to retry. If it isn't connected, the `problem` field says why: wrong token, no
-connection yet, another server holding the port, or a version mismatch.
+should report `"connected": true`. The extension looks for a server every second, and the first tool calls
+wait up to 8 seconds for it. If it isn't connected, the `problem` field says why: no
+connection yet, a server from another release holding the port, or a version mismatch.
 
-**New token** in the settings disconnects any client still using the old one. Turning the
-option off deletes the token, and the extension stops connecting.
+Turning the option off in the settings disconnects every client, and the extension stops
+connecting.
 
 ### Updating
 
@@ -141,9 +143,9 @@ The bridge stays on loopback at both ends, so nothing on the network can reach i
 
 ### Requirements
 
-- Zen, the extension and the bridge (step 1 above) are on your computer, with the token copied.
-- The server has `zen-deck-mcp.mjs` (step 2) and its client is registered with the same
-  token (step 3). Use the server's paths, not your computer's.
+- Zen, the extension and the bridge (step 1 above) are on your computer.
+- The server has `zen-deck-mcp.mjs` (step 2) and its client is registered
+  (step 3). Use the server's paths, not your computer's.
 - You can log in to the server with an SSH key and no password prompt. Background tunnels can't
   answer a prompt, so set up key-based login first.
 - Your computer runs no other zen-deck server on port 47652. A local MCP client that is
@@ -252,7 +254,7 @@ ssh-agent that the service can reach.
 ### 3. Register the server on the remote machine
 
 On the server, follow [Register the server with your MCP client](#3-register-the-server-with-your-mcp-client)
-with the token from your computer and the server's own path to `zen-deck-mcp.mjs`. The
+with the server's own path to `zen-deck-mcp.mjs`. The
 client on the server starts the server itself, and the server connects to the bridge through the
 tunnel. You don't run the server on your computer.
 
@@ -261,11 +263,10 @@ tunnel. You don't run the server on your computer.
 With the tunnel up and Zen open, ask the agent on the server to call `zen_status`. It should
 report `"connected": true`. The server's own bridge listens on its loopback port, so `bridge: listening`
 is normal. If it reports `"has not connected"`, check the tunnel first: the ssh session should be
-running, and the port is free on your computer. Then check the token in the server's client
-config.
+running, and the port is free on your computer.
 
-Keep the token on the server private. Anyone who can log in to the server can reach the bridge
-port and must still have the token to drive Zen. Only use the tunnel on a server you trust.
+Anyone who can log in to the server can reach the bridge port, and could drive your Zen while
+the tunnel is up. Only use the tunnel on a server where you trust everyone with an account.
 
 ## Tools
 
@@ -275,6 +276,7 @@ port and must still have the token to drive Zen. Only use the tunnel on a server
 | `zen_list_tabs`          | Totals per space and folder, then tabs (space IDs live here; there is no list-spaces tool)      |
 | `zen_list_folders`       | Folders, including empty ones, with space, parent, and `path` (`Work / repo / master`)          |
 | `zen_apply_patch`        | Create, rename and move spaces, folders and tabs as a tree; `dryRun` returns the plan           |
+| `zen_open_tab`           | Open a URL in a new tab and show it; only `url` is needed                                       |
 | `zen_activate_tab`       | Focus a tab, switching space if needed                                                          |
 | `zen_close_tab`          | Close tabs (`tabIds`)                                                                           |
 | `zen_delete_folder`      | Delete empty folders (`folderIds`); nested empties are removed innermost first                  |
@@ -395,36 +397,37 @@ or `folderId`. New tabs need a `url`. Patching an existing tab does not change i
   Deleting a space closes the tabs in it (essentials are kept) and refuses to remove the last
   space. The tools still cannot navigate an existing tab or read page contents.
   `zen_apply_patch` does not delete.
-- **One server owns the bridge.** Only one process can listen on port 47652. A server that starts
-  takes the port over from one already running (for example from another Cursor window or MCP
-  client). The older server then reports that it was taken over and stays passive, and it takes the
-  port back once the newer server exits. Restart that client to use it again. A server only takes
-  over with the token, and only from a build of the same bridge protocol. `ZEN_BRIDGE_PORT` changes the server's port for
-  testing only; the extension always connects to 47652.
+- **Several sessions share one connection.** Only one process can listen on port 47652, so the
+  first server owns the connection and servers started later, for example by another Claude or
+  Cursor window, pass their calls through it. When the owner closes, another one takes over within
+  about a second; a call that was running at that moment fails and says so. Sharing needs servers
+  from the same release. Two Zens with Zen Deck cannot both connect: the first one stays, the
+  other waits. `ZEN_BRIDGE_PORT` changes the server's port for testing only; the extension always
+  connects to 47652.
 
 ## Troubleshooting
 
 `zen_status` reports `connected`, the bridge state, this server's `pid` and `version`, and, when
 something is wrong, a `problem` that says what to do:
 
-| `bridge` or `problem`                                  | Meaning and fix                                                                                                                                                              |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `held`: "held by another zen-deck MCP server"          | Another MCP client's server owns the port (`portHolder` has its process ID). Quit that client or remove the server from its config.                                          |
-| `yielded`: "taken over by another zen-deck MCP server" | A newer server with the same token took this port. This process stays passive and retries when the other exits. Restart this MCP client to take it back.                     |
-| `transient`: "briefly unavailable"                     | The port was released moments ago, for example a connection in TIME_WAIT. It retries every second.                                                                           |
-| `other-program`                                        | Something else is using port 47652. Stop that program.                                                                                                                       |
-| "has not connected since this server started"          | Zen isn't open, the installed extension has no bridge, or "AI agents (MCP)" is off.                                                                                          |
-| "token does not match ZEN_BRIDGE_TOKEN"                | Copy the token again from the extension's settings, update your MCP config, and restart the client.                                                                          |
-| "Version mismatch"                                     | The extension and the server come from different releases. Install both from the same one.                                                                                   |
-| "Zen disconnected at …"                                | Zen closed or restarted; it reconnects within a minute once it is open.                                                                                                      |
-| SSH: `bind [127.0.0.1]:47652: Address already in use`  | Your computer already runs a server on port 47652. Quit the MCP client that started it, then start the tunnel again (see [Remote agents over SSH](#remote-agents-over-ssh)). |
+| `bridge` or `problem`                                 | Meaning and fix                                                                                                                                                              |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `held`: "held by another zen-deck MCP server"         | Another MCP client runs a server from a different release, which cannot share (`portHolder` has its process ID). Update it or restart that client.                           |
+| `shared`                                              | Not a problem: this server works through the one in `sharedThrough`.                                                                                                         |
+| `transient`: "briefly unavailable"                    | The port was released moments ago, for example a connection in TIME_WAIT. It retries every second.                                                                           |
+| `other-program`                                       | Something else is using port 47652. Stop that program.                                                                                                                       |
+| "has not connected since this server started"         | Zen isn't open, the installed extension has no bridge, or "AI agents (MCP)" is off.                                                                                          |
+| "Version mismatch"                                    | The extension and the server come from different releases. Install both from the same one.                                                                                   |
+| "Zen Deck disconnected at …"                          | Zen closed or restarted; it reconnects within a few seconds once it is open.                                                                                                 |
+| SSH: `bind [127.0.0.1]:47652: Address already in use` | Your computer already runs a server on port 47652. Quit the MCP client that started it, then start the tunnel again (see [Remote agents over SSH](#remote-agents-over-ssh)). |
 
 ## Development
 
 - Releases attach `mcp/dist/zen-deck-mcp.mjs` next to the extension zip (see
   `scripts/release.mjs`); `scripts/build-mcp.mjs` stamps the package version into it.
 - `mcp/server.ts` is the entry point, `mcp/tools.ts` defines the tools, and
-  `mcp/bridge-server.ts` is the WebSocket side.
+  `mcp/bridge.ts` names what is Zen Deck's own. The WebSocket side, which both Decks use, is
+  `packages/mcp-bridge`.
 - The wire protocol shared with the extension lives in `packages/deck/src/shared/messaging/bridge-protocol.ts`.
   The extension side is `features/bridge/`, and the Zen operations themselves are in
   `public/experiment/zenTabs/api.js`, reached through `features/zen/adapter.ts`.

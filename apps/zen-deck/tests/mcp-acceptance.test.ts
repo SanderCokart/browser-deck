@@ -16,7 +16,8 @@ import {
   type BridgeWorkspace,
 } from "@/features/bridge/background/zen-commands";
 import type { TabInfo } from "@browser-deck/deck/shared/types";
-import { ZenBridge } from "@/mcp/bridge-server";
+import { DeckBridge } from "@browser-deck/mcp-bridge/deck-bridge";
+import { ZEN_DECK, type ZenBridge } from "@/mcp/bridge";
 import { registerZenTools } from "@/mcp/tools";
 
 interface FakeTab {
@@ -251,7 +252,6 @@ function createFakeZen() {
   return { workspace, tabs, folders, spaces };
 }
 
-const TOKEN = "acceptance-token";
 let bridge: ZenBridge;
 let client: Client;
 let extension: { stop(): void } | undefined;
@@ -269,13 +269,14 @@ async function call(name: string, args: Record<string, unknown> = {}) {
 
 beforeEach(async () => {
   zen = createFakeZen();
-  bridge = new ZenBridge({ token: TOKEN, port: 0, version: "test" });
+  bridge = new DeckBridge({ product: ZEN_DECK, port: 0, version: "test", connectWaitMs: 50 });
   await bridge.start();
 
   extension = startBridgeClient({
     handle: createBridgeCommandHandler(zen.workspace),
-    url: `ws://127.0.0.1:${bridge.port}`,
-    readToken: async () => TOKEN,
+    port: bridge.port,
+    isEnabled: async () => true,
+    isListening: async () => true,
     createSocket: (url) => {
       const socket = new WebSocket(url, { origin: "moz-extension://acceptance" });
       sockets.push(socket);
@@ -317,6 +318,7 @@ const MCP_TOOLS = [
   "zen_list_timers",
   "zen_list_todos",
   "zen_move_tab",
+  "zen_open_tab",
   "zen_set_color",
   "zen_set_pinned_url",
   "zen_set_timer",
@@ -397,13 +399,20 @@ describe("MCP acceptance", () => {
       bridge: "listening",
       version: "test",
     });
-    for (const socket of sockets.splice(0)) {
-      socket.terminate();
-    }
+    extension?.stop();
     await vi.waitFor(() => expect(bridge.connected).toBe(false));
     const status = await call("zen_status");
     expect(status.connected).toBe(false);
-    expect(status.problem).toMatch(/Zen disconnected at .* reconnects within a minute/);
+    expect(status.problem).toMatch(/Zen Deck disconnected at .* reconnects within a few seconds/);
+  });
+
+  it("opens a tab with only a URL, in the current space", async () => {
+    const opened = await call("zen_open_tab", { url: "https://example.com/" });
+    expect(opened).toMatchObject({ url: "https://example.com/", spaceId: "general" });
+    const { results } = await call("zen_apply_patch", {
+      nodes: [{ type: "tab", url: "https://example.com/patched" }],
+    });
+    expect(results).toEqual([expect.objectContaining({ type: "tab", status: "created" })]);
   });
 
   it("creates a nested layout with zen_apply_patch, then closes and deletes", async () => {

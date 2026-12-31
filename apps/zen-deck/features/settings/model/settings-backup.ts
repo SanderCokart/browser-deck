@@ -9,7 +9,7 @@ export const BACKED_UP_STORAGE_KEYS = [
   "displaySettings",
   "globalHostOverrides",
   "essentialTabNames",
-  "mcpBridgeToken",
+  "mcpBridgeEnabled",
   "complexitySetupDone",
   "tagDefinitions",
   "customTodos",

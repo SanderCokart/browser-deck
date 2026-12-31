@@ -13,19 +13,23 @@
 /* global browser, document, DataTransfer, DragEvent, Event, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
    -- in functions that run inside Zen */
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
+import { buildMcp, MCP_OUTFILE } from "./build-mcp.mjs";
 import { findZen, KEYS, launchZen, until } from "./zen-driver.mjs";
 
 const ADDON_ID = "zen-deck@extension.example";
 const OVERLAY = "[id^='zen-deck-omnibar-'] browser";
 const CURRENT_PAGE = "#tabbrowser-tabpanels .deck-selected browser";
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const extensionPath = path.join(appDir, ".output", "firefox-mv2");
+const extensionPath = path.join(appDir, ".output", "firefox-mv2-verify");
+// Its own port: the MCP server accepts any Zen Deck, so on the usual port these
+// checks could reach the Zen in daily use.
+const MCP_PORT = "47655";
 const shotsDir = process.env.VERIFY_SHOTS && path.resolve(process.env.VERIFY_SHOTS);
 
 const binary = findZen();
@@ -39,8 +43,14 @@ if (!binary) {
 }
 if (process.env.VERIFY_SKIP_BUILD !== "1") {
   console.log("Building Zen Deck…");
-  const build = spawnSync("pnpm build", { cwd: appDir, shell: true, stdio: "inherit" });
+  const build = spawnSync("pnpm build", {
+    cwd: appDir,
+    shell: true,
+    stdio: "inherit",
+    env: { ...process.env, DECK_BUILD: "verify", WXT_BRIDGE_PORT: MCP_PORT },
+  });
   if (build.status !== 0) process.exit(build.status ?? 1);
+  await buildMcp();
 }
 if (!existsSync(path.join(extensionPath, "manifest.json"))) {
   console.error(`No build at ${extensionPath}. Run pnpm build first.`);
@@ -66,6 +76,52 @@ async function check(name, fn) {
     failures.push(name);
     console.log(`FAIL ${name}\n     ${error instanceof Error ? error.message : String(error)}`);
   }
+}
+
+/** One MCP server and its client, as one Claude session has. */
+async function startMcpSession() {
+  const server = spawn("node", [MCP_OUTFILE], {
+    env: { ...process.env, ZEN_BRIDGE_PORT: MCP_PORT },
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  process.once("exit", () => server.kill());
+  const waiting = new Map();
+  let buffer = "";
+  let nextId = 1;
+  server.stdout.on("data", (chunk) => {
+    const lines = (buffer + chunk).split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      const message = JSON.parse(line);
+      waiting.get(message.id)?.(message.result ?? message.error);
+    }
+  });
+  const send = (message) =>
+    server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  const rpc = (method, params) =>
+    new Promise((resolve) => {
+      waiting.set(nextId, resolve);
+      send({ id: nextId++, method, params });
+    });
+  await rpc("initialize", {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "verify-zen", version: "0" },
+  });
+  send({ method: "notifications/initialized" });
+  return {
+    async call(name, args = {}) {
+      const result = await rpc("tools/call", { name, arguments: args });
+      const text = result.content?.[0]?.text ?? JSON.stringify(result);
+      if (result.isError) throw new Error(`${name}: ${text}`);
+      return JSON.parse(text);
+    },
+    end: () =>
+      new Promise((resolve) => {
+        server.once("exit", resolve);
+        server.kill();
+      }),
+  };
 }
 
 /** Waits until `read()` equals `expected`, and shows both when it never does. */
@@ -228,6 +284,31 @@ try {
   );
   await openTabs("One", "Two", "Three");
   await selectTab("One");
+
+  await check("two MCP sessions share Zen, and one carries on when the other ends", async () => {
+    await zen.inBrowser(OVERLAY, () => browser.storage.local.set({ mcpBridgeEnabled: true }));
+    const first = await startMcpSession();
+    const start = Date.now();
+    // Held by the server until Zen Deck has found it.
+    const counts = await first.call("zen_list_tabs", { fields: "counts" });
+    console.log(`     connected in ${Date.now() - start} ms`);
+    const second = await startMcpSession();
+    const status = await second.call("zen_status");
+    if (!status.connected || status.bridge !== "shared") {
+      throw new Error(`unexpected status ${JSON.stringify(status)}`);
+    }
+    const again = await second.call("zen_list_tabs", { fields: "counts" });
+    await expectEqual(() => again.totalTabs, counts.totalTabs, "tabs seen by both");
+
+    await first.end();
+    const opened = await second.call("zen_open_tab", { url: pageUrl("ByAgent") });
+    ids.ByAgent = opened.id;
+    await expectTab("ByAgent", { name: "ByAgent", selected: true });
+    await second.end();
+    await zen.inBrowser(OVERLAY, () => browser.storage.local.set({ mcpBridgeEnabled: false }));
+    await zen.inBrowser(OVERLAY, (id) => browser.tabs.remove(id), ids.ByAgent);
+    await selectTab("One");
+  });
 
   await check("the experiment API lists spaces, tabs and folders", async () => {
     const [space] = await zenTabs("getSpaces", -1);

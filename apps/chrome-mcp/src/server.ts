@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CHROME_BRIDGE_PORT } from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
-import { ChromeBridge } from "./bridge-server";
+import { DeckBridge } from "@browser-deck/mcp-bridge/deck-bridge";
+import type { ChromeBridgeCommand } from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
+import { CHROME_DECK } from "./bridge";
 import { registerChromeTools } from "./tools";
 
 // Replaced with the package version by scripts/build.mjs.
@@ -19,8 +20,13 @@ function log(message: string): void {
   process.stderr.write(`[chrome-deck-mcp] ${message}\n`);
 }
 
-const port = Number(process.env.CHROME_BRIDGE_PORT) || CHROME_BRIDGE_PORT;
-const bridge = new ChromeBridge({ port, version: VERSION, log });
+const port = Number(process.env.CHROME_BRIDGE_PORT) || CHROME_DECK.port;
+const bridge = new DeckBridge<ChromeBridgeCommand>({
+  product: CHROME_DECK,
+  port,
+  version: VERSION,
+  log,
+});
 
 // When the port is taken this keeps serving, so tools can say who holds it,
 // and keeps retrying so it takes over once the other server exits.

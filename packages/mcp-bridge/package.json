@@ -1,0 +1,28 @@
+{
+  "name": "@browser-deck/mcp-bridge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@browser-deck/eslint-config": "workspace:*",
+    "@browser-deck/tsconfig": "workspace:*",
+    "@browser-deck/vitest-config": "workspace:*",
+    "eslint": "^9.28.0",
+    "typescript": "^5.8.3",
+    "vite": "^7.3.5",
+    "vitest": "^3.2.1",
+    "@types/node": "^25.9.1",
+    "@types/ws": "^8.18.2"
+  }
+}

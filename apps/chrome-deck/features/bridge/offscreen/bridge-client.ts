@@ -12,6 +12,10 @@ import {
   type ChromeBridgeCommand,
 } from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
 import {
+  serverIsListening,
+  serverRetryDelay,
+} from "@browser-deck/deck/shared/messaging/find-server";
+import {
   CHROME_BRIDGE_COMMAND_TYPE,
   CHROME_BRIDGE_DOWN_TYPE,
   CHROME_BRIDGE_READY_TYPE,
@@ -24,11 +28,6 @@ import {
 import RetryTimerWorker from "./retry-timer.worker?worker";
 
 const COMMAND_TIMEOUT_MS = 20_000;
-/** Between looks for a server while nothing listens on the port. */
-const IDLE_RETRY_MS = 1_000;
-/** Backoff cap for a server that is there but refuses us (version, a second profile, another program). */
-const MAX_BACKOFF_MS = 30_000;
-const PROBE_TIMEOUT_MS = 3_000;
 
 let socket: WebSocket | undefined;
 /** Keeps time while this page is hidden, which it always is. */
@@ -73,27 +72,7 @@ function scheduleReconnect(): void {
   if (stopped || retryPending) {
     return;
   }
-  const delay = Math.min(MAX_BACKOFF_MS, IDLE_RETRY_MS * 2 ** Math.min(failures, 5));
-  startRetryTimer(delay);
-}
-
-/**
- * Whether anything listens on the port. Chrome delays new WebSockets by
- * seconds after repeated failed ones, so a plain request does the looking. Any
- * answer counts; the MCP server's is 426 Upgrade Required.
- */
-async function serverIsListening(port: number): Promise<boolean> {
-  try {
-    await fetch(`http://127.0.0.1:${port}/`, {
-      mode: "no-cors",
-      cache: "no-store",
-      credentials: "omit",
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    });
-    return true;
-  } catch {
-    return false;
-  }
+  startRetryTimer(serverRetryDelay(failures));
 }
 
 function hasLiveSocket(): boolean {

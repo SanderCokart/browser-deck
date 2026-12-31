@@ -4,7 +4,6 @@ import {
   mcpConfigFragment,
   MCP_PATH_PLACEHOLDER,
   MCP_SERVER_NAME,
-  MCP_TOKEN_PLACEHOLDER,
   mcpServerDownloadUrl,
   mcpServerDownloadUrls,
   mcpServerReleasePageUrl,
@@ -18,28 +17,22 @@ function fromBase64Url(value: string): string {
 }
 
 describe("mcpConfigFragment", () => {
-  it("returns an mcpServers entry with path and token placeholders", () => {
+  it("returns an mcpServers entry with a path placeholder", () => {
     const fragment = JSON.parse(mcpConfigFragment());
     expect(fragment).toEqual({
       mcpServers: {
         [MCP_SERVER_NAME]: {
           command: "node",
           args: [MCP_PATH_PLACEHOLDER],
-          env: { ZEN_BRIDGE_TOKEN: MCP_TOKEN_PLACEHOLDER },
         },
       },
     });
-  });
-
-  it("never contains a real token", () => {
-    expect(mcpConfigFragment()).toContain(MCP_TOKEN_PLACEHOLDER);
   });
 });
 
 describe("cursorInstallUrl", () => {
   it("builds a Cursor MCP install deeplink carrying the base64url config", () => {
-    const token = "ab".repeat(32);
-    const href = cursorInstallUrl(token);
+    const href = cursorInstallUrl();
     const url = new URL(href);
 
     expect(url.protocol).toBe("cursor:");
@@ -56,7 +49,6 @@ describe("cursorInstallUrl", () => {
       type: "stdio",
       command: "node",
       args: [MCP_PATH_PLACEHOLDER],
-      env: { ZEN_BRIDGE_TOKEN: token },
     });
   });
 });

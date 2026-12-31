@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { BRIDGE_PORT } from "@browser-deck/deck/shared/messaging/bridge-protocol";
-import { ZenBridge } from "./bridge-server";
+import { DeckBridge } from "@browser-deck/mcp-bridge/deck-bridge";
+import type { BridgeCommand } from "@browser-deck/deck/shared/messaging/bridge-protocol";
+import { ZEN_DECK } from "./bridge";
 import { registerZenTools } from "./tools";
 
 // Replaced with the package version by scripts/build-mcp.mjs.
@@ -20,14 +21,8 @@ function log(message: string): void {
   process.stderr.write(`[zen-deck-mcp] ${message}\n`);
 }
 
-const token = process.env.ZEN_BRIDGE_TOKEN?.trim();
-if (!token) {
-  log('ZEN_BRIDGE_TOKEN is not set. Copy it from "AI agents (MCP)" in Zen Deck\'s settings.');
-  process.exit(1);
-}
-
-const port = Number(process.env.ZEN_BRIDGE_PORT) || BRIDGE_PORT;
-const bridge = new ZenBridge({ token, port, version: VERSION, log });
+const port = Number(process.env.ZEN_BRIDGE_PORT) || ZEN_DECK.port;
+const bridge = new DeckBridge<BridgeCommand>({ product: ZEN_DECK, port, version: VERSION, log });
 
 // When the port is taken this keeps serving, so tools can say who holds it,
 // and keeps retrying so it takes over once the other server exits.

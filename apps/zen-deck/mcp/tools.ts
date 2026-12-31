@@ -7,7 +7,7 @@ import {
   type BridgeCommand,
 } from "@browser-deck/deck/shared/messaging/bridge-protocol";
 import { spaceInfoSchema, TRAFFIC_LIGHTS } from "@browser-deck/deck/shared/messaging/protocol";
-import type { ZenBridge } from "./bridge-server";
+import type { ZenBridge } from "./bridge";
 import { folderPath } from "./folders";
 import { applyPatchTree, type PatchTreeNode } from "./patch-tree";
 import { buildTabListView, TAB_FIELDS, TAB_GROUPINGS } from "./tab-view";
@@ -145,10 +145,16 @@ export function registerZenTools(server: McpServer, bridge: ZenBridge): void {
     "zen_status",
     {
       description:
-        "Whether Zen is connected, and if not why (token, version, port held). Call first if other zen_ tools fail.",
+        "Whether Zen is connected, and if not why (version, port held). Call first if other zen_ tools fail.",
       annotations: readOnly,
     },
-    async () => asText(bridge.status()),
+    async () => {
+      try {
+        return asText(await bridge.status());
+      } catch (error) {
+        return asError(error);
+      }
+    },
   );
 
   workflow(
@@ -190,6 +196,27 @@ export function registerZenTools(server: McpServer, bridge: ZenBridge): void {
     async () => {
       const folders = await fetchFolders();
       return folders.map((entry) => ({ ...entry, path: folderPath(folders, entry) }));
+    },
+  );
+
+  workflow(
+    "zen_open_tab",
+    "Open a URL in a new tab and show it. Only url is needed: it lands in the current space. No other call is needed first. active: false opens it in the background.",
+    z.object({
+      url: webUrl,
+      name: z.string().trim().min(1).max(200).optional().describe("Omit to keep the page title"),
+      spaceId: spaceId.optional().describe("Omit for the current space"),
+      folderId: folderId.optional(),
+      pinned: z.boolean().default(false),
+      active: z.boolean().default(true),
+    }),
+    writes,
+    async ({ name, ...open }) => {
+      const tab = v.parse(tabSummarySchema, await bridge.request({ type: "openTab", ...open }));
+      if (name) {
+        await bridge.request({ type: "renameTab", tabId: tab.id, label: name });
+      }
+      return { ...tab, ...(name ? { customLabel: name } : {}) };
     },
   );
 
@@ -338,7 +365,7 @@ export function registerZenTools(server: McpServer, bridge: ZenBridge): void {
 
   workflow(
     "zen_apply_patch",
-    "Create, rename and move spaces, folders and tabs as a tree. Nested children inherit space/folder. Nodes with id are patched; without id are created (tabs need url). Does not close or delete. dryRun returns the plan. Use this instead of separate create/rename/move/open tools.",
+    "Create, rename and move spaces, folders and tabs as a tree. Nested children inherit space/folder. Nodes with id are patched; without id are created (tabs need url; spaces and folders need name). Root nodes without a space land in the current one. Does not close or delete. dryRun returns the plan. Use this for renaming, moving and layouts; to just open a page use zen_open_tab.",
     z.object({
       nodes: z
         .array(patchTreeNode)
@@ -356,7 +383,12 @@ export function registerZenTools(server: McpServer, bridge: ZenBridge): void {
       ]);
       return applyPatchTree(input.nodes, {
         dryRun: input.dryRun,
-        snapshot: { spaces, folders, tabs },
+        snapshot: {
+          spaces,
+          activeSpaceId: spaces.find((space) => space.isActive)?.id,
+          folders,
+          tabs,
+        },
         request: (command) => bridge.request(command),
       });
     },

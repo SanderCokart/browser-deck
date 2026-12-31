@@ -14,7 +14,7 @@ import {
   spaceInfoSchema,
   TRAFFIC_LIGHTS,
 } from "@browser-deck/deck/shared/messaging/protocol";
-import type { ChromeBridge } from "./bridge-server";
+import type { ChromeBridge } from "./bridge";
 import { applyPatchTree, type PatchTreeNode } from "./patch-tree";
 import { buildTabListView, TAB_FIELDS, TAB_GROUPINGS } from "./tab-view";
 

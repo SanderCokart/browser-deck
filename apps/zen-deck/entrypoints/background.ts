@@ -55,7 +55,7 @@ import {
   ESSENTIAL_TAB_NAMES_KEY,
   parseEssentialTabNames,
 } from "@browser-deck/deck/features/search/model/essential-tab-names";
-import { BRIDGE_TOKEN_STORAGE_KEY } from "@browser-deck/deck/shared/messaging/bridge-protocol";
+import { BRIDGE_ENABLED_STORAGE_KEY } from "@browser-deck/deck/shared/messaging/bridge-protocol";
 import { createTodoService } from "@/features/todos/background/todo-service";
 import { createCustomTodoTimers } from "@/features/todos/background/custom-todo-timers";
 import { createTablessTimers } from "@/features/timers/background/tabless-timers";
@@ -570,7 +570,7 @@ export default defineBackground(() => {
     }),
   });
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && BRIDGE_TOKEN_STORAGE_KEY in changes) {
+    if (area === "local" && BRIDGE_ENABLED_STORAGE_KEY in changes) {
       bridge.reconnect();
     }
     const tablessChange = changes[TABLESS_TIMERS_STORAGE_KEY];

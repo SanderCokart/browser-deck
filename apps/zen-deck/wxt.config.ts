@@ -23,6 +23,8 @@ const zipSources = process.env.ZIP_SOURCES === "false" ? false : undefined;
 export default defineConfig({
   srcDir: ".",
   outDir: ".output",
+  // For `pnpm verify:zen`, so it never replaces the build in daily use.
+  ...(process.env.DECK_BUILD === "verify" ? { outDirTemplate: "firefox-mv2-verify" } : {}),
   browser: "firefox",
   zip: {
     artifactTemplate: `{{name}}-${zipLabel}-{{browser}}.zip`,

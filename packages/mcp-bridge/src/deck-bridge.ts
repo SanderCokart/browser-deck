@@ -1,44 +1,51 @@
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
-import {
-  CHROME_BRIDGE_PORT,
-  CHROME_BRIDGE_PROTOCOL_VERSION,
-  CHROME_DECK_ORIGIN,
-  isChromeBridgeHello,
-  type ChromeBridgeCommand,
-  type ChromeBridgeResponse,
-} from "@browser-deck/deck/shared/messaging/chrome-bridge-protocol";
 import { isJoinMessage, SharedLink, type SharedAnswer, type SharedRequest } from "./shared-link";
 
 const AUTH_TIMEOUT_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 15_000;
 const PROBE_TIMEOUT_MS = 1_500;
-/** How long the first calls wait for Chrome Deck, which looks for a server every second. */
+/** How long the first calls wait for Deck, which looks for a server every second. */
 const CONNECT_WAIT_MS = 8_000;
 /** Retry delays while the port cannot be bound, by cause. */
 const DEFAULT_RETRY_MS = { held: 5_000, transient: 1_000, other: 5_000 };
 
-const ENABLE_HINT =
-  'Check that Chrome is open, that the installed Chrome Deck build includes the MCP bridge, and that "AI agents (MCP)" is turned on in its settings.';
+/** What tells one Deck's server from the other's. */
+export interface DeckProduct {
+  /** As the user knows it: "Chrome Deck". */
+  app: string;
+  /** The browser it runs in: "Chrome". */
+  browser: string;
+  /** The MCP server's name: "chrome-deck". Its file is `<server>-mcp.mjs`. */
+  server: string;
+  /** The loopback port the extension dials. */
+  port: number;
+  /** Extension and server must agree on it. */
+  protocolVersion: number;
+  /** Whether a connection with this origin may be the extension. The browser sets the origin. */
+  isDeckOrigin(origin: string): boolean;
+  /** The id the extension must give in its hello, where the origin does not carry it. */
+  extensionId?: string;
+}
 
 export interface BridgeHolder {
   pid: number;
   version: string;
   startedAt: string;
-  chromeConnected: boolean;
+  browserConnected: boolean;
 }
 
 export type PortProbe =
-  | { kind: "chrome-server"; holder: BridgeHolder }
+  | { kind: "deck-server"; holder: BridgeHolder }
   | { kind: "free" }
   | { kind: "other-program" };
 
-type ListenState =
+type ListenState<Command> =
   | { kind: "starting" }
   | { kind: "listening" }
   /** Another server owns the port and passes this one's calls on. */
-  | { kind: "shared"; holder: BridgeHolder; link: SharedLink }
+  | { kind: "shared"; holder: BridgeHolder; link: SharedLink<Command> }
   /** Another server owns the port but does not share: it is from another release. */
   | { kind: "held"; holder: BridgeHolder }
   | { kind: "transient" }
@@ -46,7 +53,8 @@ type ListenState =
   | { kind: "failed"; message: string }
   | { kind: "closed" };
 
-export interface ChromeBridgeOptions {
+export interface DeckBridgeOptions {
+  product: DeckProduct;
   port?: number;
   version?: string;
   requestTimeoutMs?: number;
@@ -55,6 +63,10 @@ export interface ChromeBridgeOptions {
   log?: (message: string) => void;
 }
 
+type BridgeResponse =
+  | { id: string; ok: true; result: unknown }
+  | { id: string; ok: false; error: string };
+
 interface PendingRequest {
   resolve(value: unknown): void;
   reject(error: Error): void;
@@ -62,7 +74,7 @@ interface PendingRequest {
 }
 
 /**
- * Asks whatever holds `port` who it is. Another chrome-deck server answers
+ * Asks whatever holds `port` who it is. Another Deck server answers
  * the probe; a refused connection means nothing is listening (the bind failure
  * was transient, such as a closing socket in TIME_WAIT); anything else is some
  * other program.
@@ -91,12 +103,12 @@ export function probePort(port: number, timeoutMs = PROBE_TIMEOUT_MS): Promise<P
         const reply = JSON.parse(data.toString()) as { type?: unknown } & Partial<BridgeHolder>;
         if (reply.type === "probe-reply" && typeof reply.pid === "number") {
           finish({
-            kind: "chrome-server",
+            kind: "deck-server",
             holder: {
               pid: reply.pid,
               version: String(reply.version ?? "unknown"),
               startedAt: String(reply.startedAt ?? "unknown"),
-              chromeConnected: reply.chromeConnected === true,
+              browserConnected: reply.browserConnected === true,
             },
           });
           return;
@@ -114,17 +126,18 @@ export function probePort(port: number, timeoutMs = PROBE_TIMEOUT_MS): Promise<P
 }
 
 /**
- * Loopback WebSocket server that the Chrome Deck extension dials into.
+ * Loopback WebSocket server that the Deck extension dials into.
  *
- * Only one process can own the port. A server that finds another chrome-deck
+ * Only one process can own the port. A server that finds another Deck
  * server there (started by another Claude or Cursor window) joins it and passes
  * its calls through it. When the owner exits, the joined servers race for the port:
  * one becomes the owner, the others join that one.
- * Only one Chrome Deck is connected at a time. A second one, from another Chrome
+ * Only one Deck is connected at a time. A second one, from another browser
  * profile, is told to wait: both have the same id, and if the newest won they
  * would keep taking the connection from each other.
  */
-export class ChromeBridge {
+export class DeckBridge<Command extends { type: string }> {
+  readonly #product: DeckProduct;
   readonly #requestedPort: number;
   readonly #version: string;
   readonly #requestTimeoutMs: number;
@@ -133,9 +146,14 @@ export class ChromeBridge {
   readonly #log: (message: string) => void;
   readonly #pending = new Map<string, PendingRequest>();
   readonly #startedAt = new Date();
-  /** Calls held until Chrome Deck connects or cannot. */
+  get #enableHint(): string {
+    const { app, browser } = this.#product;
+    return `Check that ${browser} is open, that the installed ${app} build includes the MCP bridge, and that "AI agents (MCP)" is turned on in its settings.`;
+  }
+
+  /** Calls held until Deck connects or cannot. */
   readonly #connectWaiters = new Set<() => void>();
-  /** A wait ran out, so later calls fail at once until Chrome Deck connects. */
+  /** A wait ran out, so later calls fail at once until Deck connects. */
   #waitedInVain = false;
   /** Servers of other MCP clients that joined this one. */
   readonly #joined = new Set<WebSocket>();
@@ -143,17 +161,18 @@ export class ChromeBridge {
   #settling: Promise<void> = Promise.resolve();
   #server?: WebSocketServer;
   #client?: WebSocket;
-  #state: ListenState = { kind: "starting" };
+  #state: ListenState<Command> = { kind: "starting" };
   #retryTimer?: ReturnType<typeof setTimeout>;
   #lastConnectedAt?: Date;
   #lastDisconnectedAt?: Date;
-  /** Chrome Deck was refused for good: its protocol differs from this server's. */
+  /** Deck was refused for good: its protocol differs from this server's. */
   #lastRejection?: string;
   /** Another extension that tried, such as a Deck built without the manifest key. */
   #otherExtension?: string;
 
-  constructor(options: ChromeBridgeOptions) {
-    this.#requestedPort = options.port ?? CHROME_BRIDGE_PORT;
+  constructor(options: DeckBridgeOptions) {
+    this.#product = options.product;
+    this.#requestedPort = options.port ?? options.product.port;
     this.#version = options.version ?? "dev";
     this.#requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     this.#connectWaitMs = options.connectWaitMs ?? CONNECT_WAIT_MS;
@@ -177,7 +196,7 @@ export class ChromeBridge {
     return this.#state.kind === "listening";
   }
 
-  /** Why requests cannot reach Chrome Deck right now, as advice the user can act on; undefined when they can. */
+  /** Why requests cannot reach Deck right now, as advice the user can act on; undefined when they can. */
   get unavailableReason(): string | undefined {
     const port = this.#requestedPort;
     switch (this.#state.kind) {
@@ -190,10 +209,10 @@ export class ChromeBridge {
       case "transient":
         return `Port ${port} was briefly unavailable, but nothing is listening on it (for example a closed connection still in TIME_WAIT). Retrying every second; try again in a moment.`;
       case "other-program":
-        return `Port ${port} is in use by a program that is not a chrome-deck MCP server. The Chrome Deck extension always connects to port ${port}, so that program has to stop first. Retrying every few seconds.`;
+        return `Port ${port} is in use by a program that is not a ${this.#product.server} MCP server. The ${this.#product.app} extension always connects to port ${port}, so that program has to stop first. Retrying every few seconds.`;
       case "held": {
         const { holder } = this.#state;
-        return `Port ${port} is held by another chrome-deck MCP server (process ${holder.pid}, version ${holder.version}, started ${holder.startedAt}, Chrome Deck ${holder.chromeConnected ? "connected to it" : "not connected"}). It is from another release, so the two cannot share Chrome Deck. Restart the MCP client that started it, such as Claude or Cursor, or end process ${holder.pid}. This server takes over automatically once the port is free.`;
+        return `Port ${port} is held by another ${this.#product.server} MCP server (process ${holder.pid}, version ${holder.version}, started ${holder.startedAt}, ${this.#product.app} ${holder.browserConnected ? "connected to it" : "not connected"}). It is from another release, so the two cannot share ${this.#product.app}. Restart the MCP client that started it, such as Claude or Cursor, or end process ${holder.pid}. This server takes over automatically once the port is free.`;
       }
       case "shared":
         return undefined;
@@ -208,15 +227,15 @@ export class ChromeBridge {
       return this.#lastRejection;
     }
     if (this.#otherExtension && !this.#lastConnectedAt) {
-      return `Only an extension with another id tried to connect (${this.#otherExtension}). This server accepts only Chrome Deck itself (${CHROME_DECK_ORIGIN}). Install Chrome Deck from the Chrome Web Store or from the same GitHub release as this server.`;
+      return `Only an extension other than ${this.#product.app} tried to connect (${this.#otherExtension}), or a copy of it with another id. Install ${this.#product.app} from the same release as this server.`;
     }
     if (this.#lastDisconnectedAt) {
-      return `Chrome Deck disconnected at ${this.#lastDisconnectedAt.toISOString()}. If Chrome Deck is still open it reconnects within a few seconds. ${ENABLE_HINT}`;
+      return `${this.#product.app} disconnected at ${this.#lastDisconnectedAt.toISOString()}. If ${this.#product.app} is still open it reconnects within a few seconds. ${this.#enableHint}`;
     }
-    return `Chrome Deck has not connected since this server started at ${this.#startedAt.toISOString()}. ${ENABLE_HINT} The extension looks for this server every second.`;
+    return `${this.#product.app} has not connected since this server started at ${this.#startedAt.toISOString()}. ${this.#enableHint} The extension looks for this server every second.`;
   }
 
-  /** Everything `chrome_status` reports, once Chrome Deck had time to connect. */
+  /** Everything the status tool reports, once Deck had time to connect. */
   async status(): Promise<Record<string, unknown>> {
     await this.#settling;
     if (this.#state.kind === "shared") {
@@ -231,7 +250,7 @@ export class ChromeBridge {
         sharedThrough: { pid: holder.pid, version: holder.version },
       };
     }
-    await this.waitForChrome();
+    await this.waitForDeck();
     return this.#ownStatus();
   }
 
@@ -244,9 +263,7 @@ export class ChromeBridge {
       pid: process.pid,
       version: this.#version,
       startedAt: this.#startedAt.toISOString(),
-      ...(this.#lastConnectedAt
-        ? { lastChromeConnectionAt: this.#lastConnectedAt.toISOString() }
-        : {}),
+      ...(this.#lastConnectedAt ? { lastConnectedAt: this.#lastConnectedAt.toISOString() } : {}),
       ...(this.#state.kind === "held" ? { portHolder: this.#state.holder } : {}),
       ...(problem ? { problem } : {}),
     };
@@ -258,11 +275,11 @@ export class ChromeBridge {
   }
 
   /**
-   * Resolves once Chrome Deck is connected, or once waiting cannot help. An
+   * Resolves once Deck is connected, or once waiting cannot help. An
    * MCP client calls its first tool right after starting this server, before
-   * Chrome Deck has found it.
+   * Deck has found it.
    */
-  async waitForChrome(): Promise<void> {
+  async waitForDeck(): Promise<void> {
     if (
       this.#client ||
       this.#state.kind !== "listening" ||
@@ -291,20 +308,20 @@ export class ChromeBridge {
     }
   }
 
-  async request(command: ChromeBridgeCommand): Promise<unknown> {
+  async request(command: Command): Promise<unknown> {
     await this.#settling;
     if (this.#state.kind === "shared") {
       return this.#state.link.ask({ command });
     }
-    await this.waitForChrome();
+    await this.waitForDeck();
     return this.#send(command);
   }
 
-  #send(command: ChromeBridgeCommand): Promise<unknown> {
+  #send(command: Command): Promise<unknown> {
     const client = this.#client;
     const reason = this.unavailableReason;
     if (!client || reason) {
-      return Promise.reject(new Error(reason ?? "Chrome Deck is not connected."));
+      return Promise.reject(new Error(reason ?? `${this.#product.app} is not connected.`));
     }
 
     const id = randomUUID();
@@ -313,7 +330,7 @@ export class ChromeBridge {
         this.#pending.delete(id);
         reject(
           new Error(
-            `Chrome Deck did not answer ${command.type} within ${Math.round(this.#requestTimeoutMs / 1000)} seconds. Chrome Deck may be busy or showing a dialog; try again.`,
+            `${this.#product.app} did not answer ${command.type} within ${Math.round(this.#requestTimeoutMs / 1000)} seconds. ${this.#product.app} may be busy or showing a dialog; try again.`,
           ),
         );
       }, this.#requestTimeoutMs);
@@ -355,7 +372,7 @@ export class ChromeBridge {
     }
     if (!error) {
       this.#state = { kind: "listening" };
-      this.#log(`listening for Chrome Deck on ws://127.0.0.1:${this.port}`);
+      this.#log(`listening for ${this.#product.app} on ws://127.0.0.1:${this.port}`);
       return;
     }
 
@@ -366,7 +383,7 @@ export class ChromeBridge {
     }
     this.#state = next;
     if (next.kind === "shared") {
-      this.#log(`sharing Chrome Deck through MCP server ${next.holder.pid}`);
+      this.#log(`sharing ${this.#product.app} through MCP server ${next.holder.pid}`);
       return;
     }
     this.#log(this.unavailableReason ?? "");
@@ -383,21 +400,22 @@ export class ChromeBridge {
     return this.#state.kind === "closed";
   }
 
-  async #stateWithoutPort(error: NodeJS.ErrnoException): Promise<ListenState> {
+  async #stateWithoutPort(error: NodeJS.ErrnoException): Promise<ListenState<Command>> {
     if (error.code !== "EADDRINUSE") {
       return { kind: "failed", message: error.message };
     }
     const probe = await probePort(this.#requestedPort);
-    if (probe.kind !== "chrome-server") {
+    if (probe.kind !== "deck-server") {
       return { kind: probe.kind === "free" ? "transient" : "other-program" };
     }
-    const link = await SharedLink.join(this.#requestedPort, {
+    const link = await SharedLink.join<Command>(this.#requestedPort, {
+      protocolVersion: this.#product.protocolVersion,
       joinTimeoutMs: PROBE_TIMEOUT_MS,
-      // The owner may first wait for Chrome Deck itself.
+      // The owner may first wait for Deck itself.
       answerTimeoutMs: this.#connectWaitMs + this.#requestTimeoutMs + 1_000,
       onClose: () => {
         if (!this.#isClosed()) {
-          this.#log("the MCP server that shared Chrome Deck is gone");
+          this.#log(`the MCP server that shared ${this.#product.app} is gone`);
           void this.#settle();
         }
       },
@@ -416,7 +434,7 @@ export class ChromeBridge {
     socket.on("close", () => this.#joined.delete(socket));
     socket.on("message", (raw) => {
       void (async () => {
-        const request = JSON.parse(raw.toString()) as SharedRequest;
+        const request = JSON.parse(raw.toString()) as SharedRequest<Command>;
         let answer: SharedAnswer;
         try {
           const result =
@@ -442,13 +460,16 @@ export class ChromeBridge {
       const server = new WebSocketServer({
         host: "127.0.0.1",
         port: this.#requestedPort,
-        // Chrome sets the origin, so pages and other extensions are refused here.
-        // Another MCP server has none; it may only ask who holds the port.
+        // The browser sets the origin, so web pages are refused here.
+        // Another MCP server has none; it may only ask who holds the port, or join.
         verifyClient: ({ origin }: { origin?: string }) => {
-          if (origin?.startsWith("chrome-extension://") && origin !== CHROME_DECK_ORIGIN) {
+          if (!origin || this.#product.isDeckOrigin(origin)) {
+            return true;
+          }
+          if (/^[a-z]+-extension:/.test(origin)) {
             this.#otherExtension = origin;
           }
-          return !origin || origin === CHROME_DECK_ORIGIN;
+          return false;
         },
       });
 
@@ -460,12 +481,16 @@ export class ChromeBridge {
         server.removeAllListeners("error");
         server.on("error", (error) => this.#log(`bridge socket error: ${error.message}`));
         server.on("connection", (socket, request) =>
-          this.#accept(socket, request.headers.origin === CHROME_DECK_ORIGIN),
+          this.#accept(socket, this.#isDeck(request.headers.origin)),
         );
         this.#server = server;
         resolve(undefined);
       });
     });
+  }
+
+  #isDeck(origin: string | undefined): boolean {
+    return origin !== undefined && this.#product.isDeckOrigin(origin);
   }
 
   #accept(socket: WebSocket, isDeck: boolean): void {
@@ -485,7 +510,7 @@ export class ChromeBridge {
         const kind = (message as { type?: unknown } | null)?.type;
         if (isJoinMessage(message)) {
           // Only a program on this computer gets here without an origin.
-          if (isDeck || message.protocolVersion !== CHROME_BRIDGE_PROTOCOL_VERSION) {
+          if (isDeck || message.protocolVersion !== this.#product.protocolVersion) {
             socket.close();
             return;
           }
@@ -501,7 +526,7 @@ export class ChromeBridge {
               pid: process.pid,
               version: this.#version,
               startedAt: this.#startedAt.toISOString(),
-              chromeConnected: this.connected,
+              browserConnected: this.connected,
             }),
           );
           socket.close();
@@ -519,12 +544,22 @@ export class ChromeBridge {
           this.#refuse(socket, "protocol", mismatch);
           return;
         }
-        if (!isChromeBridgeHello(message)) {
+        const hello = message as { type?: unknown; extensionId?: unknown } | null;
+        if (hello?.type !== "hello") {
+          socket.close();
+          return;
+        }
+        if (hello.extensionId !== this.#product.extensionId) {
+          this.#otherExtension = String(hello.extensionId);
           socket.close();
           return;
         }
         if (this.#client) {
-          this.#refuse(socket, "busy", "a second Chrome Deck waits: one is connected already");
+          this.#refuse(
+            socket,
+            "busy",
+            `a second ${this.#product.app} waits: one is connected already`,
+          );
           return;
         }
 
@@ -535,19 +570,21 @@ export class ChromeBridge {
         this.#waitedInVain = false;
         this.#releaseWaiters();
         socket.send(JSON.stringify({ type: "welcome" }));
-        this.#log("Chrome Deck connected");
+        this.#log(`${this.#product.app} connected`);
         return;
       }
 
-      this.#answer(message as ChromeBridgeResponse);
+      this.#answer(message as BridgeResponse);
     });
 
     socket.on("close", () => {
       clearTimeout(authTimer);
       if (this.#client === socket) {
         this.#lastDisconnectedAt = new Date();
-        this.#dropClient(new Error("Chrome Deck disconnected before answering. Try again."));
-        this.#log("Chrome Deck disconnected");
+        this.#dropClient(
+          new Error(`${this.#product.app} disconnected before answering. Try again.`),
+        );
+        this.#log(`${this.#product.app} disconnected`);
       }
     });
   }
@@ -564,13 +601,13 @@ export class ChromeBridge {
    */
   #protocolMismatch(message: unknown): string | undefined {
     const hello = message as { type?: unknown; protocolVersion?: unknown } | null;
-    if (hello?.type !== "hello" || hello.protocolVersion === CHROME_BRIDGE_PROTOCOL_VERSION) {
+    if (hello?.type !== "hello" || hello.protocolVersion === this.#product.protocolVersion) {
       return undefined;
     }
-    return `Version mismatch: the Chrome Deck extension uses bridge protocol ${String(hello.protocolVersion)} but this MCP server (version ${this.#version}) uses ${CHROME_BRIDGE_PROTOCOL_VERSION}. Install the extension and chrome-deck-mcp.mjs from the same release, then restart Chrome and your MCP client.`;
+    return `Version mismatch: the ${this.#product.app} extension uses bridge protocol ${String(hello.protocolVersion)} but this MCP server (version ${this.#version}) uses ${this.#product.protocolVersion}. Install the extension and ${this.#product.server}-mcp.mjs from the same release, then restart ${this.#product.browser} and your MCP client.`;
   }
 
-  #answer(response: ChromeBridgeResponse): void {
+  #answer(response: BridgeResponse): void {
     if (typeof response !== "object" || response === null || typeof response.id !== "string") {
       return;
     }

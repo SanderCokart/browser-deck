@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startBridgeClient } from "@/features/bridge/background/bridge-client";
-import { BRIDGE_PROTOCOL_VERSION, type BridgeCommand } from "@browser-deck/deck/shared/messaging/bridge-protocol";
+import {
+  BRIDGE_PROTOCOL_VERSION,
+  ZEN_DECK_EXTENSION_ID,
+  type BridgeCommand,
+} from "@browser-deck/deck/shared/messaging/bridge-protocol";
 
 class FakeSocket {
   readyState = 0;
@@ -30,24 +34,27 @@ class FakeSocket {
 }
 
 function setup(
-  tokens: (string | undefined)[],
+  switches: boolean[],
   handle: (command: BridgeCommand) => Promise<unknown> = async () => ({ ok: 1 }),
 ) {
   const sockets: FakeSocket[] = [];
-  let tokenIndex = 0;
+  let reads = 0;
+  const server = { listening: true, looks: 0 };
   const client = startBridgeClient({
     handle,
-    url: "ws://test",
-    readToken: async () => tokens[Math.min(tokenIndex++, tokens.length - 1)],
+    port: 1,
+    isEnabled: async () => switches[Math.min(reads++, switches.length - 1)]!,
+    isListening: async () => {
+      server.looks += 1;
+      return server.listening;
+    },
     createSocket: () => {
       const socket = new FakeSocket();
       sockets.push(socket);
       return socket as unknown as WebSocket;
     },
-    minReconnectDelayMs: 1_000,
-    maxReconnectDelayMs: 4_000,
   });
-  return { client, sockets, handle };
+  return { client, sockets, handle, server };
 }
 
 describe("startBridgeClient", () => {
@@ -59,26 +66,26 @@ describe("startBridgeClient", () => {
     vi.useRealTimers();
   });
 
-  it("stays idle without a token", async () => {
-    const { sockets } = setup([undefined]);
+  it("stays idle while it is off", async () => {
+    const { sockets } = setup([false]);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(sockets).toHaveLength(0);
   });
 
-  it("authenticates, then answers commands and reports handler errors", async () => {
+  it("says hello, then answers commands and reports handler errors", async () => {
     const handle = vi.fn(async (command: { type: string }) => {
       if (command.type === "switchSpace") {
         throw new Error("Space not found: nope");
       }
       return [{ id: "s1" }];
     });
-    const { sockets, client } = setup(["secret"], handle);
+    const { sockets, client } = setup([true], handle);
     await vi.advanceTimersByTimeAsync(0);
     const socket = sockets[0]!;
     socket.open();
     expect(socket.sent[0]).toEqual({
       type: "hello",
-      token: "secret",
+      extensionId: ZEN_DECK_EXTENSION_ID,
       protocolVersion: BRIDGE_PROTOCOL_VERSION,
     });
 
@@ -101,36 +108,42 @@ describe("startBridgeClient", () => {
     );
   });
 
-  it("backs off between failed attempts", async () => {
-    const { sockets } = setup(["secret"]);
+  it("looks every second and connects as soon as a server listens", async () => {
+    const { sockets, server } = setup([true]);
+    server.listening = false;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(server.looks).toBeGreaterThan(115);
+    // At most the first look, from before the server went away.
+    const before = sockets.length;
+
+    server.listening = true;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sockets).toHaveLength(before + 1);
+  });
+
+  it("backs off from a server that refuses it, not from one that welcomed it", async () => {
+    const { sockets } = setup([true]);
     await vi.advanceTimersByTimeAsync(0);
     sockets[0]!.close();
-
-    await vi.advanceTimersByTimeAsync(999);
+    await vi.advanceTimersByTimeAsync(1_999);
     expect(sockets).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(sockets).toHaveLength(2);
 
+    sockets[1]!.open();
+    sockets[1]!.receive({ type: "welcome" });
+    await vi.advanceTimersByTimeAsync(0);
     sockets[1]!.close();
-    await vi.advanceTimersByTimeAsync(1_999);
-    expect(sockets).toHaveLength(2);
-    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(sockets).toHaveLength(3);
   });
 
-  it("reconnects immediately with the new token and drops the old socket", async () => {
-    const { client, sockets } = setup(["old", "new"]);
+  it("drops the connection at once when it is turned off", async () => {
+    const { client, sockets } = setup([true, false]);
     await vi.advanceTimersByTimeAsync(0);
     client.reconnect();
-    await vi.advanceTimersByTimeAsync(0);
-
-    expect(sockets).toHaveLength(2);
-    expect(sockets[0]!.readyState).toBe(3);
-    sockets[1]!.open();
-    expect(sockets[1]!.sent[0]).toMatchObject({ token: "new" });
-
-    // The replaced socket's close event must not schedule an extra attempt.
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(sockets).toHaveLength(2);
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.readyState).toBe(3);
   });
 });

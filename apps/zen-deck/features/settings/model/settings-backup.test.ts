@@ -13,12 +13,12 @@ describe("settings backup", () => {
   it("round-trips the settings keys and drops everything else", () => {
     const text = serializeSettingsBackup({
       displaySettings: { fontSize: 14 },
-      mcpBridgeToken: "token",
+      mcpBridgeEnabled: true,
       tabTimers: [{ tabId: 1 }],
     });
     expect(parseSettingsBackup(text)).toEqual({
       displaySettings: { fontSize: 14 },
-      mcpBridgeToken: "token",
+      mcpBridgeEnabled: true,
     });
   });
 

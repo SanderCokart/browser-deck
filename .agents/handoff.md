@@ -36,10 +36,14 @@ filters the empty overlay to the space you are in.
   connect stays; a second profile waits.
 - `pnpm verify:mcp` runs on port 47654 from `.output/chrome-mv3-verify`. Never point a
   test at 47653: it would drive the user's own Deck.
-- Several MCP clients share one connection (`apps/chrome-mcp/src/shared-link.ts`): the
+- Several MCP clients share one connection (`packages/mcp-bridge/src/shared-link.ts`): the
   first server owns the port, later ones join it and pass calls on; when the owner
   exits they race for the port. Replaced the old "newest server takes the port".
   A server from before this does not share, so restart old sessions after an update.
+- **Zen Deck has all of it too** (bridge protocol 11): the switch, the looking, sharing
+  and `zen_open_tab`, through the shared `packages/mcp-bridge`. The one difference:
+  Firefox's extension origins are random per install, so the server accepts any
+  extension that says it is Zen Deck. Zen users have to turn the switch on again.
 
 ## State
 

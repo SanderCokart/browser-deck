@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  BRIDGE_PROTOCOL_VERSION,
-  parseBridgeHello,
-  parseBridgeRequest,
-} from "./bridge-protocol";
+import { parseBridgeRequest } from "./bridge-protocol";
 
 describe("parseBridgeRequest", () => {
   it("accepts a valid command", () => {
@@ -33,15 +29,6 @@ describe("parseBridgeRequest", () => {
       parseBridgeRequest({ id: "1", command: { type: "removeTabsFromFolder", tabIds: [] } }),
     ).toBeUndefined();
     expect(parseBridgeRequest({ command: { type: "listSpaces" } })).toBeUndefined();
-  });
-});
-
-describe("parseBridgeHello", () => {
-  it("returns the token for the current protocol version only", () => {
-    expect(
-      parseBridgeHello({ type: "hello", token: "t", protocolVersion: BRIDGE_PROTOCOL_VERSION }),
-    ).toEqual({ token: "t" });
-    expect(parseBridgeHello({ type: "hello", token: "t", protocolVersion: 99 })).toBeUndefined();
   });
 });
 

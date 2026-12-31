@@ -9,15 +9,20 @@ import {
 /**
  * Wire protocol between the Zen extension and the local MCP server
  * (`mcp/`). The extension dials out to a WebSocket that the MCP server
- * listens on, bound to loopback. Every connection must present the shared
- * token before it may send commands.
+ * listens on, bound to loopback. There is no token. Firefox gives every install
+ * its own random origin, so the server can tell that an extension connects but
+ * takes its word for which one: `extensionId` keeps others out by mistake, not
+ * on purpose. Web pages are refused by their origin.
  */
 
 export const BRIDGE_PORT = 47652;
 export const BRIDGE_URL = `ws://127.0.0.1:${BRIDGE_PORT}`;
-export const BRIDGE_TOKEN_STORAGE_KEY = "mcpBridgeToken";
+/** `true` while the user lets MCP clients control Zen. */
+export const BRIDGE_ENABLED_STORAGE_KEY = "mcpBridgeEnabled";
+/** Zen Deck's add-on id, as in `wxt.config.ts`. */
+export const ZEN_DECK_EXTENSION_ID = "zen-deck@extension.example";
 // Bump when a command is added or changed, so mismatched releases say so.
-export const BRIDGE_PROTOCOL_VERSION = 10;
+export const BRIDGE_PROTOCOL_VERSION = 11;
 
 const tabIdSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
 const tabIdsSchema = v.pipe(v.array(tabIdSchema), v.minLength(1), v.maxLength(200));
@@ -208,12 +213,6 @@ export const bridgeRequestSchema = v.object({
   command: bridgeCommandSchema,
 });
 
-export const bridgeHelloSchema = v.object({
-  type: v.literal("hello"),
-  token: v.string(),
-  protocolVersion: v.literal(BRIDGE_PROTOCOL_VERSION),
-});
-
 export type BridgeCommand = v.InferOutput<typeof bridgeCommandSchema>;
 export type BridgeCommandType = BridgeCommand["type"];
 export type BridgeRequest = v.InferOutput<typeof bridgeRequestSchema>;
@@ -221,14 +220,10 @@ export type ZenFolderInfo = v.InferOutput<typeof zenFolderInfoSchema>;
 export type TabSummary = v.InferOutput<typeof tabSummarySchema>;
 
 export type BridgeResponse =
-  { id: string; ok: true; result: unknown } | { id: string; ok: false; error: string };
+  | { id: string; ok: true; result: unknown }
+  | { id: string; ok: false; error: string };
 
 export function parseBridgeRequest(value: unknown): BridgeRequest | undefined {
   const parsed = v.safeParse(bridgeRequestSchema, value);
   return parsed.success ? parsed.output : undefined;
-}
-
-export function parseBridgeHello(value: unknown): { token: string } | undefined {
-  const parsed = v.safeParse(bridgeHelloSchema, value);
-  return parsed.success ? { token: parsed.output.token } : undefined;
 }

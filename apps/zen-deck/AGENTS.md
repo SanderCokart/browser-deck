@@ -147,8 +147,9 @@ surface asks it for data.
   with `subscribeToSnapshotChanged` and re-fetch. There is no push of data.
 - **background → content script**: `sendTabMessage` with a `ContentCommand`.
 - **MCP server ↔ background**: the extension dials a loopback WebSocket that
-  `mcp/` listens on and authenticates with the token stored under
-  `mcpBridgeToken`. Commands are `bridgeCommandSchema` in
+  `mcp/` listens on (`packages/mcp-bridge`, shared with Chrome Deck), while the
+  `mcpBridgeEnabled` switch is on. There is no token; `pnpm verify:zen` uses its
+  own port, or it could reach the Zen in daily use. Commands are `bridgeCommandSchema` in
   `packages/deck/src/shared/messaging/bridge-protocol.ts`, validated on both sides, and handled
   in `features/bridge/background/zen-commands.ts`. The bridge stays off until
   the user turns it on in settings.

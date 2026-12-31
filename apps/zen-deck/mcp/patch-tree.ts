@@ -57,6 +57,8 @@ export type PatchNodeResult = {
 
 export type PatchSnapshot = {
   spaces: Pick<SpaceInfo, "id" | "name">[];
+  /** Where new root folders and tabs land when the patch names no space. */
+  activeSpaceId?: string;
   folders: ZenFolderInfo[];
   tabs: Pick<
     TabSummary,
@@ -342,18 +344,16 @@ export async function applyPatchTree(
       continue;
     }
     if (node.inputId === undefined) {
-      if (!node.name?.trim()) {
-        fail(
-          node,
-          node.type === "tab"
-            ? "Creating a tab requires a name."
-            : `Creating a ${node.type} requires a name.`,
-        );
+      if (node.type !== "tab" && !node.name?.trim()) {
+        fail(node, `Creating a ${node.type} requires a name.`);
         continue;
       }
       if (node.type === "tab" && (!node.url || !isWebUrl(node.url))) {
         fail(node, "New tabs need a url (http or https).");
         continue;
+      }
+      if (node.type !== "space" && !node.parent && !resolveSpaceId(node) && !node.folderId) {
+        node.spaceId = snapshot.activeSpaceId;
       }
       if (node.type !== "space" && !resolveSpaceId(node) && !node.parent) {
         fail(node, `Creating a ${node.type} at the root requires spaceId.`);

@@ -356,7 +356,7 @@ Each node in the result is `created`, `patched`, `moved` or `failed`, with the r
 
 - Releases attach `dist/chrome-deck-mcp.mjs` next to the extension zip (see `apps/chrome-deck/scripts/release.mjs`); `scripts/build.mjs` stamps the package version into it.
 - `pnpm build` at the repo root, or `pnpm --filter chrome-mcp build` here, bundles the server to `dist/chrome-deck-mcp.mjs`. Point your client at that path.
-- `src/server.ts` is the entry point, `src/tools.ts` defines the tools, and `src/bridge-server.ts` is the WebSocket side.
+- `src/server.ts` is the entry point, `src/tools.ts` defines the tools, and `src/bridge.ts` names what is Chrome Deck's own. The WebSocket side, which both Decks use, is `packages/mcp-bridge`.
 - The wire protocol shared with the extension lives in `@browser-deck/deck/shared/messaging/chrome-bridge-protocol`. The extension side is `apps/chrome-deck/features/bridge/` (offscreen WebSocket client plus Deck-state command handlers).
 - To add an operation: add a command to `chromeBridgeCommandSchema`, handle it in `chrome-bridge-commands.ts`, then register a tool in `src/tools.ts`.
 - End-to-end check against the real extension: `pnpm --filter chrome-deck verify:mcp` builds both, loads Chrome Deck unpacked in Chromium, turns the bridge on, and drives representative tools over stdio.
