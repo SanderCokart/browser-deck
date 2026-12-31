@@ -429,7 +429,7 @@ function main() {
 
   releaseStep = "MCP server build";
   run("Bundling MCP server", "pnpm", ["--filter", "chrome-mcp", "build"]);
-  const mcpArtifact = path.join(rootDir, "..", "chrome-mcp", "dist", "chrome-deck-mcp.mjs");
+  const mcpArtifact = path.join(rootDir, "..", "chrome-mcp", ".output", "chrome-deck-mcp.mjs");
   if (!fs.existsSync(mcpArtifact)) {
     fail(`No MCP server bundle was found at ${path.relative(rootDir, mcpArtifact)}.`);
   }

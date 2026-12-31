@@ -9,7 +9,7 @@ const { version } = JSON.parse(
   fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 );
 
-export const MCP_OUTFILE = path.join(rootDir, "dist", "chrome-deck-mcp.mjs");
+export const MCP_OUTFILE = path.join(rootDir, ".output", "chrome-deck-mcp.mjs");
 
 const stub = (name) => path.join(rootDir, "scripts", "mcp-stubs", name);
 // Workspaces hoist packages to the monorepo root, so resolve zod, not a path.
@@ -41,7 +41,7 @@ function zodV4OnlyPlugin() {
 }
 
 // Bundles the MCP server and its dependencies into one file so an MCP client
-// only needs `node dist/chrome-deck-mcp.mjs`, with no install step.
+// only needs `node .output/chrome-deck-mcp.mjs`, with no install step.
 export async function buildMcp() {
   await build({
     absWorkingDir: rootDir,

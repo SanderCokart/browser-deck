@@ -116,7 +116,7 @@ fallback; their tags lack the Chrome GIFs the notes embed.
 
    ```bash
    gh release upload v5.7.0 -R $R --clobber apps/zen-deck/.output/zen-deck-v5.7.0-firefox.zip apps/zen-deck/mcp/dist/zen-deck-mcp.mjs
-   gh release upload chrome-deck@1.0.0 -R $R --clobber apps/chrome-deck/.output/chrome-deck-1.0.0-chrome.zip apps/chrome-mcp/dist/chrome-deck-mcp.mjs
+   gh release upload chrome-deck@1.0.0 -R $R --clobber apps/chrome-deck/.output/chrome-deck-1.0.0-chrome.zip apps/chrome-mcp/.output/chrome-deck-mcp.mjs
    gh release edit v5.7.0 -R $R --title "Zen Deck 5.7.0 — Two of a kind" --notes-file apps/zen-deck/docs/releases/v5.7.0.md
    gh release edit chrome-deck@1.0.0 -R $R --title "Chrome Deck 1.0.0 — Separated at build" --notes-file apps/chrome-deck/docs/releases/v1.0.0.md
    ```

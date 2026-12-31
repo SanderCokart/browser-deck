@@ -39,7 +39,7 @@ if (!existsSync(path.join(extensionPath, "manifest.json"))) {
   console.error(`No build at ${extensionPath} — run pnpm build first.`);
   process.exit(1);
 }
-if (!existsSync(path.join(mcpDir, "dist", "chrome-deck-mcp.mjs"))) {
+if (!existsSync(path.join(mcpDir, ".output", "chrome-deck-mcp.mjs"))) {
   console.error("No MCP bundle — run pnpm --filter chrome-mcp build first.");
   process.exit(1);
 }
@@ -78,7 +78,7 @@ async function check(name, fn) {
 
 /** One MCP server and its client, as one Claude session has. */
 function startSession() {
-  const server = spawn("node", [path.join(mcpDir, "dist", "chrome-deck-mcp.mjs")], {
+  const server = spawn("node", [path.join(mcpDir, ".output", "chrome-deck-mcp.mjs")], {
     env: { ...process.env, CHROME_BRIDGE_PORT: PORT },
     stdio: ["pipe", "pipe", "pipe"],
   });
