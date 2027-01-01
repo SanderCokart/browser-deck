@@ -235,7 +235,8 @@ filters the empty overlay to the space you are in.
 - **Releasing:** the versions in both `package.json` files are already raised. From `main`:
   `pnpm release 1.1.0 --full --title … --notes-file …` in `apps/chrome-deck` and
   `pnpm release 5.8.0 --title … --notes-file …` in `apps/zen-deck` (the scripts accept a
-  version that is already set). Working title of both: "Every space its own colour".
+  version that is already set). Titles: Chrome Deck "The deck is
+  stacked" (the user's choice), Zen Deck "Every space its own colour".
 - **Chrome Web Store:** 1.0.1 is `chrome-deck@1.0.1`; the user submits it by
   hand with that tag's `store/listing.md`. Expected extension id
   `fbfagdcgnkmanphipeceofighmnmdgee` (from the dashboard's public key). The
