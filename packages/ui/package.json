@@ -13,6 +13,7 @@
     "./hardware/menu.css": "./src/hardware/menu.css",
     "./hardware/pickr.css": "./src/hardware/pickr.css",
     "./hardware/scroll.css": "./src/hardware/scroll.css",
+    "./hardware/tour.css": "./src/hardware/tour.css",
     "./hooks/useCloseOnOutsideClick": "./src/hooks/useCloseOnOutsideClick.ts",
     "./hooks/useMediaQuery": "./src/hooks/useMediaQuery.ts",
     "./hooks/useStoredValue": "./src/hooks/useStoredValue.ts",

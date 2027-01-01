@@ -132,6 +132,10 @@ import { useCustomTodos } from "../../todos/ui/useCustomTodos";
 import { resolveQuickAction, type CustomQuickAction } from "../../actions/model/quick-actions";
 import { QuickActionContext } from "../../actions/ui/QuickActionContext";
 import { useQuickActions } from "../../actions/ui/useQuickActions";
+import { EMPTY_VIEW, ZEN_TUTORIAL, type TutorialApp } from "../../tutorial/model/steps";
+import { TutorialGuide } from "../../tutorial/ui/TutorialGuide";
+import { useDemoSnapshot } from "../../tutorial/ui/useDemoSnapshot";
+import { useTutorial } from "../../tutorial/ui/useTutorial";
 
 export type { SearchLayout };
 
@@ -177,6 +181,8 @@ export interface SearchAppProps {
    * document plays those voices instead.
    */
   playOpenTransitionSound?: boolean;
+  /** Which steps the tutorial has besides those of the settings. */
+  tutorialApp?: TutorialApp;
 }
 
 export type SearchSessionCache = SearchSnapshotCache & DisplaySettingsCache & StoredStateCache;
@@ -204,6 +210,7 @@ export function SearchApp({
   iconPicker,
   requiredShortcuts,
   playOpenTransitionSound = true,
+  tutorialApp = ZEN_TUTORIAL,
 }: SearchAppProps) {
   const compact = layout === "popup";
   const isSidePanel = layout === "sidepanel";
@@ -294,6 +301,8 @@ export function SearchApp({
     error: string | null;
   } | null>(null);
 
+  const { displaySettings, loaded: settingsLoaded, setDisplaySettings } = useDisplaySettings(cache);
+  const tutorial = useTutorial(tutorialApp, displaySettings);
   const {
     tabs,
     spaces,
@@ -310,9 +319,12 @@ export function SearchApp({
     settleTodoWrite,
     setStatuses,
     setTabTags,
-  } = useSearchSnapshot(cache);
+  } = useDemoSnapshot(
+    useSearchSnapshot(cache),
+    // Its space stays a moment longer than the tour itself.
+    tutorial.step ? tutorial.space : undefined,
+  );
   const { look: spaceLook, setPreview: setLookPreview } = useSpaceLook(spaces);
-  const { displaySettings, loaded: settingsLoaded, setDisplaySettings } = useDisplaySettings(cache);
   const surfaceSettings = useMemo(
     () =>
       isSidePanel
@@ -425,8 +437,18 @@ export function SearchApp({
   const rename = useTabRename({ essentialNames, setEssentialNames, setTabs });
   const todoActions = useTodoActions({ setTodos, setStatuses, settleTodoWrite });
   const statusActions = useStatusActions({ setStatuses });
-  const customTodos = useCustomTodos(cache);
-  const tablessTimers = useTablessTimers(cache);
+  const inTour = tutorial.step !== undefined && Boolean(tutorial.space);
+  const ownTodos = useCustomTodos(cache);
+  const customTodos = inTour
+    ? { ...ownTodos, todos: ownTodos.todos.filter((todo) => todo.createdAt >= tutorial.since) }
+    : ownTodos;
+  const ownTimers = useTablessTimers(cache);
+  const tablessTimers = inTour
+    ? {
+        ...ownTimers,
+        timers: ownTimers.timers.filter((timer) => timer.createdAt >= tutorial.since),
+      }
+    : ownTimers;
   const closeTagMenu = tagState.closeMenu;
   // Read through a ref so the tag context does not change on every keystroke.
   const latestQuery = useRef(query);
@@ -708,8 +730,12 @@ export function SearchApp({
     [requestClose],
   );
 
+  const tutorialTabOpened = useRef(tutorial.tabOpened);
+  tutorialTabOpened.current = tutorial.tabOpened;
   const activateTab = useCallback(
     (tabId: number | undefined, domId: string | undefined, label: string) => {
+      // Before the switch: that can take this page away.
+      tutorialTabOpened.current();
       void sendExtensionMessage({ type: "switchTab", tabId, domId: domId || undefined })
         .then(requestClose)
         .catch((error) => debugError(`Could not switch ${label}:`, error));
@@ -945,6 +971,19 @@ export function SearchApp({
       else next.delete(key);
       return visibleForgeEntries(providers, next, groupByIssue).length;
     },
+  });
+
+  // The tour points at a button of this row, which only shows while it is selected.
+  const tourRowName =
+    inTour && !tutorial.opened ? tutorial.step?.rings?.find((ring) => ring.part)?.row : undefined;
+  const tourRow =
+    tourRowName === undefined
+      ? -1
+      : results.items.findIndex(
+          (item) => item.kind === "tab" && item.data.title.startsWith(`${tourRowName} - `),
+        );
+  useEffect(() => {
+    if (tourRow >= 0 && navigation.selectedIndex !== tourRow) navigation.selectTabIndex(tourRow);
   });
 
   const revealing = reveal !== undefined && reveal !== revealSeen.current;
@@ -1459,6 +1498,7 @@ export function SearchApp({
                   debugError("Could not save complexity:", error),
                 );
                 completeSetup();
+                tutorial.start();
               }}
             />
           ) : (
@@ -1469,6 +1509,7 @@ export function SearchApp({
                   compact={compact}
                   initialValue={revealing ? revealedQuery : query}
                   resetToken={reveal}
+                  helpOpen={inTour && tutorial.step?.shows === "help"}
                   inert={view?.kind === "timer" || view?.kind === "hosts"}
                   searchEngine={displaySettings.searchEngine}
                   onSearchEngineChange={onSearchEngineChange}
@@ -1715,7 +1756,9 @@ export function SearchApp({
                           statusMenuTabId={statusMenu?.tabId ?? null}
                           registerOption={navigation.registerOption}
                           onActivate={activateItem}
-                          onSelect={(index) => navigation.selectTabIndex(index)}
+                          onSelect={(index) => {
+                            if (tourRow < 0) navigation.selectTabIndex(index);
+                          }}
                           clickOpensTab={searchInteraction.clickOpensTab}
                           pickedIds={tabPick.selection.ids}
                           onListClick={(tab, event) => {
@@ -2693,6 +2736,39 @@ export function SearchApp({
                       deckTabId: tab.domId,
                       url,
                     }).catch((error) => debugError("Could not set pinned URL:", error));
+                  }}
+                />
+              )}
+
+              {snapshotLoaded && !isSidePanel && tutorial.space !== undefined && (
+                <TutorialGuide
+                  key={reveal}
+                  tutorial={tutorial}
+                  place="search"
+                  view={{
+                    ...EMPTY_VIEW,
+                    query,
+                    tabMenuOpen: contextMenu !== null,
+                    hostsOpen: view?.kind === "hosts",
+                    pickedTabs: [...tabPick.selection.ids].filter((id) => id !== activePickId)
+                      .length,
+                    timers: timers.size,
+                    todos: todos.size + customTodos.todos.length,
+                    coloured: statuses.size,
+                  }}
+                  onLeave={requestClose}
+                  onStep={({ prefill = "", shows }) => {
+                    if (shows === "hosts" && swapsViews) openHostOverrides(currentTabKey);
+                    else closeView();
+                    setShowTimers(false);
+                    setContextMenu(null);
+                    setStatusMenu(null);
+                    tabPick.clear();
+                    setQuery(prefill);
+                    setQueryRequest((current) => ({
+                      value: prefill,
+                      id: (current?.id ?? 0) + 1,
+                    }));
                   }}
                 />
               )}

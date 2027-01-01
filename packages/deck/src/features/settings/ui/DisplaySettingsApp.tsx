@@ -15,6 +15,8 @@ import type { SoundVoice } from "@browser-deck/ui/sound/engine";
 import { keyPressVoice } from "@browser-deck/ui/sound/key-press-voice";
 import { SoundProvider, useSoundEngine } from "@browser-deck/ui/sound/SoundContext";
 import { useResolvedTheme, type ThemePreference } from "@browser-deck/ui/theme";
+import { ZEN_TUTORIAL, type TutorialApp } from "../../tutorial/model/steps";
+import { TutorialSettings } from "../../tutorial/ui/TutorialSettings";
 import { QuickActionsSettings } from "../../actions/ui/QuickActionsSettings";
 import { TooltipButton } from "../../search/ui/components/TooltipButton";
 import { sendExtensionMessage } from "../../../shared/messaging/client";
@@ -248,6 +250,8 @@ export type DisplaySettingsAppProps = {
   extra?: (settings: DisplaySettings) => ComponentChildren;
   /** Hide controls this app cannot honour. Defaults to Zen's full set. */
   capabilities?: SettingsCapabilities;
+  /** Which steps the tutorial has besides those of the settings. */
+  tutorialApp?: TutorialApp;
 };
 
 /** How long storage can take to report a save back to the page that made it. */
@@ -263,6 +267,7 @@ export function DisplaySettingsApp({
   credits,
   extra,
   capabilities = ZEN_SETTINGS_CAPABILITIES,
+  tutorialApp = ZEN_TUTORIAL,
 }: DisplaySettingsAppProps = {}) {
   const [stored, setStored] = useState<DisplaySettings | null>(null);
   useEffect(() => {
@@ -282,6 +287,7 @@ export function DisplaySettingsApp({
       credits={credits}
       extra={extra}
       capabilities={capabilities}
+      tutorialApp={tutorialApp}
     />
   ) : null;
 }
@@ -294,6 +300,7 @@ function SettingsPage({
   credits,
   extra,
   capabilities,
+  tutorialApp,
 }: {
   initial: DisplaySettings;
   productName: string;
@@ -302,6 +309,7 @@ function SettingsPage({
   credits?: ComponentChildren;
   extra?: (settings: DisplaySettings) => ComponentChildren;
   capabilities: SettingsCapabilities;
+  tutorialApp: TutorialApp;
 }) {
   const [settings, setSettings] = useState<DisplaySettings>(initial);
   const theme = useResolvedTheme(settings.theme);
@@ -396,6 +404,7 @@ function SettingsPage({
               capabilities={capabilities}
               onChange={(flags) => updateSettings(flags)}
             />
+            <TutorialSettings app={tutorialApp} settings={settings} />
             <QuickActionsSettings />
             <Module title="Theme" wide>
               <div class="flex flex-wrap items-end justify-between gap-[var(--zen-space-4)]">

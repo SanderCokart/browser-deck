@@ -1,5 +1,6 @@
 import type { ComponentChildren, JSX } from "preact";
-import { TooltipLegend, useTooltip } from "@browser-deck/ui/primitives/Tooltip";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { TooltipLegend, useTooltip, type TooltipAnchor } from "@browser-deck/ui/primitives/Tooltip";
 
 export type TooltipButtonProps = Omit<
   JSX.ButtonHTMLAttributes<HTMLButtonElement>,
@@ -9,7 +10,35 @@ export type TooltipButtonProps = Omit<
   label: string;
   tooltip?: ComponentChildren;
   class?: string;
+  /** Keeps the tooltip open, also without the pointer on the button. */
+  open?: boolean;
 };
+
+/** The button can still move while the search opens, and the tooltip goes with it. */
+const FOLLOW_MS = 100;
+
+function useHeldOpen(open: boolean) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [held, setHeld] = useState<TooltipAnchor | null>(null);
+  useLayoutEffect(() => {
+    const button = ref.current;
+    if (!open || !button) return;
+    const container = button.closest("[data-zen-ui]") ?? document.body;
+    const follow = () => {
+      const rect = button.getBoundingClientRect();
+      setHeld((now) =>
+        now && now.rect.left === rect.left && now.rect.top === rect.top ? now : { rect, container },
+      );
+    };
+    follow();
+    const timer = setInterval(follow, FOLLOW_MS);
+    return () => {
+      clearInterval(timer);
+      setHeld(null);
+    };
+  }, [open]);
+  return { ref, held };
+}
 
 /**
  * An icon button with a Spec-01 hardware tooltip: a small LCD above the key
@@ -29,16 +58,20 @@ export function TooltipButton({
   onBlur,
   onMouseEnter,
   onMouseLeave,
+  open = false,
   "aria-label": ariaLabel,
   ...rest
 }: TooltipButtonProps) {
   const { anchor, show, hide, showAfterPause } = useTooltip();
+  const { ref, held } = useHeldOpen(open);
+  const shown = held ?? anchor;
 
   return (
     <>
       <button
         type="button"
         {...rest}
+        ref={ref}
         aria-label={ariaLabel ?? label}
         class={className}
         onMouseEnter={(event) => {
@@ -64,7 +97,7 @@ export function TooltipButton({
       >
         {children}
       </button>
-      {anchor && <TooltipLegend content={tooltip ?? label} anchor={anchor} />}
+      {shown && <TooltipLegend content={tooltip ?? label} anchor={shown} />}
     </>
   );
 }

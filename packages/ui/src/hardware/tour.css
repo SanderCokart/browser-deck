@@ -1,0 +1,36 @@
+/*
+ * What the tutorial points at. Blue, because red marks the tab on screen and red, orange
+ * and green are the user's own colours for tabs.
+ */
+:root,
+[data-zen-ui] {
+  --zs-tour: #2f8bff;
+}
+
+.zs-tour-ring {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  border: 2px solid var(--zs-tour);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--zs-tour) 10%, transparent);
+  animation: zs-tour-pulse 1.6s ease-out infinite;
+}
+
+@keyframes zs-tour-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--zs-tour) 55%, transparent);
+  }
+
+  70%,
+  to {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zs-tour-ring {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--zs-tour) 35%, transparent);
+  }
+}

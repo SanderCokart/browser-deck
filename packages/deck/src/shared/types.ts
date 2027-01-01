@@ -40,7 +40,7 @@ export function isUsableTabId(value: unknown): value is number {
 export function formatTabDisplayTitle(tab: TabInfo): string {
   const title = tab.title || "Untitled";
   const customLabel = tab.customLabel?.trim();
-  if (customLabel) {
+  if (customLabel && customLabel !== title) {
     return `${customLabel} | ${title}`;
   }
   return title;

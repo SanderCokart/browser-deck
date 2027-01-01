@@ -8,11 +8,14 @@ export function SearchQueryHelp({
   todos = true,
   forge = true,
   tags = false,
+  open = false,
 }: {
   todos?: boolean;
   forge?: boolean;
   /** `tag:` filters, shown while the Tags feature is on. */
   tags?: boolean;
+  /** Open without the pointer on it. */
+  open?: boolean;
 }) {
   const hints = [
     ...(todos
@@ -87,6 +90,7 @@ export function SearchQueryHelp({
   return (
     <TooltipButton
       label="Search prefixes"
+      open={open}
       data-testid="zen-search-help"
       class="shrink-0 cursor-pointer border-0 bg-transparent p-0 font-mono text-[length:var(--zen-text-sm)] leading-none text-[var(--zs-lcd-dim)] hover:text-[var(--zs-lcd-ink)]"
       tooltip={

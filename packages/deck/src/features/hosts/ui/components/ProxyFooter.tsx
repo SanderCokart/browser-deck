@@ -54,7 +54,12 @@ export function ProxyFooter({ report, onPasteHostsFile }: ProxyFooterProps) {
           content={<span class="break-all whitespace-pre-line">{detail}</span>}
         />
       )}
-      <button type="button" class={linkButtonClass} onClick={onPasteHostsFile}>
+      <button
+        type="button"
+        class={linkButtonClass}
+        data-testid="zen-hosts-paste"
+        onClick={onPasteHostsFile}
+      >
         Paste hosts file
       </button>
     </footer>

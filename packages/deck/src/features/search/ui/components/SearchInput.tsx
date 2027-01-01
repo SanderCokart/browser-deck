@@ -1,9 +1,6 @@
 import type { JSX, Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import {
-  applyOperatorCompletion,
-  operatorCompletion,
-} from "../../model/query-operators";
+import { applyOperatorCompletion, operatorCompletion } from "../../model/query-operators";
 import { parseTodoNavigatorQuery } from "../../model/ranking";
 import {
   applyCommandCompletion,
@@ -53,6 +50,8 @@ export interface SearchInputProps {
   todos?: boolean;
   /** `#` and `!` in the prefix cheat-sheet. Left on when omitted. */
   forge?: boolean;
+  /** The prefix cheat-sheet is open by itself. */
+  helpOpen?: boolean;
   onQueryChange: (query: string) => void;
   onKeyDown: (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => void;
   /** When this changes, the field shows `initialValue` again. The deck stays mounted. */
@@ -129,6 +128,7 @@ export function SearchInput({
   onSearchEngineChange,
   todos,
   forge,
+  helpOpen,
   onQueryChange,
   onKeyDown,
   resetToken,
@@ -388,7 +388,7 @@ export function SearchInput({
           ⏱ {timerHint(todoDraft.endAt)}
         </span>
       )}
-      <SearchQueryHelp todos={todos} forge={forge} tags={tags !== undefined} />
+      <SearchQueryHelp todos={todos} forge={forge} tags={tags !== undefined} open={helpOpen} />
       {actionSummary !== null && (
         <div
           class={cn(
