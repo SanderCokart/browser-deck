@@ -70,6 +70,19 @@ describe("ComplexitySettings", () => {
     unmount();
   });
 
+  it("has fullscreen by itself, between the plain switches and the ones that need it", () => {
+    const { root, unmount } = mount();
+    const ids = [...root.querySelectorAll("input[type='checkbox']")].map((input) =>
+      input.getAttribute("data-testid")?.replace("zen-complexity-", ""),
+    );
+    expect(ids.slice(-3)).toEqual(["fullscreen", "todos", "forgeTree"]);
+    expect(ids).not.toContain("copyLink");
+    expect(
+      root.querySelectorAll("[data-testid='zen-complexity-window'] input[type='checkbox']"),
+    ).toHaveLength(1);
+    unmount();
+  });
+
   it("shows the host override and MCP toggles in both browsers", () => {
     const { root, unmount } = mount();
     expect(root.querySelector("[data-testid='zen-complexity-grids']")).toBeTruthy();

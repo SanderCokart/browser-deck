@@ -88,12 +88,14 @@ const SAFE_TOGGLES: readonly {
     label: "Host overrides",
     hint: "Send hostnames to an IP you choose, like a hosts file. Adds a header button and menus.",
   },
-  {
-    key: "fullscreen",
-    label: "Fullscreen overlay",
-    hint: "Fills the window. Off, the overlay is a centered Spotlight card.",
-  },
 ];
+
+/** On its own: the switches under it need it, and turning it off turns those off. */
+const FULLSCREEN_TOGGLE = {
+  key: "fullscreen",
+  label: "Fullscreen overlay",
+  hint: "Fills the window. Off, the overlay is a centered Spotlight card.",
+} as const satisfies { key: ComplexityFlagKey; label: string; hint: string };
 
 const BLOCKING_TOGGLES: readonly { key: ComplexityFlagKey; label: string; hint: string }[] = [
   {
@@ -113,10 +115,7 @@ function sliderIndex(match: ComplexityMatch, settings: DisplaySettings): number 
   return PRESET_IDS.indexOf(id);
 }
 
-function showToggle(
-  key: ComplexityFlagKey | "grids",
-  capabilities: SettingsCapabilities,
-): boolean {
+function showToggle(key: ComplexityFlagKey | "grids", capabilities: SettingsCapabilities): boolean {
   if (key === "grids") return capabilities.grids;
   if (key === "hosts") return capabilities.hosts;
   if (key === "mcp") return capabilities.mcp;
@@ -188,6 +187,17 @@ export function ComplexitySettings({
             />
           );
         })}
+      </div>
+      <p class="m-0 text-[length:var(--zen-text-sm)] leading-snug text-[var(--zs-ink-3)]">Window</p>
+      <div class="zs-mod-two" data-testid="zen-complexity-window">
+        <FlagSwitch
+          testId="zen-complexity-fullscreen"
+          label={FULLSCREEN_TOGGLE.label}
+          hint={FULLSCREEN_TOGGLE.hint}
+          checked={settings.fullscreen}
+          disabled={disabled}
+          onChange={(checked) => onChange(toggleComplexityFlag(settings, "fullscreen", checked))}
+        />
       </div>
       <p class="m-0 text-[length:var(--zen-text-sm)] leading-snug text-[var(--zs-ink-3)]">
         Needs fullscreen
