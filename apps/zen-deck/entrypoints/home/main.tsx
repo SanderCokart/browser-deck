@@ -1,4 +1,5 @@
 import { zenTutorial } from "@/features/tutorial/app";
+import { ZenOnboarding } from "@/features/onboarding/ZenOnboarding";
 import { render } from "preact";
 import {
   createSearchSessionCache,
@@ -29,6 +30,7 @@ render(
     reveal={1}
     spaceMenu={BasicSpaceMenu}
     iconPicker={ZenIconPicker}
+    onboarding={ZenOnboarding}
   />,
   root,
 );

@@ -196,6 +196,7 @@ export function TimerForm({
       </div>
       <TextField
         label="When"
+        data-testid="zen-timer-when"
         ref={whenInputRef}
         inputClass="h-[calc(var(--zen-font-size)*3.25*var(--zen-scale))] px-[var(--zen-space-3)] text-[length:var(--zen-text-lg)]"
         type="text"

@@ -23,7 +23,11 @@ import {
  * extension id, so there is nothing to pair; the background script follows the
  * stored switch.
  */
-export function ChromeBridgeSettings() {
+export function ChromeBridgeSettings({
+  onEnabledChange,
+}: {
+  onEnabledChange?: (enabled: boolean) => void;
+} = {}) {
   const [enabled, setEnabled] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [configCopied, setConfigCopied] = useState(false);
@@ -53,6 +57,7 @@ export function ChromeBridgeSettings() {
 
   const saveEnabled = (next: boolean) => {
     setEnabled(next);
+    onEnabledChange?.(next);
     void browser.storage.local.set({ [CHROME_BRIDGE_ENABLED_STORAGE_KEY]: next });
   };
 

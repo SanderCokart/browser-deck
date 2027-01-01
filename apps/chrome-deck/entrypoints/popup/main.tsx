@@ -16,6 +16,7 @@ import { CHROME_REQUIRED_SHORTCUTS } from "@/features/search/required-shortcuts"
 import { TutorialPopup } from "@browser-deck/deck/features/tutorial/ui/TutorialPopup";
 import { askForSearch } from "@/features/tutorial/popup";
 import { chromeTutorial } from "@/features/tutorial/app";
+import { ChromeOnboarding } from "@/features/onboarding/ChromeOnboarding";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
 import "@/shared/ui/menu-density.css";
@@ -80,6 +81,7 @@ function OverlaySearch() {
       searchInteraction={CHROME_SEARCH_INTERACTION}
       spaceMenu={SpaceMenu}
       iconPicker={IconPicker}
+      onboarding={ChromeOnboarding}
       requiredShortcuts={CHROME_REQUIRED_SHORTCUTS}
       playOpenTransitionSound={false}
     />
@@ -113,6 +115,7 @@ render(
       searchInteraction={CHROME_SEARCH_INTERACTION}
       spaceMenu={SpaceMenu}
       iconPicker={IconPicker}
+      onboarding={ChromeOnboarding}
       requiredShortcuts={CHROME_REQUIRED_SHORTCUTS}
     />
   ),

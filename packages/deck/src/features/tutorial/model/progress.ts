@@ -1,4 +1,5 @@
 import type {
+  Ring,
   TutorialApp,
   TutorialContext,
   TutorialPlace,
@@ -75,10 +76,18 @@ export function lowered(before: TutorialView, now: TutorialView): TutorialView {
 }
 
 /** What the surface that does not have the step says instead. */
-export const ELSEWHERE: Record<TutorialPlace, { title: string; text: string }> = {
+export const ELSEWHERE: Record<
+  TutorialPlace,
+  { title: string; text: string; rings?: readonly Ring[] }
+> = {
   search: { title: "On to the search", text: "The tour goes on there. Press `{search}`." },
   panel: {
     title: "On to the side panel",
     text: "The tour goes on there. Press `{sidePanel}`, or right-click a page and choose Open TabDeck side panel.",
+  },
+  settings: {
+    title: "Changed your mind?",
+    text: "Do you want to change any of this later? You can, in Settings: press `⚙` in the search, or Deck's icon in the toolbar. Have a look there to finish the tour.",
+    rings: [{ part: "[aria-label='Open display settings']" }],
   },
 };

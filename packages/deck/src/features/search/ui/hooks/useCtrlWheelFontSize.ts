@@ -1,31 +1,28 @@
 import { useEffect, useRef } from "preact/hooks";
-import {
-  saveDisplaySettings,
-  type DisplaySettings,
-} from "../../../settings/model/display-settings";
 import { stepFontSize } from "../../../settings/model/ui-scale";
 import type { SoundApi } from "@browser-deck/ui/sound/SoundContext";
 
 /**
  * Ctrl + mouse wheel over the overlay grows or shrinks the font size, one pixel a
- * notch, and saves it like any other display setting. Each step that actually
- * moves ticks, the same as the font size slider. The listener is not passive
+ * notch. Each step that actually moves ticks, the same as the font size slider. The listener is not passive
  * so the wheel can cancel the browser's own Ctrl + wheel page zoom.
  */
 export function useCtrlWheelFontSize(
   element: HTMLElement | null,
-  displaySettings: DisplaySettings,
+  fontSize: number,
+  /** Saves it too. The same each render. */
+  onChange: (fontSize: number) => void,
   enabled: boolean,
   sound?: SoundApi,
 ): void {
   // Kept current by hand, not on every render: a fast burst of notches must step
-  // from the value just saved, not from a prop the storage event has not caught up to.
-  const latest = useRef(displaySettings);
+  // from the value just set, not from a prop that is still to come.
+  const latest = useRef(fontSize);
   const soundRef = useRef(sound);
 
   useEffect(() => {
-    latest.current = displaySettings;
-  }, [displaySettings]);
+    latest.current = fontSize;
+  }, [fontSize]);
 
   useEffect(() => {
     soundRef.current = sound;
@@ -37,14 +34,14 @@ export function useCtrlWheelFontSize(
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
       event.preventDefault();
-      const next = stepFontSize(latest.current.fontSize, event.deltaY);
-      if (next === latest.current.fontSize) return;
-      latest.current = { ...latest.current, fontSize: next };
+      const next = stepFontSize(latest.current, event.deltaY);
+      if (next === latest.current) return;
+      latest.current = next;
       soundRef.current?.play("tick");
-      void saveDisplaySettings(latest.current);
+      onChange(next);
     };
 
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
-  }, [enabled, element]);
+  }, [enabled, element, onChange]);
 }

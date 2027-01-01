@@ -151,7 +151,7 @@ describe("DisplaySettingsApp", () => {
         ...DEFAULT_DISPLAY_SETTINGS,
         detectForgeIssues: true,
         groupFolders: false,
-        groupSubfolders: false,
+        groupSubfolders: true,
       },
     });
 

@@ -135,4 +135,26 @@ describe("TutorialGuide", () => {
     await show(tutorialAt("find"), {}, "panel");
     expect(find("")).toBeNull();
   });
+
+  it("ends on the settings page, and elsewhere says how to get there", async () => {
+    const sendMessage = vi.fn(async () => undefined);
+    Object.assign(globalThis, { browser: { runtime: { sendMessage } } });
+    const tutorial = tutorialAt("finish", { number: 5, previous: step("agents") });
+    await show(tutorial, {}, "search");
+    expect(find("")?.textContent).toContain("Settings");
+    expect(find("-next")).toBeNull();
+    expect(find("-stop")).not.toBeNull();
+    find("-settings")!.click();
+    expect(sendMessage).toHaveBeenCalledWith({ type: "openSettings" });
+
+    await show(tutorial, {}, "settings");
+    expect(find("-next")?.textContent).toBe("Finish");
+    expect(find("-back")).toBeNull();
+    find("-next")!.click();
+    expect(tutorial.next).toHaveBeenCalledOnce();
+
+    // The settings page has nothing to say about the other steps.
+    await show(tutorialAt("find"), {}, "settings");
+    expect(find("")).toBeNull();
+  });
 });

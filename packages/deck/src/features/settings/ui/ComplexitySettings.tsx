@@ -27,6 +27,9 @@ const PRESET_LABELS: Record<ComplexityMatch, string> = {
   dev: "Dev",
   custom: "Custom",
 };
+const WIDEST_LABEL = Object.values(PRESET_LABELS)
+  .reduce((widest, label) => (label.length > widest.length ? label : widest))
+  .toUpperCase();
 
 const SAFE_TOGGLES: readonly {
   key: ComplexityFlagKey | "grids";
@@ -51,7 +54,7 @@ const SAFE_TOGGLES: readonly {
   {
     key: "groupFolders",
     label: "Folder grouping",
-    hint: "Groups tab results by Zen folders.",
+    hint: "Lists the tabs of a folder together.",
   },
   {
     key: "contextMenu",
@@ -76,7 +79,7 @@ const SAFE_TOGGLES: readonly {
   {
     key: "mcp",
     label: "MCP bridge",
-    hint: "Shows the MCP module on this page. Connecting still needs a token.",
+    hint: "Adds the settings to connect an AI agent, such as Claude or Cursor. It stays off until you turn it on there.",
   },
   {
     key: "statusBar",
@@ -149,6 +152,7 @@ export function ComplexitySettings({
         disabled={disabled}
         value={index}
         display={PRESET_LABELS[match].toUpperCase()}
+        widestDisplay={WIDEST_LABEL}
         onChange={(next) => {
           const id = PRESET_IDS[next] as ComplexityPresetId | undefined;
           if (id) onChange(applyPreset(id));

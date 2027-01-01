@@ -1,9 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { debugError } from "@browser-deck/core/debug";
 import { cn } from "@browser-deck/ui/cn";
 import { settingsKeyClass } from "@browser-deck/ui/button-styles";
 import "@browser-deck/ui/hardware/menu.css";
 import "@browser-deck/ui/hardware/tour.css";
+import { sendExtensionMessage } from "../../../shared/messaging/client";
 import { placeCentred, placeNear, type Box } from "../model/place-card";
 import { ELSEWHERE, forApp, lowered } from "../model/progress";
 import type { Ring, TutorialPlace, TutorialStep, TutorialView } from "../model/steps";
@@ -104,7 +106,9 @@ export function TutorialGuide({
     withShortcuts !== undefined &&
     !inPopup &&
     (here || place === "search" || (previous && forApp(previous.place, app) === place));
-  const rings = here ? (tutorial.opened ? step?.opened : step)?.rings : undefined;
+  /** Another surface has the step: this one only says how to get there. */
+  const elsewhere = !here && stepPlace !== undefined ? ELSEWHERE[stepPlace] : undefined;
+  const rings = elsewhere ? elsewhere.rings : (tutorial.opened ? step?.opened : step)?.rings;
   const near = asideOf !== undefined || rings !== undefined;
   /** What is being said now: a place found for something else is not for this. */
   const of = `${stepId ?? stepPlace} ${tutorial.opened}`;
@@ -139,7 +143,10 @@ export function TutorialGuide({
         scrolled.current = stepId;
         found[0].scrollIntoView?.({ block: "nearest" });
       }
-      const boxes = found.map(boxOf).filter((box) => box.width > 0);
+      const boxes = found
+        .filter(isInSight)
+        .map(boxOf)
+        .filter((box) => box.width > 0);
       const room = { width: window.innerWidth, height: window.innerHeight };
       const size = { width: card.offsetWidth, height: card.offsetHeight };
       const bar = asideOf ? surface?.querySelector(asideOf) : undefined;
@@ -166,7 +173,7 @@ export function TutorialGuide({
       }
       if (!settled) {
         const ready =
-          !missing && (rings === undefined || tutorial.opened || begun.current === stepId);
+          !missing && (!here || rings === undefined || tutorial.opened || begun.current === stepId);
         settled =
           performance.now() - start > GIVE_UP_MS ||
           (ready && performance.now() - since >= STILL_MS);
@@ -195,7 +202,7 @@ export function TutorialGuide({
   }, [visible, of, rings, near, asideOf]);
 
   if (!step || !stepPlace || !visible || !withShortcuts) return null;
-  const { title, text } = here ? tutorialText(tutorial, step) : ELSEWHERE[stepPlace];
+  const { title, text } = elsewhere ?? tutorialText(tutorial, step);
   const task = here && !tutorial.opened ? step.task : undefined;
   const message = task && step.message;
   const waiting = task !== undefined && !done;
@@ -288,20 +295,34 @@ export function TutorialGuide({
           </p>
         )}
         <div class="flex items-center gap-[var(--zen-space-2)]">
-          {!last && (
+          {(!last || !here) && (
             <GuideKey id="stop" onClick={tutorial.stop}>
               Stop
             </GuideKey>
           )}
           <span class="flex-1" />
-          {previous && (
+          {previous && !(here && place === "settings") && (
             <GuideKey id="back" onClick={tutorial.back}>
               Back
             </GuideKey>
           )}
-          <GuideKey id="next" strong={!waiting && here} onClick={tutorial.next}>
-            {last ? "Finish" : waiting || !here ? "Skip" : "Next"}
-          </GuideKey>
+          {elsewhere === ELSEWHERE.settings ? (
+            <GuideKey
+              id="settings"
+              strong
+              onClick={() =>
+                void sendExtensionMessage({ type: "openSettings" }).catch((error) =>
+                  debugError("Could not open settings:", error),
+                )
+              }
+            >
+              Settings
+            </GuideKey>
+          ) : (
+            <GuideKey id="next" strong={!waiting && here} onClick={tutorial.next}>
+              {last ? "Finish" : waiting || !here ? "Skip" : "Next"}
+            </GuideKey>
+          )}
         </div>
       </div>
     </>
@@ -316,7 +337,19 @@ function boxOf(element: Element): Box {
 const ROWS = "[data-testid='zen-search-item'], li.cd-row";
 const FOLDERS = "[data-testid='zen-folder-section'], .cd-folder";
 
-function findRing(surface: Element, { row, folder, part }: Ring): Element | undefined {
+/** Not scrolled away: a ring is over everything, so it would mark what is there instead. */
+function isInSight(element: Element): boolean {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  const [x, y] = [left + width / 2, top + height / 2];
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    if (getComputedStyle(box).overflowY === "visible") continue;
+    const around = box.getBoundingClientRect();
+    if (x < around.left || x > around.right || y < around.top || y > around.bottom) return false;
+  }
+  return true;
+}
+
+function findRing(surface: Element, { row, folder, part, opens }: Ring): Element | undefined {
   const named = (selector: string, name: string) =>
     [...surface.querySelectorAll(selector)].find((element) => element.textContent?.includes(name));
   const inside =
@@ -325,7 +358,8 @@ function findRing(surface: Element, { row, folder, part }: Ring): Element | unde
       : folder !== undefined
         ? named(FOLDERS, folder)
         : surface;
-  return (part ? inside?.querySelector(part) : inside) ?? undefined;
+  const opened = opens ? inside?.querySelector(opens) : undefined;
+  return opened ?? (part ? inside?.querySelector(part) : inside) ?? undefined;
 }
 
 /** The title and text of the step someone is at. */

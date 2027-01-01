@@ -17,6 +17,9 @@ import { keyPressVoice } from "@browser-deck/ui/sound/key-press-voice";
 import { usePageZoom } from "../hooks/usePageZoom";
 import { useResolvedTheme } from "@browser-deck/ui/theme";
 
+/** How long a replayed transition leaves the deck away. */
+const REPLAY_AWAY_MS = 250;
+
 /**
  * The outer frame for both search surfaces.
  *
@@ -37,6 +40,7 @@ export function SearchShell({
   onClose,
   onRequestClose,
   displaySettings,
+  onFontSize,
   spaceLook,
   aspect = "1/1",
   chassis,
@@ -49,12 +53,16 @@ export function SearchShell({
   /** Empty chrome (column leftover, chassis gutter) can reclaim search focus. */
   onEmptySpaceMouseDown,
   playOpenTransitionSound = true,
+  sizes = displaySettings,
+  replay = 0,
   children,
 }: {
   layout: SearchLayout;
   onClose: () => void;
   onRequestClose?: () => void;
   displaySettings: DisplaySettings;
+  /** Ctrl and the wheel. The same each render. */
+  onFontSize: (fontSize: number) => void;
   /** The frame of the space on screen, over the theme's. */
   spaceLook?: SpaceLook | undefined;
   aspect?: OmnibarAspect;
@@ -68,6 +76,10 @@ export function SearchShell({
   onEmptySpaceMouseDown?: (event: MouseEvent) => void;
   /** When false, enter/exit motion still runs but this surface stays silent. */
   playOpenTransitionSound?: boolean;
+  /** Draw the deck at these sizes instead: where the user is setting them, the sliders hold still. */
+  sizes?: DisplaySettings;
+  /** Increments to show the transition: the deck goes, and comes back. */
+  replay?: number;
   children: ComponentChildren;
 }) {
   const { theme, style: colors } = frameStyle(
@@ -94,7 +106,8 @@ export function SearchShell({
   // Ctrl + wheel changes the font size on the overlay; the popup's size is fixed.
   useCtrlWheelFontSize(
     overlay,
-    displaySettings,
+    displaySettings.fontSize,
+    onFontSize,
     layout === "overlay" || layout === "newtab",
     sound,
   );
@@ -171,6 +184,31 @@ export function SearchShell({
     scrim,
   ]);
 
+  const seenReplay = useRef(replay);
+  const replayTimer = useRef<ReturnType<typeof setTimeout>>();
+  const stopReplay = () => {
+    clearTimeout(replayTimer.current);
+    if (chassisEl) chassisEl.style.visibility = "";
+  };
+  useEffect(() => stopReplay, [chassisEl]);
+  useLayoutEffect(() => {
+    if (replay === seenReplay.current || !chassisEl) return;
+    seenReplay.current = replay;
+    stopReplay();
+    const { openTransition: kind, openTransitionMs: ms } = displaySettings;
+    soundRef.current?.play(openTransitionVoice(kind, ms, "out"));
+    void controller.current?.exit(scrim, chassisEl, kind, ms).then((finished) => {
+      if (!finished) return;
+      // Without a transition it has not moved.
+      chassisEl.style.visibility = "hidden";
+      replayTimer.current = setTimeout(() => {
+        chassisEl.style.visibility = "";
+        soundRef.current?.play(openTransitionVoice(kind, ms, "in"));
+        void controller.current?.enter(scrim, chassisEl, kind, ms);
+      }, REPLAY_AWAY_MS);
+    });
+  }, [chassisEl, displaySettings, replay, scrim]);
+
   // Presses are heard on the way down and up, from one listener for the whole surface.
   const onPointerDown = (event: PointerEvent) => {
     if (exiting.current) return;
@@ -222,7 +260,7 @@ export function SearchShell({
         onContextMenu={(event) => event.preventDefault()}
         data-theme={theme}
         style={{
-          ...uiScaleStyle(displaySettings, "overlay", layout === "newtab" ? zoom : undefined),
+          ...uiScaleStyle(sizes, "overlay", layout === "newtab" ? zoom : undefined),
           colorScheme: theme,
           ...colors,
         }}
@@ -242,7 +280,7 @@ export function SearchShell({
       data-omnibar-stage={open ? "open" : "loading"}
       data-open-transition={displaySettings.openTransition}
       style={{
-        ...uiScaleStyle(displaySettings, "overlay", zoom),
+        ...uiScaleStyle(sizes, "overlay", zoom),
         "--zs-bg-opacity": String(backgroundPercent / 100),
         colorScheme: theme,
         ...colors,

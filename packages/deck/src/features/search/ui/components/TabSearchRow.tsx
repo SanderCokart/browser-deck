@@ -67,11 +67,15 @@ export const TabSearchRow = memo(function TabSearchRow({
   const tabId = tabKey(tab);
 
   return (
-    <div
-      class={cn("flex min-w-0 flex-1 flex-col", tab.loaded === false && UNLOADED_CLASS)}
-      data-unloaded={tab.loaded === false ? "" : undefined}
-    >
-      <div class="zs-row-line flex min-h-[var(--zen-row-height)] min-w-0 items-center gap-[var(--zen-space-3)]">
+    <div class="flex min-w-0 flex-1 flex-col">
+      {/* Only the line itself: dimmed, the timer form and the buttons look switched off. */}
+      <div
+        class={cn(
+          "zs-row-line flex min-h-[var(--zen-row-height)] min-w-0 items-center gap-[var(--zen-space-3)]",
+          tab.loaded === false && UNLOADED_CLASS,
+        )}
+        data-unloaded={tab.loaded === false ? "" : undefined}
+      >
         {tab.favIconUrl && (
           <img src={tab.favIconUrl} alt="" class="size-[var(--zen-icon-lg)] shrink-0 rounded-md" />
         )}

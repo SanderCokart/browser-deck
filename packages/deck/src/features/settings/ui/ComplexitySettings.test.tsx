@@ -20,6 +20,14 @@ function mount(settings = { ...DEFAULT_DISPLAY_SETTINGS, ...applyPreset("simple"
 }
 
 describe("ComplexitySettings", () => {
+  it("keeps room for the longest preset, so the slider does not move while it is dragged", () => {
+    for (const preset of ["simple", "enhanced", "pro", "dev"] as const) {
+      const { root, unmount } = mount({ ...DEFAULT_DISPLAY_SETTINGS, ...applyPreset(preset) });
+      expect(root.querySelector(".zs-readout")?.getAttribute("data-widest")).toBe("ENHANCED");
+      unmount();
+    }
+  });
+
   it("applies Pro when the slider moves to that preset", () => {
     const { root, onChange, unmount } = mount();
     const slider = root.querySelector<HTMLInputElement>("[data-testid='zen-complexity-preset']")!;

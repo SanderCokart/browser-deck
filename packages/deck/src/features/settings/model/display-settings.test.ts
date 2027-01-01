@@ -36,7 +36,7 @@ describe("display settings", () => {
       ...DEFAULT_DISPLAY_SETTINGS,
       detectForgeIssues: false,
       groupFolders: false,
-      groupSubfolders: false,
+      groupSubfolders: true,
     });
     await expect(
       saveDisplaySettings({
@@ -48,14 +48,14 @@ describe("display settings", () => {
       ...DEFAULT_DISPLAY_SETTINGS,
       detectForgeIssues: false,
       groupFolders: false,
-      groupSubfolders: false,
+      groupSubfolders: true,
     });
     expect(set).toHaveBeenCalledWith({
       displaySettings: {
         ...DEFAULT_DISPLAY_SETTINGS,
         detectForgeIssues: false,
         groupFolders: false,
-        groupSubfolders: false,
+        groupSubfolders: true,
       },
     });
   });
@@ -240,7 +240,7 @@ describe("display settings", () => {
       ...DEFAULT_DISPLAY_SETTINGS,
       detectForgeIssues: true,
       groupFolders: false,
-      groupSubfolders: false,
+      groupSubfolders: true,
     });
     unsubscribe();
     expect(removeListener).toHaveBeenCalledWith(onChanged);

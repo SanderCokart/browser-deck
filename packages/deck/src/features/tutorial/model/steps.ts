@@ -58,8 +58,8 @@ export const EMPTY_VIEW: TutorialView = {
   splits: 0,
 };
 
-/** The search (Alt+F and New Tab), or Chrome Deck's side panel. */
-export type TutorialPlace = "search" | "panel";
+/** The search (Alt+F and New Tab), Chrome Deck's side panel, or the settings page. */
+export type TutorialPlace = "search" | "panel" | "settings";
 
 /**
  * Something on screen: a part of a tab's row, that row itself, a folder with its tabs, or
@@ -72,6 +72,8 @@ export interface Ring {
   folder?: string;
   /** CSS selector, in the row when there is one. */
   part?: string;
+  /** What it opens in that same row, which gets the ring for as long as it is there. */
+  opens?: string;
 }
 
 /**
@@ -225,7 +227,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     title: "Timers",
     text: "Pizza in the oven? Get a notification that brings you back to it. You can write `20m` or `friday at 5pm`. `{timer}` sets one on the tab you are on.",
     when: ({ settings }) => settings.timers,
-    rings: [{ row: "Pizza", part: testId("zen-timer-button") }],
+    rings: [{ row: "Pizza", part: testId("zen-timer-button"), opens: testId("zen-timer-when") }],
     task: {
       text: "On the tab “Pizza”, press the clock and set `20m`.",
       done: (now, before) => now.timers > before.timers,
@@ -422,9 +424,11 @@ export const TUTORIAL: readonly TutorialStep[] = [
     rings: [{ part: ".cd-spaces" }],
   },
   {
+    // The search and the panel say how to get there (`ELSEWHERE`), and the tour ends there.
     id: "finish",
-    place: { zen: "search", chrome: "panel" },
+    place: "settings",
     title: "That is all",
-    text: "Finish closes the tour's space and brings you back to your own. Change features or take the tour again in Settings: click Deck's icon in the toolbar.",
+    text: "Here you change what you have turned on, and everything else, any time you like. You can take the tour again too. Finish closes the tour's space; this page stays open.",
+    rings: [{ part: testId("zen-complexity-preset") }],
   },
 ];

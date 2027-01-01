@@ -22,7 +22,11 @@ import {
  * The switch for the local MCP server. There is nothing to pair; the background
  * script follows the stored switch.
  */
-export function BridgeSettings() {
+export function BridgeSettings({
+  onEnabledChange,
+}: {
+  onEnabledChange?: (enabled: boolean) => void;
+} = {}) {
   const [enabled, setEnabled] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [configCopied, setConfigCopied] = useState(false);
@@ -52,6 +56,7 @@ export function BridgeSettings() {
 
   const saveEnabled = (next: boolean) => {
     setEnabled(next);
+    onEnabledChange?.(next);
     void browser.storage.local.set({ [BRIDGE_ENABLED_STORAGE_KEY]: next });
   };
 

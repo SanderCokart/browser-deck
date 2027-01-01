@@ -1141,6 +1141,15 @@
     top: var(--zen-row-pad-y);
   }
 
+  /* The setup's example: what belongs to a row, and what is only the gap to the next. */
+  [data-boxes] .zs-row:not(:hover) {
+    background-color: var(--zs-line-soft);
+  }
+
+  [data-boxes] .zs-row:hover {
+    background-color: var(--zs-hair);
+  }
+
   .zs-row-title {
     flex: 0 1 auto;
     min-width: 0;
@@ -2064,6 +2073,20 @@
     flex: none;
   }
 
+  /* Words of different lengths, unlike numbers, which line up on the right. */
+  .zs-readout[data-widest] {
+    text-align: center;
+  }
+
+  /* Takes its width and no height. */
+  .zs-readout[data-widest]::before {
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    content: attr(data-widest);
+  }
+
   .zs-readout > u {
     margin-left: 2px;
     color: var(--zs-lcd-dim);
@@ -2264,13 +2287,18 @@
     box-shadow: none;
   }
 
-  /* First-run complexity card: large enough for every flag, independent of Spotlight. */
+  /* First-run setup: large enough for every switch, and for the controls beside an example. */
   [data-omnibar][data-omnibar-layout="setup"] {
     --zen-scale: 1.15;
-    width: min(calc(var(--zen-font-size) * 56), 90%);
-    height: min(calc(var(--zen-font-size) * 48), 92%);
+    width: min(calc(var(--zen-font-size) * 84), 94%);
+    height: min(calc(var(--zen-font-size) * 54), 92%);
     max-height: 92%;
     border-radius: var(--zs-r-card);
+  }
+
+  /* One module a step: nothing to number. */
+  .zs-setup .zs-mod-head::before {
+    content: none;
   }
 
   /*

@@ -7,9 +7,8 @@ import { chromeTutorial } from "@/features/tutorial/app";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
 
-/** Shared mount for the floating settings window and chrome://extensions Options. */
-export function mountChromeSettings(root: HTMLElement): void {
-  render(
+export function ChromeSettings() {
+  return (
     <DisplaySettingsApp
       productName="TabDeck"
       wipeHint="Clears this extension's storage, and the synced settings in your Google account while sync is on."
@@ -17,7 +16,11 @@ export function mountChromeSettings(root: HTMLElement): void {
       capabilities={CHROME_SETTINGS_CAPABILITIES}
       tutorialApp={chromeTutorial()}
       extra={(settings) => (settings.mcp ? <ChromeBridgeSettings /> : null)}
-    />,
-    root,
+    />
   );
+}
+
+/** Shared mount for the floating settings window and chrome://extensions Options. */
+export function mountChromeSettings(root: HTMLElement): void {
+  render(<ChromeSettings />, root);
 }

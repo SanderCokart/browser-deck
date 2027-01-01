@@ -253,6 +253,12 @@ this.zenTabs = class extends ExtensionAPI {
       return windows;
     }
 
+    /** The window the user was last in. A popup of Deck's in front of it has no spaces. */
+    function mostRecentMainWindow() {
+      const windows = windowsByZOrder().filter(isBrowserWindow);
+      return windows.find((win) => !isPopupWindow(win)) ?? windows[0];
+    }
+
     function resolveWindow(anchorTabId) {
       // Each Zen window has its own gBrowser / gZenWorkspaces. Picking the first
       // enumerated window makes search, rename, and activation hit the oldest
@@ -266,8 +272,8 @@ this.zenTabs = class extends ExtensionAPI {
       }
 
       try {
-        const recent = getServices().wm.getMostRecentWindow("navigator:browser");
-        if (isBrowserWindow(recent)) {
+        const recent = mostRecentMainWindow();
+        if (recent) {
           debugLog("getWin via most recent browser window", { anchorTabId });
           return { win: recent, source: "most-recent" };
         }

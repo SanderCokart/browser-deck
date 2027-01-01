@@ -12,7 +12,6 @@ import type { ForgeKindFilter } from "../../forge/model/forge-filter";
 import { ForgeIssueNavigator } from "../../forge/ui/ForgeIssueNavigator";
 import { useForgeCollapse, useStoredCollapse } from "../../forge/ui/useForgeCollapse";
 import { useStoredValue, type StoredStateCache } from "@browser-deck/ui/hooks/useStoredValue";
-import { useComplexitySetup } from "./hooks/useComplexitySetup";
 import {
   collectTabFolderKeys,
   TAB_FOLDER_COLLAPSED_STORAGE_KEY,
@@ -67,16 +66,13 @@ import { quickTags } from "../../tags/model/tags";
 import { TimerIcon } from "./components/TimerIcon";
 import { useCloseOnOutsideClick } from "@browser-deck/ui/hooks/useCloseOnOutsideClick";
 import { useDisplaySettings, type DisplaySettingsCache } from "./hooks/useDisplaySettings";
-import { saveDisplaySettings } from "../../settings/model/display-settings";
+import { saveDisplaySettings, type DisplaySettings } from "../../settings/model/display-settings";
 import {
-  applyPreset,
-  type ComplexityFlags,
   type SearchInteraction,
   type SettingsCapabilities,
   ZEN_SEARCH_INTERACTION,
   ZEN_SETTINGS_CAPABILITIES,
 } from "../../settings/model/complexity";
-import { ComplexitySetupCard } from "./components/ComplexitySetupCard";
 import { ShortcutNotice } from "../../shortcuts/ui/ShortcutNotice";
 import type { RequiredShortcut } from "../../shortcuts/model/missing-shortcuts";
 import { useOverlayEntrance } from "./hooks/useOverlayEntrance";
@@ -133,6 +129,8 @@ import { resolveQuickAction, type CustomQuickAction } from "../../actions/model/
 import { QuickActionContext } from "../../actions/ui/QuickActionContext";
 import { useQuickActions } from "../../actions/ui/useQuickActions";
 import { EMPTY_VIEW, ZEN_TUTORIAL, type TutorialApp } from "../../tutorial/model/steps";
+import type { OnboardingProps } from "../../onboarding/ui/Onboarding";
+import { useSetup } from "../../onboarding/ui/useSetup";
 import { TutorialGuide } from "../../tutorial/ui/TutorialGuide";
 import { useDemoSnapshot } from "../../tutorial/ui/useDemoSnapshot";
 import { useTutorial } from "../../tutorial/ui/useTutorial";
@@ -183,6 +181,11 @@ export interface SearchAppProps {
   playOpenTransitionSound?: boolean;
   /** Which steps the tutorial has besides those of the settings. */
   tutorialApp?: TutorialApp;
+  /**
+   * The first-run setup, with what the app has of its own. Handed in, as `iconPicker` is:
+   * without it the search opens straight away, and the setup waits for a page that has it.
+   */
+  onboarding?: ComponentType<OnboardingProps>;
 }
 
 export type SearchSessionCache = SearchSnapshotCache & DisplaySettingsCache & StoredStateCache;
@@ -211,6 +214,7 @@ export function SearchApp({
   requiredShortcuts,
   playOpenTransitionSound = true,
   tutorialApp = ZEN_TUTORIAL,
+  onboarding: Setup,
 }: SearchAppProps) {
   const compact = layout === "popup";
   const isSidePanel = layout === "sidepanel";
@@ -301,7 +305,12 @@ export function SearchApp({
     error: string | null;
   } | null>(null);
 
-  const { displaySettings, loaded: settingsLoaded, setDisplaySettings } = useDisplaySettings(cache);
+  const {
+    displaySettings,
+    loaded: settingsLoaded,
+    setDisplaySettings,
+    updateDisplaySettings,
+  } = useDisplaySettings(cache);
   const tutorial = useTutorial(tutorialApp, displaySettings);
   const {
     tabs,
@@ -326,23 +335,32 @@ export function SearchApp({
   );
   const { look: spaceLook, setPreview: setLookPreview } = useSpaceLook(spaces);
   const surfaceSettings = useMemo(
-    () =>
-      isSidePanel
-        ? {
-            ...displaySettings,
-            detectForgeIssues: true,
-            forgeTree: true,
-            todos: true,
-            timers: true,
-          }
-        : displaySettings,
-    [displaySettings, isSidePanel],
+    () => ({
+      ...displaySettings,
+      // Without a switch for it, a stored "off" was never a choice.
+      ...(settingsCapabilities.nestedFolders ? {} : { groupSubfolders: true }),
+      ...(isSidePanel
+        ? { detectForgeIssues: true, forgeTree: true, todos: true, timers: true }
+        : {}),
+    }),
+    [displaySettings, isSidePanel, settingsCapabilities],
   );
-  const { setupDone, completeSetup } = useComplexitySetup();
-  const [setupDraft, setSetupDraft] = useState<ComplexityFlags>(() => applyPreset("simple"));
   // First run: the New Tab page is often the first surface people see, so it
   // gets the setup card too, not only the Alt+F overlay.
-  const setupInProgress = (layout === "overlay" || isNewTab) && !setupDone;
+  const setup = useSetup(
+    Setup !== undefined && (layout === "overlay" || isNewTab),
+    { value: displaySettings, loaded: settingsLoaded },
+    updateDisplaySettings,
+    cache,
+  );
+  const setupInProgress = setup.step !== undefined;
+  /** Counts the previews of the transition. */
+  const [replay, setReplay] = useState(0);
+  // While the sizes are being set only the example follows them: a slider that grows along
+  // moves away from under the pointer.
+  const sizesBefore = useRef<DisplaySettings>();
+  if (setup.step !== "size") sizesBefore.current = undefined;
+  else sizesBefore.current ??= displaySettings;
   const { essentialNames, setEssentialNames } = useEssentialTabNames();
   const sound = useSoundEngine({
     enabled: displaySettings.soundEnabled,
@@ -915,7 +933,8 @@ export function SearchApp({
       todoOrder.loaded &&
       tagState.loaded &&
       quickActions.loaded &&
-      (setupDone ? snapshotLoaded : true),
+      setup.loaded &&
+      (setupInProgress || snapshotLoaded),
   );
 
   const shiftEnterRef = useRef(() => undefined as void);
@@ -1198,12 +1217,13 @@ export function SearchApp({
     }
   };
 
+  const setFontSize = useCallback(
+    (fontSize: number) => updateDisplaySettings({ fontSize }),
+    [updateDisplaySettings],
+  );
+
   const onSearchEngineChange = (engineId: SearchEngineId) => {
-    const next = { ...displaySettings, searchEngine: engineId };
-    setDisplaySettings(next);
-    void saveDisplaySettings(next).catch((error) =>
-      debugError("Could not save search engine:", error),
-    );
+    updateDisplaySettings({ searchEngine: engineId });
   };
 
   const closeView = useCallback(() => {
@@ -1276,8 +1296,8 @@ export function SearchApp({
       }
       // The theme dialog listens on the window too, and drops the unsaved look;
       // the icon picker closes itself.
-      const page = navigation.inputRef.current?.getRootNode() as ParentNode | undefined;
-      if (page?.querySelector("[data-testid='zen-space-look'], [data-testid='zen-icon-picker']"))
+      const page = (navigation.inputRef.current?.getRootNode() ?? document) as ParentNode;
+      if (page.querySelector("[data-testid='zen-space-look'], [data-testid='zen-icon-picker']"))
         return;
       if (event.target instanceof Element) {
         if (event.target.closest("[data-testid='zen-custom-todo-row']")) return;
@@ -1457,6 +1477,7 @@ export function SearchApp({
           onClose={onClose}
           onRequestClose={requestClose}
           displaySettings={displaySettings}
+          onFontSize={setFontSize}
           spaceLook={spaceLook}
           aspect={layout === "overlay" || isNewTab ? overlayAspect : "1/1"}
           chassis={
@@ -1473,32 +1494,27 @@ export function SearchApp({
           closeRequest={closeRequest + hideRequest}
           sound={sound}
           playOpenTransitionSound={playOpenTransitionSound}
+          {...(sizesBefore.current ? { sizes: sizesBefore.current } : {})}
+          replay={replay}
           onEmptySpaceMouseDown={onEmptySpaceMouseDown}
         >
-          {requiredShortcuts && requiredShortcuts.length > 0 ? (
+          {/* The setup has enough to read; the search says it right after. */}
+          {requiredShortcuts && requiredShortcuts.length > 0 && !setupInProgress ? (
             <ShortcutNotice required={requiredShortcuts} />
           ) : null}
-          {setupInProgress ? (
-            <ComplexitySetupCard
-              settings={{ ...displaySettings, ...setupDraft }}
+          {Setup && setup.step ? (
+            <Setup
+              step={setup.step}
+              settings={setup.settings}
+              onChange={setup.change}
               capabilities={settingsCapabilities}
-              {...(searchInteraction.setupIntro ? { intro: searchInteraction.setupIntro } : {})}
-              onChange={setSetupDraft}
-              onOpenTransitionChange={(openTransition) => {
-                const next = { ...displaySettings, openTransition };
-                setDisplaySettings(next);
-                void saveDisplaySettings(next).catch((error) =>
-                  debugError("Could not save open transition:", error),
-                );
-              }}
-              onContinue={() => {
-                const next = { ...displaySettings, ...setupDraft };
-                setDisplaySettings(next);
-                void saveDisplaySettings(next).catch((error) =>
-                  debugError("Could not save complexity:", error),
-                );
-                completeSetup();
-                tutorial.start();
+              intro={searchInteraction.setupIntro}
+              onPreviewTransition={() => setReplay((current) => current + 1)}
+              onGo={setup.go}
+              onFinish={(how) => {
+                setup.finish();
+                // Who left the setup wants to get going.
+                if (how === "done") tutorial.start();
               }}
             />
           ) : (
@@ -2284,7 +2300,11 @@ export function SearchApp({
                     const tab = contextMenu.tab;
                     setContextMenu(null);
                     setPinnedUrlDialog({ tab, tabId, value: tab.url, error: null });
-                    void sendExtensionMessage({ type: "getPinnedUrl", tabId, deckTabId: tab.domId })
+                    void sendExtensionMessage({
+                      type: "getPinnedUrl",
+                      tabId,
+                      deckTabId: tab.domId,
+                    })
                       .then((url) => {
                         setPinnedUrlDialog((current) =>
                           current && current.tab === tab

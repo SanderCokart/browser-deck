@@ -13,6 +13,7 @@ import {
   type TagDefinition,
 } from "../../tags/model/tags";
 import { TRAFFIC_LIGHTS } from "../../../shared/messaging/protocol";
+import type { TabActionFlags } from "../../settings/model/complexity";
 import {
   addCustomQuickAction,
   reorderCustomQuickActions,
@@ -23,6 +24,7 @@ import {
   removeCustomQuickAction,
   setBuiltinEnabled,
   updateCustomQuickAction,
+  type BuiltinQuickActionId,
   type CustomQuickAction,
   type QuickActionCommand,
   type QuickActionCommandType,
@@ -44,7 +46,24 @@ const STATUS_OPTIONS = [
   { value: "none" as const, label: "Clear" },
 ];
 
-export function QuickActionsSettings() {
+/** The features some of the built-in keys belong to. */
+const NEEDS: Partial<Record<BuiltinQuickActionId, keyof TabActionFlags>> = {
+  todo: "todos",
+  timer: "timers",
+  status: "statusColors",
+  tags: "tags",
+};
+
+export function QuickActionsSettings({
+  features,
+}: {
+  /** With these, a built-in key whose feature is off is left out. */
+  features?: TabActionFlags;
+}) {
+  const builtins = BUILTIN_QUICK_ACTIONS.filter(({ id }) => {
+    const need = NEEDS[id];
+    return !features || !need || features[need];
+  });
   const stored = useQuickActions();
   const tags = useStoredValue(TAG_DEFINITIONS_STORAGE_KEY, parseTagDefinitions, undefined, {
     label: "tags",
@@ -57,14 +76,15 @@ export function QuickActionsSettings() {
   return (
     <Module title="Quick actions" wide>
       <p class="m-0 text-[length:var(--zen-text-sm)] leading-snug text-[var(--zs-ink-3)]">
-        Keys on the selected tab. Complexity still has to have the matching feature on, or the key
-        stays hidden.
+        {features
+          ? "Keys on the tab you point at. Turn off what you never use, or make your own."
+          : "Keys on the selected tab. Complexity still has to have the matching feature on, or the key stays hidden."}
       </p>
       <TipHint card text="The row keys that already exist.">
         <FieldText label="Built-in" />
       </TipHint>
       <div class="zs-mod-two">
-        {BUILTIN_QUICK_ACTIONS.map((item) => (
+        {builtins.map((item) => (
           <Switch
             key={item.id}
             data-testid={`zen-quick-action-${item.id}`}

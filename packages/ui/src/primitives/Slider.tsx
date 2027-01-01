@@ -1,11 +1,6 @@
 import { cn } from "../cn";
 import { Lcd } from "./Lcd";
-import {
-  fractionOf,
-  snapToStep,
-  stepIndex,
-  tickCountFor,
-} from "./slider-math";
+import { fractionOf, snapToStep, stepIndex, tickCountFor } from "./slider-math";
 import { useSound } from "../sound/SoundContext";
 
 export interface SliderProps {
@@ -18,6 +13,11 @@ export interface SliderProps {
   label: string;
   /** The number shown in the LCD; defaults to the value itself. */
   display?: string;
+  /**
+   * The longest `display` there is. Needed with `fill` when those differ in width: the rail
+   * would change length under the pointer, and the value jump back and forth.
+   */
+  widestDisplay?: string;
   /** Dimmed text after the number, such as "px". */
   unit?: string;
   disabled?: boolean;
@@ -42,6 +42,7 @@ export function Slider({
   onChange,
   label,
   display,
+  widestDisplay,
   unit,
   disabled = false,
   "data-testid": testId,
@@ -91,7 +92,7 @@ export function Slider({
           }}
         />
       </span>
-      <Lcd class="zs-readout zs-digits">
+      <Lcd class="zs-readout zs-digits" widest={widestDisplay}>
         {display ?? value}
         {unit && <u>{unit}</u>}
       </Lcd>

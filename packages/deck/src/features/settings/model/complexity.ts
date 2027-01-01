@@ -1,6 +1,6 @@
 import type { DisplaySettings } from "./display-settings";
 
-/** Set once the first-run complexity card has been dismissed. */
+/** Set once the first-run setup was finished or left. */
 export const COMPLEXITY_SETUP_DONE_KEY = "complexitySetupDone";
 
 export const PRESET_IDS = ["simple", "enhanced", "pro", "dev"] as const;
@@ -197,6 +197,8 @@ export type SettingsCapabilityId =
   | "hosts"
   | "mcp"
   | "nestedFolders"
+  /** Issue tabs can be put in folders by project: only Zen has the button for it. */
+  | "organizeIssues"
   | "overlayPinnedSources";
 
 export type SettingsCapabilities = Record<SettingsCapabilityId, boolean>;
@@ -206,18 +208,20 @@ export const ZEN_SETTINGS_CAPABILITIES: SettingsCapabilities = {
   hosts: true,
   mcp: true,
   nestedFolders: true,
+  organizeIssues: true,
   overlayPinnedSources: true,
 };
 
 /**
- * Chrome has Deck's own spaces and essentials and its own MCP bridge, but no
- * nested folders.
+ * Chrome has Deck's own spaces and essentials and its own MCP bridge. Folders in
+ * folders are always listed as such, so there is no switch for that.
  */
 export const CHROME_SETTINGS_CAPABILITIES: SettingsCapabilities = {
   grids: true,
   hosts: true,
   mcp: true,
   nestedFolders: false,
+  organizeIssues: false,
   overlayPinnedSources: false,
 };
 
@@ -260,7 +264,7 @@ export type SearchInteraction = {
   addSpaces?: boolean;
   /** Right-clicking the tab list's empty space opens the list background menu. */
   listBackgroundMenu?: boolean;
-  /** Shown at the top of the first-run setup card. */
+  /** Shown above the first step of the first-run setup. */
   setupIntro?: string;
 };
 

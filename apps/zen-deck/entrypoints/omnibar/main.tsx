@@ -1,4 +1,5 @@
 import { zenTutorial } from "@/features/tutorial/app";
+import { ZenOnboarding } from "@/features/onboarding/ZenOnboarding";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import {
@@ -75,6 +76,7 @@ function OmnibarPage() {
       hideRequest={hideRequest}
       spaceMenu={BasicSpaceMenu}
       iconPicker={ZenIconPicker}
+      onboarding={ZenOnboarding}
     />
   );
 }
