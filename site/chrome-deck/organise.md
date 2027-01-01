@@ -9,6 +9,8 @@ even if you had browsed somewhere else in it. After Chrome restarts, pins and
 essentials go back to that page too. Opening another window beside one that is
 already open leaves them on the page they had.
 
+- **Browsed away in it?** The first `Ctrl+W` takes you back to its page, the next one
+  unloads it. Where that page sends you by itself, such as a login, counts as its page.
 - **To unload it:** `Ctrl+W`, a middle-click, the button on its row, or **Unload**
   in its menu.
 - **To remove it for good:** **Close** in its menu.
@@ -30,7 +32,8 @@ that open, close, delete or move tabs leave them alone.
 
 A space is a separate set of pins, folders and tabs: work, home, a side project.
 A window shows one space at a time. Switching closes nothing, and coming back
-returns you to the tab you were on.
+returns you to the tab you were on. With nothing open in a space you get a New Tab
+page: switching never loads a tab by itself.
 
 - **Switch:** click its icon, or press `Alt+Shift+→` or `Alt+Shift+←`.
 - **Add:** the **+** after the last icon.
@@ -54,6 +57,8 @@ an image of your own (PNG, JPG, WebP or SVG).
 
 A folder above the divider holds pins. A folder below it holds normal tabs.
 A folder can hold other folders, up to five deep, and sit anywhere between tabs.
+
+<Clip name="folder-nest" alt="Dragging a folder into another one, and a tab into the folder inside it" />
 
 Click a folder to fold it. In the side panel the tab you are on stays visible under
 it, and so do tabs you were on since you folded it. Hover the folder and click **–**

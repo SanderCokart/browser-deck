@@ -202,9 +202,9 @@ essentials row works the same way.
 
 As in Zen, switching space **unloads nothing**. Loaded tabs of every space
 stay open in Chrome; Deck's state says which space each belongs to. Only
-the side panel changes: it now shows the new space. Deck focuses the new
-space's last-active tab (loading it if needed), or Deck's New Tab if the
-space has none. Essentials belong to every space.
+the side panel changes: it now shows the new space. Deck focuses the
+tab last on screen there, or the space's most recent open one. With none open
+it is Deck's New Tab: switching never loads a tab (decided 2027-01-01). Essentials belong to every space.
 
 Ways to switch:
 

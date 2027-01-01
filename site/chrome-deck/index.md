@@ -42,4 +42,4 @@ tab strip any more. [More](./side-panel)
 Chrome shows the extension as **TabDeck for Google Chrome™**, because Google does
 not allow "Chrome" as an extension's name.
 
-**Ready?** [Install it](./install). It takes about three minutes.
+**Ready?** [Install it](./install). It takes about a minute.

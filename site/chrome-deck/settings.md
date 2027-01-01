@@ -23,7 +23,7 @@ The side panel, with its pins, spaces and folders, is there in every preset.
 
 <!--@include: ../_shared/tutorial.md-->
 
-In Chrome Deck its last part is in the side panel. The search tells you when to open it.
+In Chrome Deck the part before that is in the side panel. The search tells you when to open it.
 
 <!--@include: ../_shared/look.md-->
 
@@ -32,6 +32,8 @@ In Chrome Deck its last part is in the side panel. The search tells you when to 
 <Clip name="settings-scroll" alt="Scrolling through the settings" />
 
 ## Move to another browser or account
+
+<Shot name="backup-settings" alt="Export, import and settings sync, under Data" />
 
 **Export**, under **Data** at the bottom of the settings, saves one file with your
 settings, tags, todos, timers, icons, spaces, folders and tabs. It works between

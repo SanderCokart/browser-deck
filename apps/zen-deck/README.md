@@ -76,6 +76,11 @@ also has its own switch.
 | **Pro**      | Many tabs and projects           | Also the full-window deck, with spaces, todos and colours          |
 | **Dev**      | Working with issues and requests | Everything, with the issue navigator, tags, host overrides and MCP |
 
+New to it? [A short setup](https://sandercokart.github.io/browser-deck/zen-deck/install#set-it-up)
+asks how you want it, with a preview of every choice. Then a
+[tutorial](https://sandercokart.github.io/browser-deck/zen-deck/settings#tutorial) shows you
+what you turned on, on tabs of its own.
+
 ## See it work
 
 <table>
@@ -165,7 +170,7 @@ the documentation.
     - A colour and texture for each · 2,212 icons, any emoji or your own image
   - [Folders](https://sandercokart.github.io/browser-deck/zen-deck/organise#folders) _(Enhanced)_: Folders inside folders, as in Zen.
   - [Several tabs at once](https://sandercokart.github.io/browser-deck/zen-deck/organise#several-tabs-at-once) _(Enhanced)_: Pick with `Ctrl`- or `Shift`-click, then act on all of them.
-    - Copy all links · Close · Pin · Duplicate · Move to a folder
+    - Copy all links · Close · Pin · Duplicate · Move to a folder · Bookmark
   - [Reuse an open tab](https://sandercokart.github.io/browser-deck/zen-deck/organise#reuse-an-open-tab) _(Enhanced)_: A link from Slack or your mail opens the tab you already have, not a copy.
 - **Act on many tabs**
   - [Commands](https://sandercokart.github.io/browser-deck/zen-deck/filters-and-commands#commands): `>close * search` closes every match. You see which tabs before you run it.
@@ -182,6 +187,7 @@ the documentation.
   - [Tags](https://sandercokart.github.io/browser-deck/zen-deck/mark-tabs#tags) _(Dev)_: Your own coloured tags on issues and requests.
 - **Make it yours**
   - [Complexity slider](https://sandercokart.github.io/browser-deck/zen-deck/settings#complexity): Four presets, and a switch for every feature.
+  - [Setup](https://sandercokart.github.io/browser-deck/zen-deck/install#set-it-up): Eight short steps to make it yours, with a preview of every choice.
   - [Tutorial](https://sandercokart.github.io/browser-deck/zen-deck/settings#tutorial): A tour of what you have turned on, where you try things yourself.
   - [Look](https://sandercokart.github.io/browser-deck/zen-deck/settings#look): Shape it until it fits.
     - Light, dark or system · Your own colours · Transparency · Font size and density · Gaps · Opening animation
@@ -190,7 +196,7 @@ the documentation.
   - [Settings sync](https://sandercokart.github.io/browser-deck/zen-deck/settings#sync-your-settings): The same settings, tags and space themes in every Zen with your account. Off until you turn it on.
 - **For development**
   - [Host overrides](https://sandercokart.github.io/browser-deck/zen-deck/host-overrides) _(Dev)_: Send a hostname to another server, for one tab or for all. No helper, nothing decrypted.
-  - [AI agents (MCP)](https://sandercokart.github.io/browser-deck/zen-deck/ai-agents) _(Dev)_: 20 tools for Claude, Cursor and others. Off until you turn it on.
+  - [AI agents (MCP)](https://sandercokart.github.io/browser-deck/zen-deck/ai-agents) _(Dev)_: 23 tools for Claude, Cursor and others. Off until you turn it on.
 
 <!-- features:end -->
 

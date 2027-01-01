@@ -14,7 +14,7 @@ combine them with each other and with normal words.
 | `ref:`    | `ref:#123`         | An issue and the requests that belong to it   |
 | `-word`   | `-draft`           | Everything without that word                  |
 
-A comma adds another word to match: `gitlab, docs`.
+Every word has to match: `gitlab docs` keeps what has both.
 
 <Clip name="query-operator" alt="Completing the status filter" />
 
@@ -29,7 +29,7 @@ Type `>` to do something with the tabs you found. `Shift+Enter` runs it, and
 
 - `>close` acts on the highlighted tab.
 - `>close * search` acts on **every** tab that matches "search".
-- `>close * gitlab, docs` matches either word.
+- `>close * gitlab docs` needs both words in a tab.
 
 Before you run it, the list changes to show exactly which tabs it will touch.
 

@@ -33,13 +33,7 @@ touch. So you change two settings in Zen once, and then install a file.
 They work right away. Change them in `about:addons` → gear → **Manage Extension
 Shortcuts**.
 
-## Pick your preset
-
-The first time you press `Alt+F`, the search asks how much you want to see, from
-**Simple** to **Dev**. Not sure? Take **Enhanced**.
-[You can change it at any time](./settings#complexity).
-
-Then a short [tutorial](./settings#tutorial) shows you what that preset has.
+<!--@include: ../_shared/setup.md-->
 
 ## Update
 

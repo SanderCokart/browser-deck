@@ -43,6 +43,8 @@ Simple? Turn on just those. The slider then says **Custom**.
 
 ## Move to another computer or account
 
+<Shot name="backup-settings" alt="Export, import and settings sync, under Data" />
+
 **Export**, under **Data** at the bottom of the settings, saves one file with your
 settings, tags, todos, timers, icons and space themes. It works between different
 accounts, and it is a backup you can keep anywhere. Your tabs, spaces and folders are

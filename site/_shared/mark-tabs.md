@@ -15,7 +15,8 @@ on the spot: press the tag button on a row, type a new name and press `Enter`. T
 right-click menu has a field for it too, and **All tags…** opens the same list.
 
 - Star a tag to have it in the right-click menu straight away.
-- Right-click a tag on a row to search for it, or type `tag:Bug`.
+- Right-click a tag on a row to search for it, or type `tag:Bug`. The labels of
+  GitHub and GitLab work the same way.
 
 <Clip name="tag-query" alt="Filtering on a tag" />
 

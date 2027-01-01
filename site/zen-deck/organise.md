@@ -20,7 +20,11 @@ Drag a tab, or everything you picked. A line shows where it will land.
 
 `Ctrl`-click tabs to pick them, or `Shift`-click to pick a range. Then right-click
 one of them. The menu acts on all of them: close, pin, reload, duplicate, move to a
-folder, or **Copy links**, which puts one address per line on the clipboard.
+folder, bookmark, or **Copy links**, which puts one address per line on the clipboard.
+
+**Bookmark** asks for a name and puts the tabs in a folder with that name on your
+bookmarks toolbar. A folder that is already there is used again. It works for a single
+tab too.
 
 <Shot name="copy-links" alt="Three picked tabs and the menu that acts on all of them" width="712" />
 

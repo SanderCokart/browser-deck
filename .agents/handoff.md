@@ -3,7 +3,67 @@
 Updated 2027-01-01 — replaces earlier entries; git history is the log.
 Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
 
-## Tutorial, both apps (2027-01-01, branch `feature/tutorial`, pushed, no PR yet)
+## Release 1.1.0 and 5.8.0: drafts are up, the user publishes (2027-01-01)
+
+- `main` and `development` are the same commit, and the site is published from it. Both
+  releases are **drafts** on GitHub with their files and tags. Left for the user: upload
+  `chrome-deck-1.1.0-chrome-store.zip` with the list at the top of `store/listing.md`, and
+  publish the two drafts.
+- Something still wrong in a draft? Fix it, delete the draft and its tag, and run that
+  app's release command again (State, below).
+- **The store page is not public yet on purpose**: it goes live with 1.1.0. Until then the
+  links to it in the READMEs and the site lead nowhere, so the upload should not wait long.
+- A GitHub install of 1.0.x gets a new extension id with 1.1.0 and starts empty once; the
+  notes and the install page say so. 1.0.x has no export.
+- `tabGroups` is out of the manifest: nothing used it any more.
+- **Recordings run Deck's own code** (`apps/chrome-deck/screenshots/browser-mock.ts`: the
+  real adapter and requests on `fake-chrome.ts`). A new request about tabs, folders or
+  spaces needs nothing there. Zen Deck's mock is still hand-made.
+- Screenshots of both apps take half a minute each (4 workers). Clips: split the flows over
+  two runs with `PORT=…`; all of them take about two minutes.
+
+## Tabs: what the user reported while testing (2027-01-01)
+
+- **A space came back on the wrong tab (Chrome).** Closing a tab Chrome's own way shows the
+  strip's neighbour first, often of another space, and Deck took that as a pick. `register.ts`
+  skips an activation whose tab is no longer on screen. Restored background tabs no longer
+  count as used. **Going to a space never loads a tab**: with none open there it is the New
+  Tab page (the user was firm on this), and one that is already on screen stays (`openTabOf`).
+- **Ctrl+W on a pin that browsed away** goes to its pinned URL first. The user wants
+  this strict: any other address goes home first, at any moment. The one exception is where
+  the pinned URL led **by itself** after Deck sent it there (`session.homes`, redirects and
+  apps that move on as they start), or such a pin could never be closed. A time window for
+  that was wrong: it also took the user's own quick click for a redirect.
+  Only the key does this, not the row's button. Chrome only, decided by
+  the user: Zen Deck cannot take over Ctrl+W, and Zen has most of this built in.
+- **Search engine per tab, both apps**: `tab.searchEngine` (Chrome `tab-search-engines.ts`,
+  Zen session value `tabSearchEngine`), rules in `search/model/tab-search-engine.ts`. Chosen
+  over a tab it is that tab's; on a New Tab page or in Settings it is the default. A results
+  page sets it too (`searchEngineOf` in core).
+- **Bookmark is in both apps** (asked for before the release). Zen Deck has the `bookmarks`
+  permission for it; its updater installs without asking about that. Firefox and Zen have
+  another id for the bar (`BAR_IDS` in `bookmark-tabs.ts`).
+- GitHub/GitLab labels have the tag's right-click (`TagSearchContext`, apart from the tags).
+- `pnpm verify:tabs` checks all of this in Chromium.
+
+## First-run setup, both apps (2027-01-01)
+
+- Eight steps in the search itself: `packages/deck/src/features/onboarding/` (code map in
+  `packages/deck/AGENTS.md`). The user set the order and what is in it: complexity, theme,
+  quick actions, size, sound, gaps, details, AI agents.
+- Every change is saved at once, as on the settings page; but nothing before the
+  user does something: hidden pages run it too, and saving then would beat Zen's restore of
+  the settings backup. It shows Simple until then.
+  "Skip this step" puts the step's storage keys back (`STEP_KEYS`), "Skip setup" keeps what
+  is set and starts no tour, Finish starts it. Closing the search keeps the step.
+- At the size step only the example follows the sizes (`sizes` on `SearchShell`): a slider
+  that grows along moves away from under the pointer.
+- The example lists search results, because the Spaces, Essentials and Sections gaps do
+  nothing in the normal list (its tiles and rows have fixed or tab gaps). Worth a decision.
+- Nothing gets lost by passing Simple: `groupSubfolders` used to be stored as off with it.
+- Zen's in-page overlay (content script) has no setup, so there the search just opens.
+
+## Tutorial, both apps (2027-01-01)
 
 - Starts after the first-run setup, and again from Settings. People who already did the
   setup are not shown it by themselves.
@@ -43,11 +103,12 @@ Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
   check of `document.hasFocus()` there proves nothing.
 - `verify:tutorial` runs each step of Chrome Deck. Deck drops an empty New Tab page once
   another tab is on screen, so a tour on it goes on in the next one.
+- It ends on the settings page (`place: "settings"`): the search and the panel only say how
+  to get there (`ELSEWHERE`), and Settings has Finish and stays open. Zen: a popup window in
+  front used to be taken for the browser window, without spaces (`mostRecentMainWindow`).
 - **Unverified:** the whole tour in Zen by hand. `verify:zen` checks its space, the keys, and
   about ten of the steps.
-- **Next:** the user is still trying the tour and may ask for more changes; then a PR to
-  `development`.
-- Same branch: Copy link is no longer a complexity switch (Quick actions decides, on by
+- Copy link is no longer a complexity switch (Quick actions decides, on by
   default, so Simple has it too), and Fullscreen overlay is a group of its own.
 
 ## Chrome Deck: Alt+F lists every space (2026-12-29)
@@ -78,8 +139,6 @@ filters the empty overlay to the space you are in.
 - **Unverified:** real sync between two computers, in either app, and that Zen gives a
   space the same id on both. `verify:backup` and `verify:zen` only play the account by
   writing `storage.sync` themselves.
-- **Before the next store upload:** paste the changed texts of `store/listing.md`. The
-  privacy page goes live with the push to `main`; do that first.
 
 ## Chrome Deck: duplicate shortcut, and split view (2026-12-31)
 
@@ -157,7 +216,6 @@ filters the empty overlay to the space you are in.
   `moveTabsToNamedSpace`, with `deckTabIds`). Never loop over tabs in the search: the first
   tab to show hides or closes that page. `pnpm verify:commands` runs each on one tab
   (`verify-commands.mjs`), then with `*` from the real overlay (`verify-commands-many.mjs`).
-- Pictures and clips of the side panel in `apps/chrome-deck/docs` still show the old look.
 
 ## State
 
@@ -174,24 +232,18 @@ filters the empty overlay to the space you are in.
   and `v5.6.1` into the monorepo. Checked live: 5.6.0 and 5.6.1 update
   rules both pick 5.7.0; `releases/latest/download/zen-deck-mcp.mjs` serves
   5.7.0's server.
-- **`main` and `feature/monorepo` are the same since 2026-12-25**, by the user's
-  choice: Chrome Deck 1.1.0 and Zen Deck 5.8.0 are on `main` with their versions
-  raised and notes done, but **not tagged or released**. Until they are, the READMEs
-  and the site describe features the downloads do not have yet. Working title of
-  both: "Every space its own colour". Release from `main` with
-  `pnpm release 1.1.0 --full --title … --notes-file …` and
-  `pnpm release 5.8.0 --title … --notes-file …` (the scripts accept a version that
-  is already set).
+- **Releasing:** the versions in both `package.json` files are already raised. From `main`:
+  `pnpm release 1.1.0 --full --title … --notes-file …` in `apps/chrome-deck` and
+  `pnpm release 5.8.0 --title … --notes-file …` in `apps/zen-deck` (the scripts accept a
+  version that is already set). Working title of both: "Every space its own colour".
 - **Chrome Web Store:** 1.0.1 is `chrome-deck@1.0.1`; the user submits it by
   hand with that tag's `store/listing.md`. Expected extension id
   `fbfagdcgnkmanphipeceofighmnmdgee` (from the dashboard's public key). The
   publisher id is still needed for automatic uploads.
 - **Our builds carry that key since 2026-12-30** (`shared/extension-key.ts`), so an unpacked build has the store's id. The user chose this
   without export/import: their copy starts as an **empty** Deck once. GitHub
-  zips have the key too, `pnpm zip:store` makes the upload without it. **For the next
-  release notes:** a GitHub install gets a new id when it updates, so an empty Deck. Whether it stops the lost shortcuts is not confirmed.
-- **The privacy page already describes 1.1.0** (it is on `main`); the store update
-  should follow.
+  zips have the key too, `pnpm zip:store` makes the upload without it. Whether it
+  stops the lost shortcuts is not confirmed.
 - **Only the user can check:** single-tab HTTPS with a trusted certificate in
   real Chrome on Windows (`site/chrome-deck/host-overrides.md` sentence "has not been confirmed yet" goes
   when it works), and a drag by mouse in real Zen.
@@ -224,10 +276,6 @@ filters the empty overlay to the space you are in.
   file is rewritten; the **published** 1.0.1 release still has the old text until
   `gh release edit chrome-deck@1.0.1 --notes-file …`. 1.1.0 and 5.8.0 follow the
   format too.
-- **Found, not fixed:** Chrome Deck's wipe hint (`features/settings/ui/mount.tsx`)
-  says uninstalling keeps the data; Chrome deletes it. `store/listing.md` says
-  `tabGroups` is for `>group`, which makes Deck folders now. The privacy page does
-  not mention loading site icons.
 
 ## Host overrides in Chrome Deck
 
@@ -267,7 +315,7 @@ bridge protocol is unchanged (1).
   it still only hides them.
 - Bump `HOST_HELPER_PROTOCOL_VERSION` when a message changes: the editor then
   asks users to install the new helper.
-- README screenshots do not show the ⇄ button yet (`CHROME_BASE` in
+- README screenshots do not show the ⇄ button (`CHROME_BASE` in
   `screenshots/scenes.ts` keeps `hosts` off).
 - Next: the user confirms the certificate on Windows, then macOS, then the
   notes.
@@ -343,8 +391,7 @@ bridge protocol is unchanged (1).
   (`inFolder` in `drop.ts` → `placeDeckItems` → `placeInFolder` in
   `features/zen/list-requests.ts`); the folder's heading files it last. Zen Deck still
   cannot drag folders in the search, or drop a tab beside one.
-- No NOW text anywhere; the ring marks the current tab. README screenshots
-  still show the old labels.
+- No NOW text anywhere; the ring marks the current tab.
 
 ## Overlay flash (2026-12-24)
 
@@ -385,8 +432,7 @@ bridge protocol is unchanged (1).
 - Search menus follow the display font size, the side panel does not, so
   they only match at the default 14px.
 - Checked in the screenshot harness, not in real Chrome; the status, space
-  and tag menus were not looked at. README screenshots still
-  show the old menus.
+  and tag menus were not looked at.
 
 ## Reuse tab in Chrome Deck (2026-12-24)
 

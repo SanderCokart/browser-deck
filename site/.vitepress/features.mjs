@@ -183,7 +183,7 @@ export const GROUPS = [
             "Move to a folder",
             "Bookmark",
           ],
-          zen: ["Copy all links", "Close", "Pin", "Duplicate", "Move to a folder"],
+          zen: ["Copy all links", "Close", "Pin", "Duplicate", "Move to a folder", "Bookmark"],
         },
         level: { chrome: 0, zen: 1 },
         page: "organise#several-tabs-at-once",
@@ -289,6 +289,12 @@ export const GROUPS = [
         page: "settings#complexity",
       },
       {
+        title: "Setup",
+        text: "Eight short steps to make it yours, with a preview of every choice.",
+        level: 0,
+        page: "install#set-it-up",
+      },
+      {
         title: "Tutorial",
         text: "A tour of what you have turned on, where you try things yourself.",
         level: 0,
@@ -354,8 +360,8 @@ export const GROUPS = [
       {
         title: "AI agents (MCP)",
         text: {
-          chrome: "24 tools for Claude, Cursor and others. Off until you turn it on.",
-          zen: "20 tools for Claude, Cursor and others. Off until you turn it on.",
+          chrome: "27 tools for Claude, Cursor and others. Off until you turn it on.",
+          zen: "23 tools for Claude, Cursor and others. Off until you turn it on.",
         },
         level: 3,
         page: "ai-agents",

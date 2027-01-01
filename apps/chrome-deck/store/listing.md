@@ -10,6 +10,18 @@ forbid a Google trademark as an extension's name without written permission,
 so the listing says **TabDeck for Google Chrome™**. The code, repository,
 `chrome-deck@` tags and release assets stay Chrome Deck.
 
+## From 1.0.1 to 1.1.0: what to change in the dashboard
+
+1. Merge `development` into `main` first, so the privacy page describes 1.1.0.
+2. **Package:** upload the new zip (below).
+3. **Store listing:** paste the description again and replace all five screenshots.
+4. **Privacy:** add the justifications of the new permissions: `proxy`, `bookmarks`,
+   `webNavigation`, `declarativeNetRequestWithHostAccess` and `nativeMessaging`. Paste the
+   changed ones too: `storage`, `scripting`, `offscreen` and the host permission. The one of
+   `tabGroups` goes, as 1.1.0 no longer asks for it. Read the data usage part again.
+5. `bookmarks` is the one new permission with a warning. Chrome turns the extension off for
+   people who have 1.0.1, until they accept it.
+
 ## Package
 
 - Upload `chrome-deck-<version>-chrome-store.zip` (`pnpm zip:store` in
@@ -37,12 +49,15 @@ TabDeck brings the Zen browser's way of handling tabs to Google Chrome™.
 Your tabs live in a side panel (Alt+S) and a full-window tab search (Alt+F):
 
 • Spaces: separate sets of tabs for work, personal and projects, each with its own icon, colour and texture. Switch with Alt+Shift+←/→.
-• Pinned tabs that stay: close a pin and it unloads instead of disappearing.
-• Folders, custom tab names (Alt+R), and drag and drop as in Zen.
-• Search every open and unloaded tab by title, address, tag or status, then jump to it.
+• Pinned tabs that stay: close a pin and it unloads instead of disappearing. After a restart it is back on the page you pinned.
+• Folders inside folders, custom tab names (Alt+R), and drag and drop as in Zen.
+• Split view: drop a tab on another one to see both side by side (Chrome 155 or newer).
+• Search the tabs of every space, open or unloaded, by title, address, tag or status, then jump to one or act on all of them.
+• GitHub and GitLab issues, pull requests and merge requests in a list of their own.
 • Tab timers (Alt+T), todos and reminders on any tab.
 • Pick several tabs to close, move, duplicate or bookmark them, or to copy all their links.
 • Unloaded tabs keep their place and their icon, and reload when you open them.
+• As simple as you want: one slider decides how much there is, a short setup lets you try every look and sound, and a tutorial shows you what you turned on.
 • For developers: host overrides send the hostnames you choose to another server, for one tab or all of them. Off by default; HTTPS needs a small helper program that you install yourself.
 • Export everything to a file and import it in another browser or account, or sync your settings with your Google account.
 • An optional local MCP bridge lets AI tools such as Claude or Cursor organise your tabs. It is off by default and connects only to your own computer.
@@ -59,7 +74,8 @@ Google Chrome is a trademark of Google LLC. TabDeck is not made or endorsed by G
 **Graphics:**
 
 - Store icon: `.output/chrome-mv3/icon/128.png` (128×128).
-- Screenshots (1280×800): `store/screenshots/*.png`, in file-name order.
+- Screenshots (1280×800): `store/screenshots/*.png`, in file-name order. Replace all
+  five with every version.
   Recapture with `pnpm store:screenshots`.
 - Small promo tile (440×280): `store/promo-small.png`.
 
@@ -86,7 +102,6 @@ TabDeck is a tab manager: it organises the user's tabs into spaces, pinned tabs 
 | `activeTab`                           | Opens the tab search over the page the user is on when they press the shortcut.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `scripting`                           | Shows the tab search over the current page when the user presses Alt+F, asks for a new tab name when they press Alt+R, reads the title, description, labels and target branch of a GitHub or GitLab issue or request page to name and group that tab, and lists the hostnames a page contacted while the user has the host override editor open. All injected code ships in the package.                                                                                                                                                                                                                                          |
 | `clipboardWrite`                      | Copies a tab's link when the user chooses "Copy link".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `tabGroups`                           | Puts tabs into a Chrome tab group when the user asks for it with the `>group` command.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `alarms`                              | Fires the tab timers and todo reminders the user sets.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `notifications`                       | Tells the user that a tab timer or reminder they set has finished.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `offscreen`                           | Plays the tab search's open and close sound, and holds the optional local MCP connection (127.0.0.1) while the user has it turned on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

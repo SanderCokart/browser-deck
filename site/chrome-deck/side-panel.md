@@ -45,7 +45,7 @@ A line between two rows shows where the tab will land.
 
 - **Across the divider** pins or unpins it.
 - **On a folder** puts it inside; at the top or bottom edge of the folder, next to
-  it. A folder can be dragged too, into another folder as well.
+  it. A folder can be dragged too, [into another folder as well](./organise#folders).
 - **To the very top** makes it an essential. Drag the tile back out to undo that.
 - **On a space icon** moves it to that space. Hold it there for half a second to
   go along with it.
@@ -57,6 +57,8 @@ moves to that space.
 ## Split view
 
 Two tabs side by side, made by dragging as in Zen:
+
+<Clip name="split-view" alt="Dropping a tab on another one opens both side by side, and the button separates them" />
 
 1. Drag a tab onto the **middle** of another one. A place opens beside that tab, left or
    right, whichever half you point at. Near the top or bottom edge of a row you get the

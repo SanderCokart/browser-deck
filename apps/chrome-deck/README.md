@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://sandercokart.github.io/browser-deck/chrome-deck/"><strong>Documentation</strong></a>
   ·
-  <a href="https://github.com/SanderCokart/browser-deck/releases?q=tag%3Achrome-deck%401&expanded=true">Download</a>
+  <a href="https://chromewebstore.google.com/detail/fbfagdcgnkmanphipeceofighmnmdgee">Chrome Web Store</a>
   ·
   <a href="#install">Install</a>
   ·
@@ -76,6 +76,11 @@ also has its own switch.
 | **Pro**      | Many tabs and projects           | Also the full-window deck, with spaces, todos and colours          |
 | **Dev**      | Working with issues and requests | Everything, with the issue navigator, tags, host overrides and MCP |
 
+New to it? [A short setup](https://sandercokart.github.io/browser-deck/chrome-deck/install#set-it-up)
+asks how you want it, with a preview of every choice. Then a
+[tutorial](https://sandercokart.github.io/browser-deck/chrome-deck/settings#tutorial) shows you
+what you turned on, on tabs of its own.
+
 ## See it work
 
 <table>
@@ -119,6 +124,20 @@ also has its own switch.
       <code>friday at 5pm</code>, or <code>every 25 minutes</code>.
       <br /><br />
       <img src="docs/gifs/timer-form.gif" alt="Typing a time in plain language" width="100%" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Split view</strong><br />
+      Drop a tab on another one.
+      <br /><br />
+      <img src="docs/gifs/split-view.gif" alt="Dropping a tab on another one opens both side by side" width="100%" />
+    </td>
+    <td width="50%" valign="top">
+      <strong>Folders in folders</strong><br />
+      Real ones, for tabs you want to keep.
+      <br /><br />
+      <img src="docs/gifs/folder-nest.gif" alt="Dragging a folder into another one, and a tab into the folder inside it" width="100%" />
     </td>
   </tr>
   <tr>
@@ -204,6 +223,7 @@ the documentation.
   - [Tags](https://sandercokart.github.io/browser-deck/chrome-deck/mark-tabs#tags) _(Dev)_: Your own coloured tags on issues and requests.
 - **Make it yours**
   - [Complexity slider](https://sandercokart.github.io/browser-deck/chrome-deck/settings#complexity): Four presets, and a switch for every feature.
+  - [Setup](https://sandercokart.github.io/browser-deck/chrome-deck/install#set-it-up): Eight short steps to make it yours, with a preview of every choice.
   - [Tutorial](https://sandercokart.github.io/browser-deck/chrome-deck/settings#tutorial): A tour of what you have turned on, where you try things yourself.
   - [Look](https://sandercokart.github.io/browser-deck/chrome-deck/settings#look): Shape it until it fits.
     - Light, dark or system · Your own colours · Transparency · Font size and density · Gaps · Opening animation
@@ -212,33 +232,34 @@ the documentation.
   - [Settings sync](https://sandercokart.github.io/browser-deck/chrome-deck/settings#sync-your-settings): The same settings, quick actions and tags in every Chrome with your account. Off until you turn it on.
 - **For development**
   - [Host overrides](https://sandercokart.github.io/browser-deck/chrome-deck/host-overrides) _(Dev)_: Send a hostname to another server, for one tab or for all. `https://` needs a helper program.
-  - [AI agents (MCP)](https://sandercokart.github.io/browser-deck/chrome-deck/ai-agents) _(Dev)_: 24 tools for Claude, Cursor and others. Off until you turn it on.
+  - [AI agents (MCP)](https://sandercokart.github.io/browser-deck/chrome-deck/ai-agents) _(Dev)_: 27 tools for Claude, Cursor and others. Off until you turn it on.
 
 <!-- features:end -->
 
 ## Install
 
-You need Chrome 130 or newer. Chrome Deck is not in the Chrome Web Store yet. Chrome
-shows it as **TabDeck for Google Chrome™**, because Google does not allow "Chrome" as
-an extension's name.
+You need Chrome 130 or newer.
 
-1. Download `chrome-deck-X.Y.Z-chrome.zip` from the newest
-   [Chrome Deck release](https://github.com/SanderCokart/browser-deck/releases?q=tag%3Achrome-deck%401&expanded=true).
-2. Unzip it into a folder that can stay.
-3. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and
-   pick the folder.
-4. Set the shortcuts at `chrome://extensions/shortcuts`. Chrome does not fill them all
+1. **[Add it from the Chrome Web Store](https://chromewebstore.google.com/detail/fbfagdcgnkmanphipeceofighmnmdgee).**
+   It is called **TabDeck for Google Chrome™** there, because Google does not allow
+   "Chrome" as an extension's name.
+2. Set the shortcuts at `chrome://extensions/shortcuts`. Chrome does not fill them all
    in by itself.
 
-| Press                         | To                                         |
-| :---------------------------- | :----------------------------------------- |
-| `Alt+F`                       | Open the search                            |
-| `Alt+S`                       | Open the side panel                        |
-| `Ctrl+W`                      | Close a tab, or unload it when it is a pin |
-| `Alt+Shift+→` / `Alt+Shift+←` | Go to the next or previous space           |
-| `Alt+R`                       | Rename the tab                             |
-| `Alt+T`                       | Set a timer on the tab                     |
-| `Alt+Shift+D`                 | Duplicate the tab                          |
+Rather without the store? Every
+[Chrome Deck release](https://github.com/SanderCokart/browser-deck/releases?q=tag%3Achrome-deck%401&expanded=true)
+has a zip to
+[load by hand](https://sandercokart.github.io/browser-deck/chrome-deck/install#from-github).
+
+| Press                         | To                                                           |
+| :---------------------------- | :----------------------------------------------------------- |
+| `Alt+F`                       | Open the search                                              |
+| `Alt+S`                       | Open the side panel                                          |
+| `Ctrl+W`                      | Close a tab. A pin goes back to its page first, then unloads |
+| `Alt+Shift+→` / `Alt+Shift+←` | Go to the next or previous space                             |
+| `Alt+R`                       | Rename the tab                                               |
+| `Alt+T`                       | Set a timer on the tab                                       |
+| `Alt+Shift+D`                 | Duplicate the tab                                            |
 
 [Installing and updating, step by step](https://sandercokart.github.io/browser-deck/chrome-deck/install)
 

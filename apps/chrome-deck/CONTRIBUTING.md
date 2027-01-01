@@ -35,6 +35,10 @@ without the key: `pnpm zip:store`.
 | `pnpm check`            | Types, ESLint and tests. Run it before you commit                                  |
 | `pnpm verify:commands`  | The `>` commands in a real Chromium                                                |
 | `pnpm verify:reuse`     | Reuse tab: links from other apps and from pages                                    |
+| `pnpm verify:split`     | Split view, compared with what Chromium shows                                      |
+| `pnpm verify:tabs`      | Each space's last tab, `Ctrl+W` on pins, a tab's search engine, tag search         |
+| `pnpm verify:backup`    | Export, import and settings sync                                                   |
+| `pnpm verify:tutorial`  | The whole tutorial, step by step                                                   |
 | `pnpm verify:host-tabs` | Host overrides of a single tab. Changes nothing on your computer                   |
 | `pnpm verify:hosts`     | Host overrides with the installed helper. **On Windows it writes to the registry** |
 | `pnpm verify:mcp`       | The MCP server with a real extension                                               |
@@ -60,7 +64,13 @@ stands in there, at most 800×600.
 
 **`Ctrl+W` can only be replaced by the user.** A page cannot cancel it, and
 Chrome refuses it as a suggested key. Once bound, Chrome no longer closes the
-tab, so Deck's handler has to do it for every tab.
+tab, so Deck's handler has to do it for every tab. Unbound, Chrome closes the tab
+before Deck hears of it, so a pin that browsed away cannot go back to its page first.
+
+**Chrome picks the next tab when one closes.** It shows the neighbour on the strip,
+which can be of another space, and only then hears where Deck wants to go. Deck skips
+a tab that is no longer on screen when its turn comes, or that space would come back
+on the wrong one.
 
 **Sounds need a click that the frame never gets.** The background plays them
 through an offscreen document.

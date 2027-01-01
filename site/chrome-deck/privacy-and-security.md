@@ -50,7 +50,6 @@ every permission and what it is for.
 | `scripting`, `activeTab` | To put the search, and the box that asks for a new name, on the page you are on. While the host override editor is open, also to list the hostnames that page contacted              |
 | `sidePanel`              | To show the side panel                                                                                                                                                               |
 | `favicon`                | To show the icons of unloaded tabs from Chrome's own cache                                                                                                                           |
-| `tabGroups`              | To read the names of Chrome tab groups you still have. Chrome Deck's own folders do not use it                                                                                       |
 | `webNavigation`          | For **Reuse tab**: to see that a link opened the new tab. Nothing about it is kept                                                                                                   |
 
 **Features you use yourself**
@@ -73,6 +72,9 @@ every permission and what it is for.
 | `nativeMessaging` (optional)          | To talk to the helper program. Chrome asks for it when you set that up, not before                   |
 
 ## Installing from GitHub
+
+You do not need this if you [install from the Web Store](./install), which Google reviews
+and updates.
 
 **Developer mode** and **Load unpacked** sound risky, so here is what they do.
 Load unpacked runs an extension from a folder on your computer. Google has not

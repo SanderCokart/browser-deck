@@ -50,6 +50,9 @@ a new tab (for **Reuse tab**), to send the hostnames you list to another server,
 and to read the title, description, labels and branch of GitHub and GitLab issue
 and request pages.
 
+It can use your bookmarks, for **Bookmark** in the tab menu. It looks at the bookmarks
+toolbar only to find the folder you name.
+
 ## When it goes online
 
 | When                                              | What is sent, and where                                                                                        |

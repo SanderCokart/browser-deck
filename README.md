@@ -16,7 +16,7 @@
   ·
   <a href="https://github.com/SanderCokart/browser-deck/releases/latest">Get Zen Deck</a>
   ·
-  <a href="https://github.com/SanderCokart/browser-deck/releases?q=tag%3Achrome-deck%401&expanded=true">Get Chrome Deck</a>
+  <a href="https://chromewebstore.google.com/detail/fbfagdcgnkmanphipeceofighmnmdgee">Get Chrome Deck</a>
   ·
   <a href="https://buymeacoffee.com/sandercokart">Buy me a coffee</a>
 </p>
@@ -80,8 +80,8 @@ Free and open source, with no account, no analytics and no server of ours. How t
       <a href="apps/zen-deck/README.md"><strong>Get started with Zen Deck →</strong></a>
     </td>
     <td width="50%" valign="top">
-      <strong>Install:</strong> unzip it and load the folder in Chrome. A Chrome Web Store
-      listing is planned.<br /><br />
+      <strong>Install:</strong> from the Chrome Web Store, where it is called TabDeck. It
+      updates by itself.<br /><br />
       <a href="apps/chrome-deck/README.md"><strong>Get started with Chrome Deck →</strong></a>
     </td>
   </tr>
@@ -89,22 +89,25 @@ Free and open source, with no account, no analytics and no server of ours. How t
 
 ## What each one does
 
-|                                                                    | Zen Deck |          Chrome Deck          |
-| :----------------------------------------------------------------- | :------: | :---------------------------: |
-| Search tabs in every space                                         |    ✓     |               ✓               |
-| Drag tabs, and act on several at once                              |    ✓     |               ✓               |
-| A colour, texture and icon for every space                         |    ✓     |               ✓               |
-| `>` commands and filters                                           |    ✓     |               ✓               |
-| Timers and todos, with or without a tab                            |    ✓     |               ✓               |
-| Colours, tags and names for tabs                                   |    ✓     |               ✓               |
-| A list for GitHub and GitLab issues and requests                   |    ✓     |               ✓               |
-| AI agents (MCP), off by default                                    |    ✓     |               ✓               |
-| Host overrides, for one tab or all                                 |    ✓     | Needs a helper for `https://` |
-| Spaces, folders and pins                                           |  Zen's   |            Its own            |
-| Folders inside folders                                             |    ✓     |                               |
-| Updates from inside the extension                                  |    ✓     |                               |
-| A side panel, and the search as your New Tab page                  |          |               ✓               |
-| Issues grouped with their requests, **Open all**, **Pin unpinned** |          |               ✓               |
+|                                                                    | Zen Deck  |          Chrome Deck          |
+| :----------------------------------------------------------------- | :-------: | :---------------------------: |
+| Search tabs in every space                                         |     ✓     |               ✓               |
+| Drag tabs, and act on several at once                              |     ✓     |               ✓               |
+| A colour, texture and icon for every space                         |     ✓     |               ✓               |
+| `>` commands and filters                                           |     ✓     |               ✓               |
+| Timers and todos, with or without a tab                            |     ✓     |               ✓               |
+| Colours, tags and names for tabs                                   |     ✓     |               ✓               |
+| A list for GitHub and GitLab issues and requests                   |     ✓     |               ✓               |
+| AI agents (MCP), off by default                                    |     ✓     |               ✓               |
+| Host overrides, for one tab or all                                 |     ✓     | Needs a helper for `https://` |
+| Spaces, folders and pins                                           |   Zen's   |            Its own            |
+| Folders inside folders                                             |     ✓     |               ✓               |
+| Settings sync, and an export file                                  |     ✓     |               ✓               |
+| A setup with previews, and a tutorial of what you turned on        |     ✓     |               ✓               |
+| Split view                                                         |   Zen's   |    By dragging, as in Zen     |
+| Updates                                                            | One click |       By the Web Store        |
+| A side panel, and the search as your New Tab page                  |           |               ✓               |
+| Issues grouped with their requests, **Open all**, **Pin unpinned** |           |               ✓               |
 
 ## Releases
 

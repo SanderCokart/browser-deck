@@ -45,6 +45,7 @@ Most of these are limits of what Chrome lets an extension do.
 - **The search cannot cover `chrome://` pages or the Web Store.** The small search
   opens there instead.
 - **A pin you open loads its page again.** What you typed in a form on it is gone.
-- **No update check yet.** [Update by hand](./install#update).
+- **Installed from GitHub, it does not update itself.** [From the Web Store](./install) it
+  does.
 - **[Host overrides](./host-overrides)** need a helper program for `https://` and
   for single tabs.
