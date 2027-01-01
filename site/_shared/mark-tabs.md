@@ -11,7 +11,8 @@ Set it from the tab's menu or its button, and find those tabs again with
 ## Tags
 
 Put your own coloured tags on issues and requests. You make them in Settings, or
-on the spot: right-click a row and type a name that does not exist yet.
+on the spot: press the tag button on a row, type a new name and press `Enter`. The
+right-click menu has a field for it too, and **All tags…** opens the same list.
 
 - Star a tag to have it in the right-click menu straight away.
 - Right-click a tag on a row to search for it, or type `tag:Bug`.
