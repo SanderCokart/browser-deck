@@ -72,22 +72,6 @@ describe("tabInfoAt", () => {
   });
 });
 
-describe("toTabInfo groups", () => {
-  it("paints a Chrome tab group as a folder", () => {
-    const tab = {
-      id: 4,
-      windowId: 1,
-      title: "Docs",
-      url: "https://docs.example",
-      groupId: 12,
-    };
-    expect(toTabInfo(tab, tab, new Map([[12, "Work"]]))).toMatchObject({
-      folderId: "12",
-      folderName: "Work",
-    });
-  });
-});
-
 describe("createSnapshotComposer", () => {
   const tab = {
     id: 4,

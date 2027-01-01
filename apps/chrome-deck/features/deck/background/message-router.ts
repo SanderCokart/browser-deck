@@ -41,12 +41,6 @@ import { tabTags } from "./tab-tags";
 import { tabTimers } from "./tab-timers";
 import { tabTodos } from "./tab-todos";
 import { searchSnapshot, tabInfoAt, toTabInfo } from "./snapshot";
-import {
-  type ChromeGroupBits,
-  chromeGroupTitles,
-  groupTabsByName,
-  overlayFoldersFromChromeGroups,
-} from "./tab-groups";
 
 type Sender = Browser.runtime.MessageSender;
 
@@ -64,14 +58,10 @@ async function anchorTab(sender: WindowedSender): Promise<Browser.tabs.Tab | und
   return tab;
 }
 
-/**
- * The search lists Chrome tabs of the window it was opened in. Tab groups on
- * that strip show as folders; there is no second Deck-owned tree.
- */
+/** The window a page of Deck is in, with its Chrome tabs. */
 async function chromeWindowForSender(sender: WindowedSender): Promise<{
   windowId: number;
   live: Browser.tabs.Tab[];
-  groups: ChromeGroupBits[];
   anchor?: Browser.tabs.Tab;
 }> {
   const anchor = await anchorTab(sender);
@@ -79,18 +69,13 @@ async function chromeWindowForSender(sender: WindowedSender): Promise<{
     sender.windowId ??
     anchor?.windowId ??
     (await browser.windows.getLastFocused({ windowTypes: ["normal"] })).id;
-  if (windowId == null) return { windowId: -1, live: [], groups: [], anchor };
-  const [live, groups] = await Promise.all([
-    browser.tabs.query({ windowId }),
-    browser.tabGroups.query({ windowId }).catch(() => []),
-  ]);
-  return { windowId, live, groups, anchor };
+  if (windowId == null) return { windowId: -1, live: [], anchor };
+  return { windowId, live: await browser.tabs.query({ windowId }), anchor };
 }
 
 async function getSnapshot(sender: Sender): Promise<SearchSnapshot> {
-  const { live, groups, anchor } = await chromeWindowForSender(sender);
-  const titles = chromeGroupTitles(groups);
-  return searchSnapshot.compose(live.map((tab) => toTabInfo(tab, anchor, titles)));
+  const { live, anchor } = await chromeWindowForSender(sender);
+  return searchSnapshot.compose(live.map((tab) => toTabInfo(tab, anchor)));
 }
 
 async function switchTab(tabId: number | undefined) {
@@ -223,10 +208,6 @@ async function handle(
       await tabTags.removeTag(message.tagId);
       notifySnapshotChanged();
       return undefined;
-    case "getFolders": {
-      const { windowId, groups } = await chromeWindowForSender(sender);
-      return overlayFoldersFromChromeGroups(groups, windowId);
-    }
     case "switchTab":
       return switchTab(message.tabId);
     case "listChromeDeckSpaces":
@@ -241,8 +222,7 @@ async function handle(
       return { tabsOpened: 0, foldersCreated: 0, tabsMoved: 0 };
     }
     case "groupTabs":
-      await groupTabsByName(message.tabIds, message.name);
-      notifySnapshotChanged();
+      // The rest: a tab Deck does not have cannot go in one of its folders.
       return undefined;
     case "closeTab":
       return handlers.closeTab(message.tabId);

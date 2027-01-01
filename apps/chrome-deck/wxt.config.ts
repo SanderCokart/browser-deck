@@ -53,8 +53,6 @@ export default defineConfig({
       // Copy link in the overlay iframe (item 1.1). The frame also sets
       // allow="clipboard-write"; this covers the toolbar popup.
       "clipboardWrite",
-      // `>group` puts tabs in a Chrome tab group, the Chrome stand-in for a folder (item 1.8).
-      "tabGroups",
       // Bookmark tab, in the search and the side panel.
       "bookmarks",
       // Tab timers (item 1.2) and custom todo timers (item 2.3).

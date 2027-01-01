@@ -24,7 +24,6 @@ import {
   type StoredForgeLabels,
 } from "@browser-deck/deck/features/forge/model/forge-labels";
 import { tabBrowserId, tabBrowserIds } from "@browser-deck/deck/shared/types";
-import { folderFromChromeGroup } from "./tab-groups";
 
 export type SnapshotLabel = { tabId?: number; deckId?: string; value: string };
 
@@ -52,7 +51,6 @@ export type ChromeTabBits = {
   windowId: number;
   pinned?: boolean;
   lastAccessed?: number;
-  groupId?: number;
 };
 
 /** The snapshot row for this tab id, so getTab matches getSnapshot including later fields. */
@@ -79,20 +77,13 @@ export function withCustomLabels(tabs: TabInfo[], labels: SnapshotLabel[]): TabI
   });
 }
 
-export function toTabInfo(
-  tab: ChromeTabBits,
-  anchor?: { id?: number },
-  groupTitles: ReadonlyMap<number, string> = new Map(),
-): TabInfo {
-  const folder = folderFromChromeGroup(tab.groupId, groupTitles);
+export function toTabInfo(tab: ChromeTabBits, anchor?: { id?: number }): TabInfo {
   return {
     id: tab.id ?? null,
     title: tab.title || "Untitled",
     url: tab.url || tab.pendingUrl || "",
     favIconUrl: tab.favIconUrl ?? "",
     windowId: tab.windowId,
-    ...(folder?.folderId !== undefined ? { folderId: folder.folderId } : {}),
-    ...(folder?.folderName !== undefined ? { folderName: folder.folderName } : {}),
     pinned: tab.pinned,
     lastOpenedAt: tab.lastAccessed,
     active: anchor?.id != null && tab.id === anchor.id,
