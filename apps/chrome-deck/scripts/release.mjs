@@ -476,7 +476,8 @@ function main() {
   }
 
   releaseStep = "GitHub release";
-  run("Creating GitHub release", "gh", releaseArgs);
+  // Without a shell: it would split the title and the paths on their spaces.
+  run("Creating GitHub release", "gh", releaseArgs, { shell: false });
 
   console.log("");
   console.log(`Release ${tagName} created with ${path.relative(rootDir, zipArtifact)} attached.`);
