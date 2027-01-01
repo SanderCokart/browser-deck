@@ -1531,6 +1531,18 @@ describe("SearchApp", () => {
       root.remove();
     });
 
+    it("offers no bookmark where the browser lets the page make none", async () => {
+      const { root } = await mountZen();
+      (browser as { bookmarks?: unknown }).bookmarks = undefined;
+      openMenu(find(root, "docs"));
+      await vi.waitFor(() =>
+        expect(root.querySelector("[data-testid='zen-tab-context-menu']")).not.toBeNull(),
+      );
+      expect(root.querySelector("[data-testid='zen-bookmark-tab-menu']")).toBeNull();
+      render(null, root);
+      root.remove();
+    });
+
     it("copies the links of a picked set and closes it, and a pick opens no tab", async () => {
       const { root, sendMessage, writeText } = await mountZen();
       press(find(root, "docs"), { shiftKey: true });
@@ -1546,7 +1558,7 @@ describe("SearchApp", () => {
           expect(button).toBeTruthy();
           return button!;
         });
-        expect(root.querySelector("[data-testid='zen-bookmark-tabs-menu']")).toBeNull();
+        expect(root.querySelector("[data-testid='zen-bookmark-tabs-menu']")).not.toBeNull();
         item.click();
       };
       await choose("zen-copy-links-menu");
@@ -3609,6 +3621,7 @@ describe("SearchApp", () => {
       "Duplicate",
       "Rename",
       "Copy link",
+      "Bookmark tab",
       "Move to folder",
       "Edit pinned URL",
       "Replace pinned URL with current",

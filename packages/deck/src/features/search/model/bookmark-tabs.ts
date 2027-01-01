@@ -13,16 +13,12 @@ type BookmarkNode = {
   children?: BookmarkNode[];
 };
 
-function barChildren(tree: unknown): BookmarkNode[] {
-  const roots = Array.isArray(tree) ? (tree as BookmarkNode[]) : [];
-  const bar =
-    roots[0]?.children?.find((child) => child.id === "1") ?? roots[0]?.children?.[0];
-  return bar?.children ?? [];
-}
+/** The bar by its fixed id: Chrome numbers its own folders, Firefox names them. */
+const BAR_IDS = ["1", "toolbar_____"];
 
-function barId(tree: unknown): string {
-  const roots = Array.isArray(tree) ? (tree as BookmarkNode[]) : [];
-  return roots[0]?.children?.find((child) => child.id === "1")?.id ?? roots[0]?.children?.[0]?.id ?? "1";
+function bookmarksBar(tree: unknown): BookmarkNode | undefined {
+  const top = Array.isArray(tree) ? (tree as BookmarkNode[])[0]?.children : undefined;
+  return top?.find(({ id }) => id !== undefined && BAR_IDS.includes(id)) ?? top?.[0];
 }
 
 /**
@@ -38,9 +34,9 @@ export async function bookmarkTabs(
 ): Promise<number> {
   const title = name.trim();
   if (!title) return 0;
-  const tree = await api.getTree();
-  const existing = barChildren(tree).find((child) => !child.url && child.title === title);
-  const folderId = existing?.id ?? (await api.create({ parentId: barId(tree), title })).id;
+  const bar = bookmarksBar(await api.getTree());
+  const existing = bar?.children?.find((child) => !child.url && child.title === title);
+  const folderId = existing?.id ?? (await api.create({ parentId: bar?.id ?? "1", title })).id;
   let added = 0;
   for (const tab of tabs) {
     if (!tab.url) continue;

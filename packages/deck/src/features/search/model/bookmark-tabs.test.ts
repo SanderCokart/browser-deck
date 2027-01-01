@@ -47,11 +47,23 @@ describe("bookmarkTabs", () => {
     expect(added).toBe(2);
   });
 
+  it("finds the bar in Firefox and Zen, where the bookmarks menu comes first", async () => {
+    const { api, created } = fakeApi();
+    api.getTree = async () => [
+      {
+        children: [
+          { id: "menu________", title: "Bookmarks Menu", children: [] },
+          { id: "toolbar_____", title: "Bookmarks Toolbar", children: [] },
+        ],
+      },
+    ];
+    await bookmarkTabs(api, "Trips", []);
+    expect(created).toEqual([{ parentId: "toolbar_____", title: "Trips" }]);
+  });
+
   it("reuses a same-named folder in the bar instead of creating another", async () => {
     const { api, created } = fakeApi([{ id: "existing", title: "Trips", children: [] }]);
     await bookmarkTabs(api, "Trips", [tab({ title: "One" })]);
-    expect(created).toEqual([
-      { parentId: "existing", title: "One", url: "https://x.test/" },
-    ]);
+    expect(created).toEqual([{ parentId: "existing", title: "One", url: "https://x.test/" }]);
   });
 });

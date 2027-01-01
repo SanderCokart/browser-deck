@@ -45,6 +45,8 @@ export default defineConfig({
       "contextMenus",
       // Copy link on a tab row and in the overlay context menu.
       "clipboardWrite",
+      // Bookmark one or more tabs in a folder the user names.
+      "bookmarks",
       // Routes a tab's traffic for overridden hostnames to the loopback host proxy.
       "proxy",
     ],

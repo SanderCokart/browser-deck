@@ -2266,7 +2266,8 @@ export function SearchApp({
                       duplicateTabs(picked);
                     }}
                     onBookmarkTabs={
-                      searchInteraction.deckBulkTabActions
+                      // A page the search is drawn into (Zen's content script) cannot.
+                      typeof browser.bookmarks?.create === "function"
                         ? (picked) => {
                             setContextMenu(null);
                             setBookmarkPrompt({ tabs: picked, value: "", error: null });
