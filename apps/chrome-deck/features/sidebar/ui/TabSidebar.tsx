@@ -46,6 +46,10 @@ import { essentialColumns, MAX_ESSENTIALS } from "@browser-deck/deck/features/ta
 import { useRowGlide } from "@browser-deck/deck/features/tab-list/ui/useRowGlide";
 import { DeckIcon } from "@browser-deck/deck/features/icons/ui/DeckIcon";
 import { frameStyle } from "@browser-deck/deck/features/spaces/model/frame-style";
+import { EMPTY_VIEW } from "@browser-deck/deck/features/tutorial/model/steps";
+import { TutorialGuide } from "@browser-deck/deck/features/tutorial/ui/TutorialGuide";
+import { useTutorial } from "@browser-deck/deck/features/tutorial/ui/useTutorial";
+import { chromeTutorial } from "@/features/tutorial/app";
 import { useSpaceLook } from "@browser-deck/deck/features/spaces/ui/useSpaceLook";
 import { IconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { NewSpaceDialog } from "@browser-deck/deck/features/spaces/ui/NewSpaceDialog";
@@ -148,6 +152,7 @@ const SYSTEM_COLORS = {
 export function TabSidebar() {
   const systemTheme = useResolvedTheme("system");
   const { displaySettings } = useDisplaySettings();
+  const tutorial = useTutorial(chromeTutorial(), displaySettings);
   const [tabs, setTabs] = useState<TabInfo[]>([]);
   /** Live countdowns on the rows, as Zen shows them in its tab labels. */
   const [timers, setTimers] = useState<Map<TabKey, TabTimer>>(new Map());
@@ -1467,6 +1472,19 @@ export function TabSidebar() {
           onBookmark={() => openBookmarkPrompt(selectedTabs)}
           onSelectAll={selectAllTabs}
           onReopen={() => void reopenClosedTab().catch(warn("could not reopen the closed tab"))}
+        />
+      )}
+
+      {spaces.length > 0 && tutorial.space !== undefined && (
+        <TutorialGuide
+          tutorial={tutorial}
+          place="panel"
+          asideOf=".cd-spaces"
+          view={{
+            ...EMPTY_VIEW,
+            pins: tabs.filter((tab) => tab.pinned || tab.essential).length,
+            splits: tabs.filter((tab) => tab.split?.[0] === tab.domId).length,
+          }}
         />
       )}
 

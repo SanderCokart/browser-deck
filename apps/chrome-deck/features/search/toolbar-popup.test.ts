@@ -18,6 +18,11 @@ it("gives the button its popup only while opening it", async () => {
   expect(calls).toEqual([{ tabId: 4, popup: "popup.html" }, "open", { tabId: 4, popup: "" }]);
 });
 
+it("can open another page there", async () => {
+  await openSearchPopup(4, "popup.html?tutorial");
+  expect(calls[0]).toEqual({ tabId: 4, popup: "popup.html?tutorial" });
+});
+
 it("frees the button for Settings again when Chrome refuses", async () => {
   openPopup.mockRejectedValue(new Error("no window"));
   await expect(openSearchPopup(undefined)).rejects.toThrow("no window");

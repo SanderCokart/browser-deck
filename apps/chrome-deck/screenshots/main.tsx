@@ -25,6 +25,7 @@ import { CHROME_REQUIRED_SHORTCUTS } from "@/features/search/required-shortcuts"
 import { installBrowserMock } from "@/screenshots/browser-mock";
 import { DEMO_HOST_TAB, DEMO_SPACE_IDS } from "@/screenshots/demo-data";
 import { displaySettingsFor, sceneFromSearch } from "@/screenshots/scenes";
+import { chromeTutorial } from "@/features/tutorial/app";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
 import "@/shared/ui/menu-density.css";
@@ -260,6 +261,7 @@ function OverlaySearch({
       cache={createSearchSessionCache()}
       reveal={1}
       settingsCapabilities={CHROME_SETTINGS_CAPABILITIES}
+      tutorialApp={chromeTutorial()}
       searchInteraction={CHROME_SEARCH_INTERACTION}
       spaceMenu={SpaceMenu}
       iconPicker={IconPicker}
@@ -278,6 +280,7 @@ function HarnessApp() {
         productName="TabDeck"
         wipeHint="Clears this extension's storage. Uninstalling does not, so onboarding would not run again."
         capabilities={CHROME_SETTINGS_CAPABILITIES}
+        tutorialApp={chromeTutorial()}
       />
     );
   }

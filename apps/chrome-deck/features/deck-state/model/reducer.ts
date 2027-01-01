@@ -208,6 +208,16 @@ export type DeckEvent =
   /** The next or previous space in the window, wrapping around (Zen's space shortcuts). */
   | { type: "stepSpace"; windowId: number; step: 1 | -1 }
   | { type: "deleteSpace"; spaceId: string }
+  /** A ready-made space, shown in the window on a New Tab page (the tutorial). */
+  | {
+      type: "showDemoSpace";
+      space: DeckSpace;
+      folders: DeckFolder[];
+      tabs: DeckTab[];
+      windowId: number;
+    }
+  /** It goes with `tabIds`, for good; other tabs in it move to `backSpaceId`. */
+  | { type: "dropDemoSpace"; spaceId: string; tabIds: string[]; backSpaceId?: string }
   | { type: "switchSpace"; windowId: number; spaceId: string }
   // From Chrome.
   /** The Chrome tab a `createTab` effect made. */
@@ -475,6 +485,10 @@ class Draft {
         return this.stepSpace(event.windowId, event.step);
       case "deleteSpace":
         return this.deleteSpace(event.spaceId);
+      case "showDemoSpace":
+        return this.showDemoSpace(event);
+      case "dropDemoSpace":
+        return this.dropDemoSpace(event);
       case "switchSpace":
         return this.switchSpace(event.windowId, event.spaceId);
       case "reuseTab":
@@ -1264,6 +1278,59 @@ class Draft {
     this.effects.push(...closing);
   }
 
+  private isOnNewTab(windowId: number): boolean {
+    const onScreen = this.view(windowId).activeChromeTabId;
+    return (
+      onScreen != null &&
+      !findTabByChromeId(this.model, onScreen) &&
+      !this.session.placeholders[String(onScreen)]
+    );
+  }
+
+  private showDemoSpace(event: Extract<DeckEvent, { type: "showDemoSpace" }>): void {
+    const { space, folders, tabs, windowId } = event;
+    this.state.spaces.push(space);
+    this.state.folders.push(...folders);
+    this.state.tabs.push(...tabs);
+    const view = this.view(windowId);
+    const leaving = windowSpaceId(this.session, windowId);
+    if (this.isOnNewTab(windowId)) {
+      // The page that asked for it stays.
+      if (leaving) view.newTabSpaces = [...new Set([...(view.newTabSpaces ?? []), leaving])];
+      this.showSpace(windowId, space.id);
+      return;
+    }
+    view.newTabSpaces = [...(view.newTabSpaces ?? []), space.id];
+    this.switchSpace(windowId, space.id);
+  }
+
+  private dropDemoSpace(event: Extract<DeckEvent, { type: "dropDemoSpace" }>): void {
+    const { spaceId, tabIds, backSpaceId } = event;
+    if (!this.state.spaces.some((space) => space.id === spaceId)) return;
+    const others = this.state.spaces.filter((space) => space.id !== spaceId);
+    if (others.length === 0) {
+      const space = { id: this.ctx.newId(), name: DEFAULT_SPACE_NAME };
+      this.state.spaces.push(space);
+      others.push(space);
+    }
+    const back = others.find((space) => space.id === backSpaceId) ?? others[0]!;
+    const demo = new Set(tabIds);
+    const own = this.state.tabs.filter((tab) => tab.spaceId === spaceId && !demo.has(tab.id));
+    if (own.length > 0) {
+      this.move(
+        own.map((tab) => tab.id),
+        { section: "normal", spaceId: back.id },
+      );
+    }
+    for (const [windowId, view] of Object.entries(this.session.windows)) {
+      if (view.spaceId === spaceId) this.switchSpace(Number(windowId), back.id, true);
+    }
+    // Also the ones made essential, which are in no space.
+    this.removeTabs(this.state.tabs.filter((tab) => demo.has(tab.id)));
+    this.deleteSpace(spaceId);
+    this.state.closedTabs = (this.state.closedTabs ?? []).filter((tab) => !demo.has(tab.id));
+  }
+
   /**
    * Show `spaceId` in the window and put back the tab that was on screen
    * when it was left (else its last-used tab), loading it or pulling it
@@ -1277,10 +1344,7 @@ class Draft {
     // Left on a New Tab, a space comes back on a New Tab, not its last tab.
     const view = this.view(windowId);
     const onScreen = view.activeChromeTabId;
-    const onNewTab =
-      onScreen != null &&
-      !findTabByChromeId(this.model, onScreen) &&
-      !this.session.placeholders[String(onScreen)];
+    const onNewTab = this.isOnNewTab(windowId);
     // Capture the tab on screen for the space being left, whatever path got
     // it there, so coming back lands on it again.
     if (leaving && leaving !== spaceId && !onNewTab && onScreen != null) {

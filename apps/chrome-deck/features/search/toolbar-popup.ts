@@ -4,9 +4,12 @@
  * as in Zen Deck, and Chrome only reports clicks on a button without a popup. So
  * the button has one just long enough to open it.
  */
-export async function openSearchPopup(tabId: number | undefined): Promise<void> {
+export async function openSearchPopup(
+  tabId: number | undefined,
+  popup = "popup.html",
+): Promise<void> {
   const target = tabId === undefined ? {} : { tabId };
-  await browser.action.setPopup({ ...target, popup: "popup.html" });
+  await browser.action.setPopup({ ...target, popup });
   try {
     await browser.action.openPopup();
   } finally {

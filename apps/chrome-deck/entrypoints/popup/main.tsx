@@ -13,6 +13,9 @@ import { isHideOmnibarMessage } from "@/features/search/overlay-hide";
 import { IconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { SpaceMenu } from "@browser-deck/deck/features/spaces/ui/SpaceMenu";
 import { CHROME_REQUIRED_SHORTCUTS } from "@/features/search/required-shortcuts";
+import { TutorialPopup } from "@browser-deck/deck/features/tutorial/ui/TutorialPopup";
+import { askForSearch } from "@/features/tutorial/popup";
+import { chromeTutorial } from "@/features/tutorial/app";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
 import "@/shared/ui/menu-density.css";
@@ -23,7 +26,10 @@ import "@/shared/ui/menu-density.css";
  * is the toolbar popup, used where Chrome blocks scripts (chrome://, Web Store,
  * incognito NTP). Deck’s New Tab override is a separate page, not this popup.
  */
-const inOverlay = new URLSearchParams(location.search).has("overlay");
+const params = new URLSearchParams(location.search);
+const inOverlay = params.has("overlay");
+/** Only the tour's popup, right after a tab was opened from the search. */
+const inTutorial = params.has("tutorial");
 const REQUEST_CLOSE = "chrome-deck:request-close";
 
 // Inline scripts are blocked in extension pages, so size the frame here.
@@ -37,7 +43,7 @@ if (inOverlay) {
     el.style.height = "100%";
     el.style.overflow = "hidden";
   }
-} else {
+} else if (!inTutorial) {
   for (const el of [document.documentElement, document.body, document.getElementById("app")!]) {
     el.style.width = TOOLBAR_POPUP_WIDTH;
     el.style.height = TOOLBAR_POPUP_HEIGHT;
@@ -70,6 +76,7 @@ function OverlaySearch() {
       reveal={1}
       hideRequest={hideRequest}
       settingsCapabilities={CHROME_SETTINGS_CAPABILITIES}
+      tutorialApp={chromeTutorial()}
       searchInteraction={CHROME_SEARCH_INTERACTION}
       spaceMenu={SpaceMenu}
       iconPicker={IconPicker}
@@ -86,7 +93,13 @@ if (!root) throw new Error("Missing search app mount.");
 setSenderWindow(browser.windows.getCurrent().then((window) => window.id));
 
 render(
-  inOverlay ? (
+  inTutorial ? (
+    <TutorialPopup
+      app={chromeTutorial()}
+      onOpenSearch={() => void askForSearch()}
+      onClose={close}
+    />
+  ) : inOverlay ? (
     <OverlaySearch />
   ) : (
     <SearchApp
@@ -96,6 +109,7 @@ render(
       cache={createSearchSessionCache()}
       reveal={1}
       settingsCapabilities={CHROME_SETTINGS_CAPABILITIES}
+      tutorialApp={chromeTutorial()}
       searchInteraction={CHROME_SEARCH_INTERACTION}
       spaceMenu={SpaceMenu}
       iconPicker={IconPicker}

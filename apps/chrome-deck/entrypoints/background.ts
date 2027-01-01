@@ -39,6 +39,10 @@ import {
   deckOpenTab,
   deckRenameActiveTab,
 } from "@/features/deck-state/background/register";
+import { registerDemoSpace } from "@browser-deck/deck/features/tutorial/background/demo-space";
+import { chromeDemoSpace } from "@/features/tutorial/demo-space";
+import { onTutorialTabOpened } from "@browser-deck/deck/features/tutorial/background/tab-opened";
+import { closeTutorialPopup, onAskForSearch, openTutorialPopup } from "@/features/tutorial/popup";
 import { openSearchPopup } from "@/features/search/toolbar-popup";
 import { skipOmnibarToolbarPopup } from "@/features/search/deck-new-tab";
 import {
@@ -60,6 +64,7 @@ const MENU_SIDE_PANEL = "chrome-deck-open-side-panel";
  * still gets the popup.
  */
 async function toggleOmnibar() {
+  await closeTutorialPopup();
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (skipOmnibarToolbarPopup(tab)) return;
   const closing = tab?.id != null && (await overlayHostIsOpen(tab.id));
@@ -75,6 +80,13 @@ async function toggleOmnibar() {
       console.warn("[chrome-deck] could not open the search", error);
     });
   }
+}
+
+/** The search went with its page: the tour goes on under the toolbar button. */
+async function resumeTutorial() {
+  const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+  // Chrome opens no popup in a window without focus; the search itself goes on too.
+  await openTutorialPopup(tab?.id).catch(toggleOmnibar);
 }
 
 export default defineBackground(() => {
@@ -99,6 +111,15 @@ export default defineBackground(() => {
   registerBackupImport();
   registerSettingsSync(SHARED_SYNCED_SETTINGS);
   registerCustomTodoTimers();
+  onTutorialTabOpened({
+    resume: resumeTutorial,
+    // Without an opener, as from another app: "Reuse tab" takes it from there.
+    openLink: async (url) => {
+      const window = await browser.windows.getLastFocused({ windowTypes: ["normal"] });
+      await browser.tabs.create({ url, windowId: window.id, active: true });
+    },
+  });
+  onAskForSearch(toggleOmnibar);
   registerTabTimers();
   // Clicking "Tab timer finished" opens that tab, loading it if needed (as Zen does).
   browser.notifications.onClicked.addListener((notificationId) => {
@@ -116,6 +137,7 @@ export default defineBackground(() => {
   void chromeSidePanel().setPanelBehavior({ openPanelOnActionClick: false });
   registerSidePanelLifecycle();
   registerDeckState();
+  registerDemoSpace(chromeDemoSpace);
   // After Deck state, whose sync says which Chrome tab each routed Deck tab has.
   registerHostOverrides();
 
