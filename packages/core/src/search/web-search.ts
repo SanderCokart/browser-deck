@@ -81,6 +81,27 @@ export function searchEngineHome(engineId: string | undefined): string {
   return `${new URL(searchEngineById(engineId).template).origin}/`;
 }
 
+const GOOGLE_HOST = /^google\.[a-z]{2,3}(?:\.[a-z]{2})?$/;
+
+const bareHost = (url: URL) => url.hostname.replace(/^www\./, "");
+
+/** The engine whose results (or home page) `address` shows. */
+export function searchEngineOf(address: string): SearchEngineId | undefined {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return undefined;
+  }
+  return SEARCH_ENGINES.find(({ id, template }) => {
+    const engine = new URL(template);
+    const host = bareHost(url);
+    // Google sends people to their own country's address.
+    if (host !== bareHost(engine) && !(id === "google" && GOOGLE_HOST.test(host))) return false;
+    return url.pathname === "/" || url.pathname === engine.pathname;
+  })?.id;
+}
+
 /**
  * The engine's search URL for this query, or undefined when there is nothing
  * to look up. `%s` in the template is the encoded query.

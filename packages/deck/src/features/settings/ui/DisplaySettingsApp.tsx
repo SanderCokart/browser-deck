@@ -24,6 +24,7 @@ import { SizeSettings } from "./SizeSettings";
 import { SoundSettings } from "./SoundSettings";
 import { GroupSwitches, switchGroups } from "./SwitchGroups";
 import { ThemeSettings } from "./ThemeSettings";
+import { WebSearchSettings } from "./WebSearchSettings";
 
 export type DisplaySettingsAppProps = {
   /** Shown in the spaces/essentials module title and labels. */
@@ -158,6 +159,7 @@ function SettingsPage({
               capabilities={capabilities}
               onChange={updateSettings}
             />
+            <WebSearchSettings settings={settings} onChange={updateSettings} />
             {switchGroups(productName, capabilities).map((group) => (
               <Module key={group.id} title={group.title}>
                 <GroupSwitches group={group} settings={settings} onChange={updateSettings} />

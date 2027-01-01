@@ -25,6 +25,7 @@ const TAB_TIMERS_KEY = "deckTabValues:timers";
 const CONTENT_KEYS = [
   "deckState",
   "deckTabValues:labels",
+  "deckTabValues:searchEngines",
   "deckTabValues:statuses",
   "deckTabValues:tags",
   "deckTabValues:todos",

@@ -366,8 +366,38 @@ describe("SearchApp", () => {
     root.remove();
   });
 
-  it("searches with the engine chosen from the search bar", async () => {
-    const { root, sendMessage } = mountSearchApp(vi.fn(), tabs, "overlay", {
+  it("keeps an engine chosen over a tab with that tab, and leaves the default alone", async () => {
+    const page = { ...tabs[0], searchEngine: "kagi" } as const;
+    const { root, sendMessage } = mountSearchApp(vi.fn(), [page, tabs[1]!], "overlay", {
+      searchEngine: "duckduckgo",
+    });
+    const engine = () => root.querySelector<HTMLButtonElement>("[data-testid='zen-search-engine']");
+    await vi.waitFor(() => expect(engine()?.textContent).toContain("Kagi"));
+    engine()!.click();
+    const scope = await vi.waitFor(() => {
+      const found = root.querySelector("[data-testid='zen-search-engine-scope']");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(scope.textContent).toBe("For this tab");
+    [...root.querySelectorAll<HTMLButtonElement>("[role='menuitemradio']")]
+      .find((button) => button.textContent?.includes("Brave"))!
+      .click();
+    await vi.waitFor(() => expect(engine()?.textContent).toContain("Brave"));
+    expect(sendMessage).toHaveBeenCalledWith({
+      type: "setTabSearchEngine",
+      tabId: 1,
+      engineId: "brave",
+    });
+    expect(browser.storage.local.set).not.toHaveBeenCalledWith({
+      displaySettings: expect.objectContaining({ searchEngine: "brave" }),
+    });
+    render(null, root);
+    root.remove();
+  });
+
+  it("searches with the default engine where there is no tab, and sets it there", async () => {
+    const { root, sendMessage } = mountSearchApp(vi.fn(), [tabs[1]!], "overlay", {
       searchEngine: "duckduckgo",
     });
     await vi.waitFor(() =>

@@ -124,6 +124,7 @@ import { TAG_MENU_SELECTOR, TagMenu } from "../../tags/ui/TagMenu";
 import { useTags } from "../../tags/ui/useTags";
 import { addTagToQuery } from "../../tags/model/tag-query";
 import { searchableTags } from "../../tags/model/searchable-tags";
+import { engineFor } from "../model/tab-search-engine";
 import { useCustomTodos } from "../../todos/ui/useCustomTodos";
 import { resolveQuickAction, type CustomQuickAction } from "../../actions/model/quick-actions";
 import { QuickActionContext } from "../../actions/ui/QuickActionContext";
@@ -442,6 +443,7 @@ export function SearchApp({
   );
   // The tab on screen: the pick model always keeps it picked in the tab list.
   const activeTabRow = tabs.find((tab) => tab.active);
+  const searchEngine = engineFor(activeTabRow, displaySettings.searchEngine);
   const activePickId = activeTabRow ? tabListId(activeTabRow) : undefined;
   /** The pick the list background menu acts on. */
   const listPickedTabs = listedTabs.filter((tab) => tabPick.selection.ids.has(tabListId(tab)));
@@ -1048,7 +1050,7 @@ export function SearchApp({
         return;
       }
     }
-    const url = openFromQuery(displaySettings.searchEngine, typed);
+    const url = openFromQuery(searchEngine, typed);
     if (!url) return;
     void sendExtensionMessage({ type: "openUrl", url })
       .then(requestClose)
@@ -1222,7 +1224,20 @@ export function SearchApp({
     [updateDisplaySettings],
   );
 
+  // The tab under the search keeps the choice. On a New Tab page there is none: the default.
   const onSearchEngineChange = (engineId: SearchEngineId) => {
+    const key = activeTabRow && tabKey(activeTabRow);
+    if (key !== undefined) {
+      setTabs((current) =>
+        current.map((tab) => (tab.active ? { ...tab, searchEngine: engineId } : tab)),
+      );
+      void sendExtensionMessage({
+        type: "setTabSearchEngine",
+        ...tabRef(key),
+        engineId,
+      }).catch((error) => debugError("Could not save the search engine of this tab:", error));
+      return;
+    }
     updateDisplaySettings({ searchEngine: engineId });
   };
 
@@ -1527,7 +1542,8 @@ export function SearchApp({
                   resetToken={reveal}
                   helpOpen={inTour && tutorial.step?.shows === "help"}
                   inert={view?.kind === "timer" || view?.kind === "hosts"}
-                  searchEngine={displaySettings.searchEngine}
+                  searchEngine={searchEngine}
+                  searchEngineScope={activeTabRow ? "tab" : "default"}
                   onSearchEngineChange={onSearchEngineChange}
                   todos={surfaceSettings.todos}
                   forge={surfaceSettings.detectForgeIssues}

@@ -93,6 +93,7 @@ function tabRankingSignature(tab: TabInfo): string {
     tab.pinned === true ? "1" : "0",
     tab.lastOpenedAt ?? "",
     tab.forgeTargetBranch ?? "",
+    tab.searchEngine ?? "",
   ].join("\0");
 }
 

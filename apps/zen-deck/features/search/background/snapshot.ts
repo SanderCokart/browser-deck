@@ -7,6 +7,8 @@ import type {
 } from "@browser-deck/deck/shared/types";
 import { tabBrowserIds } from "@browser-deck/deck/shared/types";
 import { debugLog } from "@browser-deck/core/debug";
+import type { SearchEngineId } from "@browser-deck/core/search/web-search";
+import { mergeTabSearchEngines } from "@browser-deck/deck/features/search/model/tab-search-engine";
 import { LOG_PREFIX } from "@browser-deck/deck/shared/log";
 import { SNAPSHOT_CHANGED_TYPE } from "@browser-deck/deck/shared/messaging/protocol";
 import { mergeTabLastOpened, TAB_LAST_OPENED_STORAGE_KEY } from "@/features/zen/tab-last-opened";
@@ -38,6 +40,7 @@ export function createSnapshotReader(deps: {
   getTimers(tabIds?: number[]): Promise<TabTimer[]>;
   getStatuses?(tabIds: number[]): Promise<TabStatus[]>;
   getTags?(tabIds: number[]): Promise<TabTags[]>;
+  getSearchEngines?(tabIds: number[]): Promise<{ tabId: number; engineId: SearchEngineId }[]>;
   readLastOpened?(): Promise<Record<string, number>>;
   readTargetBranches?(): Promise<StoredTargetBranches>;
   readForgeLabels?(): Promise<StoredForgeLabels>;
@@ -61,19 +64,23 @@ export function createSnapshotReader(deps: {
         debugLog(`${LOG_PREFIX} snapshot ${label}: ${(performance.now() - begun).toFixed(1)} ms`);
       });
     };
-    const [timers, statuses, tags] = await Promise.all([
+    const [timers, statuses, tags, engines] = await Promise.all([
       timed("timers", deps.getTimers(tabIds)),
       timed("statuses", deps.getStatuses ? deps.getStatuses(tabIds) : Promise.resolve([])),
       timed("tags", deps.getTags ? deps.getTags(tabIds) : Promise.resolve([])),
+      timed("search engines", deps.getSearchEngines?.(tabIds) ?? Promise.resolve([])),
     ]);
     debugLog(
       `${LOG_PREFIX} snapshot tabs+spaces: ${(tabsReady - started).toFixed(1)} ms, ` +
         `total: ${(performance.now() - started).toFixed(1)} ms, tabs: ${tabs.length}`,
     );
     return {
-      tabs: mergeTabForgeLabels(
-        mergeTabTargetBranches(mergeTabLastOpened(tabs, lastOpened), targetBranches),
-        forgeLabels,
+      tabs: mergeTabSearchEngines(
+        mergeTabForgeLabels(
+          mergeTabTargetBranches(mergeTabLastOpened(tabs, lastOpened), targetBranches),
+          forgeLabels,
+        ),
+        engines,
       ),
       spaces: mergeSpaceLooks(spaces, spaceLooks),
       timers,

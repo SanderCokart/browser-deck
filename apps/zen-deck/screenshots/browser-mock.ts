@@ -213,6 +213,7 @@ export function installBrowserMock(
       case "setTabLabel":
       case "setTodo":
       case "setTabStatus":
+      case "setTabSearchEngine":
       case "setTabTags":
       case "removeTagFromTabs":
       case "clearTodos":

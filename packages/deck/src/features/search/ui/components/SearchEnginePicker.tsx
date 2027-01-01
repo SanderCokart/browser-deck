@@ -8,8 +8,12 @@ import { ChevronDownIcon } from "@browser-deck/ui/primitives/ChevronDownIcon";
 import { MenuPanel, useDropdown } from "@browser-deck/ui/primitives/Menu";
 import { useSound } from "@browser-deck/ui/sound/SoundContext";
 
+/** Only the tab under the search, or every tab without an engine of its own. */
+export type SearchEngineScope = "tab" | "default";
+
 export interface SearchEnginePickerProps {
   engineId: SearchEngineId;
+  scope: SearchEngineScope;
   onChange: (engineId: SearchEngineId) => void;
   disabled?: boolean;
 }
@@ -20,6 +24,7 @@ export interface SearchEnginePickerProps {
  */
 export function SearchEnginePicker({
   engineId,
+  scope,
   onChange,
   disabled = false,
 }: SearchEnginePickerProps) {
@@ -62,6 +67,12 @@ export function SearchEnginePicker({
           data-testid="zen-search-engine-menu"
           onPointerDown={(event) => event.stopPropagation()}
         >
+          <p
+            class="zs-label m-0 border-0 border-b border-solid border-[var(--zs-hair)] px-[var(--zen-space-2)] pt-[var(--zen-space-1)] pb-[var(--zen-space-2)] whitespace-nowrap text-[var(--zs-ink-3)]"
+            data-testid="zen-search-engine-scope"
+          >
+            {scope === "tab" ? "For this tab" : "For all tabs"}
+          </p>
           {SEARCH_ENGINES.map((option) => (
             <button
               key={option.id}

@@ -40,6 +40,7 @@ function handlers(overrides: Partial<MessageRouterHandlers> = {}): MessageRouter
     setTodo: vi.fn(async () => undefined),
     setTabStatus: vi.fn(async () => undefined),
     setTabTags: vi.fn(async () => undefined),
+    setTabSearchEngine: vi.fn(async () => undefined),
     removeTagFromTabs: vi.fn(async () => undefined),
     clearTodos: vi.fn(async () => undefined),
     getHostOverrides: vi.fn(async () => []),
@@ -449,6 +450,13 @@ describe("dispatchExtensionMessage", () => {
     await dispatchExtensionMessage(api, { type: "setTabTags", tabId: 4, tagIds: ["a", "b"] });
     await dispatchExtensionMessage(api, { type: "removeTagFromTabs", tagId: "a" });
     expect(api.setTabTags).toHaveBeenCalledWith(4, ["a", "b"]);
+
+    await dispatchExtensionMessage(api, {
+      type: "setTabSearchEngine",
+      tabId: 4,
+      engineId: "kagi",
+    });
+    expect(api.setTabSearchEngine).toHaveBeenCalledWith(4, "kagi");
     expect(api.removeTagFromTabs).toHaveBeenCalledWith("a");
   });
 

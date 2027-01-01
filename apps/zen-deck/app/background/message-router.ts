@@ -1,3 +1,4 @@
+import type { SearchEngineId } from "@browser-deck/core/search/web-search";
 import type { SpaceLook } from "@browser-deck/deck/features/spaces/model/space-look";
 import {
   isUsableTabId,
@@ -51,6 +52,7 @@ export interface MessageRouterHandlers {
   setTodo(tabId: number, status: TodoStatus | "none"): Promise<void>;
   setTabStatus(tabId: number, light: TrafficLight | "none"): Promise<void>;
   setTabTags(tabId: number, tagIds: string[]): Promise<void>;
+  setTabSearchEngine(tabId: number, engineId: SearchEngineId): Promise<void>;
   removeTagFromTabs(tagId: string): Promise<void>;
   clearTodos(tabIds: number[], close: boolean): Promise<void>;
   getHostOverrides(tabId: number): Promise<HostOverrideGroup[]>;
@@ -211,6 +213,8 @@ function handleParsedRequest(
       return handlers.setTabStatus(zenTabId(message.tabId), message.light);
     case "setTabTags":
       return handlers.setTabTags(zenTabId(message.tabId), message.tagIds);
+    case "setTabSearchEngine":
+      return handlers.setTabSearchEngine(zenTabId(message.tabId), message.engineId);
     case "removeTagFromTabs":
       return handlers.removeTagFromTabs(message.tagId);
     case "clearTodos":

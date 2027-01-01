@@ -23,6 +23,8 @@ import {
   mergeTabForgeLabels,
   type StoredForgeLabels,
 } from "@browser-deck/deck/features/forge/model/forge-labels";
+import { mergeTabSearchEngines } from "@browser-deck/deck/features/search/model/tab-search-engine";
+import type { SearchEngineId } from "@browser-deck/core/search/web-search";
 import { tabBrowserId, tabBrowserIds } from "@browser-deck/deck/shared/types";
 
 export type SnapshotLabel = { tabId?: number; deckId?: string; value: string };
@@ -38,6 +40,10 @@ export type SnapshotLists = {
   getFolders?: () => Promise<OverlayFolderInfo[]>;
   getTargetBranches?: () => Promise<StoredTargetBranches>;
   getForgeLabels?: () => Promise<StoredForgeLabels>;
+  getSearchEngines?: (
+    tabIds: number[],
+    deckTabIds: string[],
+  ) => Promise<{ tabId: number; domId?: string; engineId: SearchEngineId }[]>;
 };
 
 const none = async <T>(): Promise<T[]> => [];
@@ -98,7 +104,7 @@ export function createSnapshotComposer(initial: SnapshotLists = {}) {
     const deckTabIds = tabs.flatMap((tab) =>
       tab.deckOwned === true && tab.domId && tabBrowserId(tab) === undefined ? [tab.domId] : [],
     );
-    const [timers, statuses, tags, labels, allLabels, targetBranches, forgeLabels] =
+    const [timers, statuses, tags, labels, allLabels, targetBranches, forgeLabels, engines] =
       await Promise.all([
         (lists.getTimers ?? none)(tabIds, deckTabIds),
         (lists.getStatuses ?? none)(tabIds, deckTabIds),
@@ -107,10 +113,14 @@ export function createSnapshotComposer(initial: SnapshotLists = {}) {
         (lists.getAllLabels ?? none)(),
         (lists.getTargetBranches ?? (async () => ({})))(),
         (lists.getForgeLabels ?? (async () => ({})))(),
+        (lists.getSearchEngines ?? none)(tabIds, deckTabIds),
       ]);
     return {
       tabs: withCustomLabels(
-        mergeTabForgeLabels(mergeTabTargetBranches(tabs, targetBranches), forgeLabels),
+        mergeTabSearchEngines(
+          mergeTabForgeLabels(mergeTabTargetBranches(tabs, targetBranches), forgeLabels),
+          engines,
+        ),
         [...allLabels, ...labels],
       ),
       spaces: [],

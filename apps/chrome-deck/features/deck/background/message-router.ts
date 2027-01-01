@@ -36,6 +36,7 @@ import { hostOverrides } from "@/features/hosts/background/register";
 import { getSeenHosts } from "@/features/hosts/background/seen-hosts";
 import { openTimerPopup } from "@/features/timers/background/popup";
 import { tabLabels } from "./tab-labels";
+import { tabSearchEngines } from "./tab-search-engines";
 import { tabStatuses } from "./tab-statuses";
 import { tabTags } from "./tab-tags";
 import { tabTimers } from "./tab-timers";
@@ -202,6 +203,10 @@ async function handle(
       return undefined;
     case "setTabTags":
       await tabTags.set(tabRefOf(message), message.tagIds);
+      notifySnapshotChanged();
+      return undefined;
+    case "setTabSearchEngine":
+      await tabSearchEngines.set(tabRefOf(message), message.engineId);
       notifySnapshotChanged();
       return undefined;
     case "removeTagFromTabs":

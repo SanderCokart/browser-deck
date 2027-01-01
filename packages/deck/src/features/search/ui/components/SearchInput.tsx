@@ -16,7 +16,7 @@ import {
   type SearchCommandName,
 } from "../../model/search-command";
 import type { SearchEngineId } from "@browser-deck/core/search/web-search";
-import { SearchEnginePicker } from "./SearchEnginePicker";
+import { SearchEnginePicker, type SearchEngineScope } from "./SearchEnginePicker";
 import { SearchQueryHelp } from "./SearchQueryHelp";
 import {
   applyTagCompletion,
@@ -45,6 +45,8 @@ export interface SearchInputProps {
   /** Takes the input out of focus and input while a panel such as the timer form has the keyboard. */
   inert?: boolean;
   searchEngine: SearchEngineId;
+  /** What choosing another one changes. */
+  searchEngineScope: SearchEngineScope;
   onSearchEngineChange: (engineId: SearchEngineId) => void;
   /** `@` in the prefix cheat-sheet. Left on when omitted. */
   todos?: boolean;
@@ -125,6 +127,7 @@ export function SearchInput({
   initialValue = "",
   inert = false,
   searchEngine,
+  searchEngineScope,
   onSearchEngineChange,
   todos,
   forge,
@@ -301,6 +304,7 @@ export function SearchInput({
     >
       <SearchEnginePicker
         engineId={searchEngine}
+        scope={searchEngineScope}
         onChange={onSearchEngineChange}
         disabled={inert}
       />

@@ -3,7 +3,9 @@ import {
   searchEngineHome,
   DEFAULT_SEARCH_ENGINE,
   openFromQuery,
+  SEARCH_ENGINES,
   searchEngineById,
+  searchEngineOf,
   webSearchUrl,
 } from "./web-search";
 
@@ -62,5 +64,27 @@ describe("searchEngineHome", () => {
 
   it("falls back to Google for an unknown id", () => {
     expect(searchEngineHome("nope")).toBe("https://www.google.com/");
+  });
+});
+
+describe("searchEngineOf", () => {
+  it("knows each engine by its results and its home page", () => {
+    for (const { id } of SEARCH_ENGINES) {
+      expect(searchEngineOf(webSearchUrl(id, "red pandas")!)).toBe(id);
+      expect(searchEngineOf(searchEngineHome(id))).toBe(id);
+    }
+    expect(searchEngineOf("https://www.google.co.uk/search?q=tea")).toBe("google");
+  });
+
+  it("is nothing on other pages, also of the same company", () => {
+    for (const url of [
+      "https://mail.google.com/mail/u/0/",
+      "https://www.google.com/maps",
+      "https://google.evil.example/search?q=a",
+      "about:blank",
+      "",
+    ]) {
+      expect(searchEngineOf(url), url).toBeUndefined();
+    }
   });
 });

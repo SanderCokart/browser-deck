@@ -79,6 +79,8 @@ import {
   parseCustomTodos,
 } from "@browser-deck/deck/features/todos/model/custom-todo";
 import { createStatusService } from "@/features/status/background/status-service";
+import { createTabSearchEngineService } from "@/features/search/background/tab-search-engines";
+import { registerTabSearchEngines } from "@browser-deck/deck/features/search/background/tab-search-engine";
 import { createTagService } from "@/features/tags/background/tag-service";
 import { detectForgeLabels } from "@/features/forge/background/label-command";
 import { getForgePageInfo } from "@/features/forge/background/page-info";
@@ -133,6 +135,7 @@ export default defineBackground(() => {
   });
   const statusService = createStatusService();
   const tagService = createTagService();
+  const tabSearchEngines = createTabSearchEngineService();
   const hostOverrideService = createHostOverrideService();
   const updateService = createUpdateService();
   registerUpdateChecks(updateService);
@@ -148,6 +151,7 @@ export default defineBackground(() => {
       getTimers: timerService.getActiveTimers,
       getStatuses: statusService.getStatuses,
       getTags: tagService.getTags,
+      getSearchEngines: tabSearchEngines.getEngines,
       readLastOpened: readTabLastOpened,
       readTargetBranches: targetBranchService.read,
       readForgeLabels: forgeLabelService.read,
@@ -162,6 +166,11 @@ export default defineBackground(() => {
     v.parse(searchSnapshotSchema, await snapshotCache.getSnapshot(anchorTabId));
   // Todos come in their own request, after the tab list, so a slow session read does not hold it up.
   const getTodos = (tabIds: number[]) => todoService.getTodos(tabIds);
+
+  registerTabSearchEngines(async (tabId, engineId) => {
+    await tabSearchEngines.setEngine(tabId, engineId);
+    notify();
+  });
 
   registerContextMenus({
     timers: timerService,
@@ -299,6 +308,7 @@ export default defineBackground(() => {
       void todoService.hydrate([tab.id]);
       void statusService.hydrate([tab.id]);
       void tagService.hydrate([tab.id]);
+      void tabSearchEngines.hydrate([tab.id]);
       void hostOverrideService.load([tab.id]);
     }
   });
@@ -310,6 +320,7 @@ export default defineBackground(() => {
         todoService.hydrate(tabIds),
         statusService.hydrate(tabIds),
         tagService.hydrate(tabIds),
+        tabSearchEngines.hydrate(tabIds),
         hostOverrideService.load(tabIds),
       ]);
     })
@@ -324,6 +335,7 @@ export default defineBackground(() => {
     todoService.forget(tabId);
     statusService.forget(tabId);
     tagService.forget(tabId);
+    tabSearchEngines.forget(tabId);
     hostOverrideService.forget(tabId);
     void timerService.handleTabRemoved(tabId, removeInfo.isWindowClosing);
   });
@@ -383,6 +395,10 @@ export default defineBackground(() => {
     },
     setTabTags: async (tabId, tagIds) => {
       await tagService.setTags(tabId, tagIds);
+      notify();
+    },
+    setTabSearchEngine: async (tabId, engineId) => {
+      await tabSearchEngines.setEngine(tabId, engineId);
       notify();
     },
     removeTagFromTabs: async (tagId) => {

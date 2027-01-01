@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { SEARCH_ENGINE_IDS } from "@browser-deck/core/search/web-search";
 import { ICON_REF_MAX } from "../../features/icons/model/icon-ref";
 import { spaceLookSchema } from "../../features/spaces/model/space-look";
 
@@ -49,6 +50,8 @@ export const tabInfoSchema = v.object({
    * lives in Deck state (`renameDeckTab`), loaded or not.
    */
   deckOwned: v.optional(v.boolean()),
+  /** The engine the search uses on this tab, when it is not the default one. */
+  searchEngine: v.fallback(v.optional(v.picklist(SEARCH_ENGINE_IDS)), undefined),
   /** The branch an MR/PR tab merges into, once its page has been read. */
   forgeTargetBranch: v.optional(v.string()),
   /** The GitHub/GitLab labels an issue/MR/PR tab's page showed, once read. */
@@ -431,6 +434,13 @@ export const extensionRequestSchema = v.variant("type", [
     deckTabId: optionalDomIdSchema,
     /** The tab's whole tag list; empty clears it. */
     tagIds: v.array(v.pipe(v.string(), v.minLength(1))),
+  }),
+  v.object({
+    type: v.literal("setTabSearchEngine"),
+    /** Chrome Deck sends `deckTabId` instead for a Deck tab with no live tab. */
+    tabId: optionalTabIdSchema,
+    deckTabId: optionalDomIdSchema,
+    engineId: v.picklist(SEARCH_ENGINE_IDS),
   }),
   v.object({
     type: v.literal("removeTagFromTabs"),
@@ -897,6 +907,7 @@ export const EXTENSION_REQUEST_TYPES = [
   "setTodo",
   "setTabStatus",
   "setTabTags",
+  "setTabSearchEngine",
   "removeTagFromTabs",
   "clearTodos",
   "getHostOverrides",
@@ -1030,6 +1041,7 @@ export type ExtensionSuccessMap = {
   setTodo: void;
   setTabStatus: void;
   setTabTags: void;
+  setTabSearchEngine: void;
   removeTagFromTabs: void;
   clearTodos: void;
   getHostOverrides: HostOverrideGroup[];
@@ -1210,6 +1222,7 @@ export function parseExtensionSuccess<T extends ExtensionRequestType>(
     case "setTodo":
     case "setTabStatus":
     case "setTabTags":
+    case "setTabSearchEngine":
     case "removeTagFromTabs":
     case "clearTodos":
       return undefined as ExtensionSuccessMap[T];

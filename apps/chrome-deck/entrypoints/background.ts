@@ -7,6 +7,7 @@
 
 import {
   broadcastSnapshotChanges,
+  notifySnapshotChanged,
   registerDeckMessageRouter,
 } from "@/features/deck/background/message-router";
 import { openSettingsPopup } from "@/features/settings/background/popup";
@@ -22,6 +23,7 @@ import {
 } from "@/features/deck/background/tab-timers";
 import { registerForgeAutoLabels } from "@/features/forge/background/auto-label";
 import { registerTargetBranchCollection } from "@/features/forge/background/target-branch-service";
+import { registerDeckTabSearchEngines } from "@/features/deck/background/tab-search-engines";
 import { registerForgeLabelCollection } from "@/features/forge/background/forge-label-service";
 import { registerCustomTodoTimers } from "@/features/todos/background/custom-todo-timers";
 import {
@@ -132,6 +134,7 @@ export default defineBackground(() => {
   registerForgeAutoLabels();
   registerTargetBranchCollection();
   registerForgeLabelCollection();
+  registerDeckTabSearchEngines(notifySnapshotChanged);
   // As in Zen Deck. The button has no popup, or Chrome would not report the click.
   browser.action.onClicked.addListener(() => void openSettingsPopup());
   void chromeSidePanel().setPanelBehavior({ openPanelOnActionClick: false });
