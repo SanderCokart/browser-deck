@@ -9,23 +9,21 @@ import {
   CHROME_SEARCH_INTERACTION,
   CHROME_SETTINGS_CAPABILITIES,
 } from "@browser-deck/deck/features/settings/model/complexity";
-import { DisplaySettingsApp } from "@browser-deck/deck/features/settings/ui/DisplaySettingsApp";
 import type { SearchLayout } from "@browser-deck/deck/features/search/ui/types";
 import { TimerPopup } from "@browser-deck/deck/features/timers/ui/TimerPopup";
 import type { OmnibarView } from "@browser-deck/deck/shared/messaging/protocol";
 import { HostOverridesPopup } from "@browser-deck/deck/features/hosts/ui/HostOverridesPopup";
 import { IconPicker } from "@browser-deck/deck/features/icons/ui/IconPicker";
 import { SpaceMenu } from "@browser-deck/deck/features/spaces/ui/SpaceMenu";
-import {
-  sendExtensionMessage,
-  subscribeToSnapshotChanged,
-} from "@browser-deck/deck/shared/messaging/client";
+import { subscribeToSnapshotChanged } from "@browser-deck/deck/shared/messaging/client";
 import { TabSidebar } from "@/features/sidebar/ui/TabSidebar";
 import { CHROME_REQUIRED_SHORTCUTS } from "@/features/search/required-shortcuts";
-import { installBrowserMock } from "@/screenshots/browser-mock";
-import { DEMO_HOST_TAB, DEMO_SPACE_IDS } from "@/screenshots/demo-data";
+import { installBrowserMock, type DemoWindow } from "@/screenshots/browser-mock";
+import { DEMO_HOST_TAB, demoPage } from "@/screenshots/demo-data";
 import { displaySettingsFor, sceneFromSearch } from "@/screenshots/scenes";
 import { chromeTutorial } from "@/features/tutorial/app";
+import { ChromeOnboarding } from "@/features/onboarding/ChromeOnboarding";
+import { ChromeSettings } from "@/features/settings/ui/mount";
 import "@browser-deck/ui/fonts.css";
 import "@browser-deck/deck/styles.css";
 import "@/shared/ui/menu-density.css";
@@ -33,73 +31,47 @@ import "@/features/sidebar/ui/sidebar.css";
 import "@/screenshots/harness.css";
 
 const scene = sceneFromSearch(window.location.search);
-installBrowserMock(displaySettingsFor(scene, window.location.search), scene);
+const { window: demoWindow } = await installBrowserMock(
+  displaySettingsFor(scene, window.location.search),
+  scene,
+);
+const firstView = await demoWindow();
 document.documentElement.dataset.harnessScene = scene.id;
 
-type FakeTab = { title: string; color: string; letter: string };
+type StripTab = { title: string; color?: string; icon?: string; active?: boolean };
 
-/** What Chrome shows while a space is on screen: its loaded tabs and the page. */
-interface FakePage {
-  tabs: FakeTab[];
-  title: string;
-  address: string;
-  intro: string;
-  section: string;
-}
-
-const MAIL_TAB: FakeTab = { title: "Mail — Inbox", color: "#ea4335", letter: "M" };
-const WORK_PAGE: FakePage = {
-  tabs: [
-    MAIL_TAB,
-    { title: "Improve tab search", color: "#3b82f6", letter: "I" },
-    { title: "Architecture guide", color: "#22c55e", letter: "A" },
-  ],
-  title: "Architecture guide",
-  address: "docs.example.com/zen-deck/architecture",
-  intro: "How the deck is put together, and where each piece lives.",
-  section: "The tab model",
-};
-const PAGES: Record<string, FakePage> = {
-  [DEMO_SPACE_IDS.personal]: {
-    tabs: [
-      MAIL_TAB,
-      { title: "Weekend hike: the coast path", color: "#22c55e", letter: "W" },
-      { title: "Train times to the coast", color: "#eab308", letter: "T" },
-    ],
-    title: "Weekend hike: the coast path",
-    address: "trails.example.com/coast-path",
+/** Text for the pages a shot can have on screen; others get a heading and lines. */
+const PAGES: Record<string, { intro: string; section: string }> = {
+  "https://docs.example.com/zen-deck/architecture": {
+    intro: "How the deck is put together, and where each piece lives.",
+    section: "The tab model",
+  },
+  "https://trails.example.com/coast-path": {
     intro: "Fourteen kilometers along the cliffs, with a café halfway.",
     section: "Getting there",
   },
-  [DEMO_SPACE_IDS.research]: {
-    tabs: [
-      MAIL_TAB,
-      { title: "How people keep their tabs: a survey", color: "#3b82f6", letter: "H" },
-      { title: "Interview notes", color: "#f97316", letter: "I" },
-    ],
-    title: "How people keep their tabs: a survey",
-    address: "papers.example.org/tab-survey",
+  "https://papers.example.org/tab-survey": {
     intro: "Why tabs stay open, and what would let people close them.",
     section: "Method",
   },
+  "https://docs.example.com/roadmap-q1": {
+    intro: "What we want to have shipped by the end of March.",
+    section: "January",
+  },
+  "https://docs.example.com/weekly/dec-8": {
+    intro: "Who does what this week, and what is in the way.",
+    section: "Decisions",
+  },
 };
 
-/** The page of the space on screen, which changes when a recording switches space. */
-function useFakePage(): FakePage {
-  const [page, setPage] = useState(
-    (scene.space && PAGES[DEMO_SPACE_IDS[scene.space]]) ?? WORK_PAGE,
-  );
+/** What Chrome shows, which changes when a recording opens a tab or switches space. */
+function useDemoWindow(): DemoWindow {
+  const [view, setView] = useState(firstView);
   useEffect(
-    () =>
-      subscribeToSnapshotChanged(() => {
-        void sendExtensionMessage({ type: "getSpaces" }).then((spaces) => {
-          const active = spaces.find((space) => space.isActive);
-          setPage((active && PAGES[active.id]) ?? WORK_PAGE);
-        });
-      }),
+    () => subscribeToSnapshotChanged(() => void demoWindow().then((next) => setView(next))),
     [],
   );
-  return page;
+  return view;
 }
 
 function LockIcon() {
@@ -156,16 +128,17 @@ function PuzzleGlyph() {
 }
 
 /** A fake page behind the surface, so a shot reads as Chrome, not a bare page. */
-function Article({ page }: { page: FakePage }) {
+function Article({ url }: { url: string }) {
+  const page = PAGES[url];
   return (
     <div class="ccd-article" aria-hidden="true">
-      <h1 class="ccd-h1">{page.title}</h1>
-      <p class="ccd-sub">{page.intro}</p>
+      <h1 class="ccd-h1">{demoPage(url).title}</h1>
+      {page && <p class="ccd-sub">{page.intro}</p>}
       <div class="ccd-line" style={{ width: "100%" }} />
       <div class="ccd-line" style={{ width: "92%" }} />
       <div class="ccd-line" style={{ width: "97%" }} />
       <div class="ccd-line" style={{ width: "84%" }} />
-      <h2 class="ccd-h2">{page.section}</h2>
+      {page && <h2 class="ccd-h2">{page.section}</h2>}
       <div class="ccd-line" style={{ width: "95%" }} />
       <div class="ccd-line" style={{ width: "88%" }} />
       <div class="ccd-code">
@@ -175,6 +148,17 @@ function Article({ page }: { page: FakePage }) {
       </div>
       <div class="ccd-line" style={{ width: "93%" }} />
       <div class="ccd-line" style={{ width: "79%" }} />
+    </div>
+  );
+}
+
+/** What is on screen: one page, or two in Chrome's split view. */
+function Pages({ shown }: { shown: readonly string[] }) {
+  return (
+    <div class="ccd-pages" data-split={shown.length > 1 || undefined} data-harness-pages>
+      {shown.map((url) => (
+        <Article key={url} url={url} />
+      ))}
     </div>
   );
 }
@@ -189,13 +173,15 @@ function Notes() {
   );
 }
 
-function FakeChrome({
+function ChromeWindow({
   children,
-  page: { tabs, title: activeTitle, address } = WORK_PAGE,
+  tabs,
+  address,
   extensionActive = false,
 }: {
   children: ComponentChildren;
-  page?: Pick<FakePage, "tabs" | "title" | "address">;
+  tabs: readonly StripTab[];
+  address: string;
   extensionActive?: boolean;
 }) {
   return (
@@ -205,11 +191,14 @@ function FakeChrome({
           <span
             key={tab.title}
             class="ccd-tab"
-            data-active={tab.title === activeTitle || undefined}
+            data-active={tab.active || undefined}
             data-harness-tab
           >
-            <span class="ccd-tab-icon" style={{ background: tab.color }}>
-              {tab.letter}
+            <span
+              class="ccd-tab-icon"
+              style={{ background: tab.icon ? `url("${tab.icon}") center / cover` : tab.color }}
+            >
+              {tab.title.charAt(0)}
             </span>
             <span class="ccd-tab-title">{tab.title}</span>
             <span class="ccd-tab-x">✕</span>
@@ -265,6 +254,7 @@ function OverlaySearch({
       searchInteraction={CHROME_SEARCH_INTERACTION}
       spaceMenu={SpaceMenu}
       iconPicker={IconPicker}
+      onboarding={ChromeOnboarding}
       {...(scene.missingShortcuts ? { requiredShortcuts: CHROME_REQUIRED_SHORTCUTS } : {})}
       playOpenTransitionSound={false}
     />
@@ -272,21 +262,17 @@ function OverlaySearch({
 }
 
 function HarnessApp() {
-  const page = useFakePage();
+  const { tabs, shown } = useDemoWindow();
+  const window = {
+    tabs: tabs.map((tab) => ({ ...tab, active: shown.includes(tab.url) })),
+    address: (shown[0] ?? "").replace("https://", ""),
+  };
   if (scene.surface === "settings") {
-    // The same mount as entrypoints/settings (features/settings/ui/mount).
-    return (
-      <DisplaySettingsApp
-        productName="TabDeck"
-        wipeHint="Clears this extension's storage. Uninstalling does not, so onboarding would not run again."
-        capabilities={CHROME_SETTINGS_CAPABILITIES}
-        tutorialApp={chromeTutorial()}
-      />
-    );
+    return <ChromeSettings />;
   }
   if (scene.surface === "timer") {
     return (
-      <FakeChrome>
+      <ChromeWindow {...window}>
         <div class="ccd-page">
           <div
             style={{ display: "flex", height: "100%", justifyContent: "flex-end", padding: "24px" }}
@@ -307,35 +293,32 @@ function HarnessApp() {
             </div>
           </div>
         </div>
-      </FakeChrome>
+      </ChromeWindow>
     );
   }
   if (scene.surface === "hosts") {
     return (
-      <FakeChrome>
+      <ChromeWindow {...window}>
         {/* The editor's window is 680px wide (hosts/background/popup); as high as it needs, so
             the shot has all of it. */}
         <div class="ccd-window" style={{ width: "680px" }} data-harness-card>
           <HostOverridesPopup tabId={DEMO_HOST_TAB} onClose={() => undefined} />
         </div>
-      </FakeChrome>
+      </ChromeWindow>
     );
   }
   if (scene.surface === "sidebar") {
-    const notes = scene.notes
-      ? {
-          tabs: [MAIL_TAB, { title: "Notes", color: "#a855f7", letter: "N" }],
-          title: "Notes",
-          address: "notes.example.com/links-for-sam",
-        }
-      : undefined;
+    const notes = scene.notes === true && {
+      tabs: [...window.tabs.slice(0, 1), { title: "Notes", color: "#a855f7", active: true }],
+      address: "notes.example.com/links-for-sam",
+    };
     return (
-      <FakeChrome page={notes ?? page} extensionActive>
-        <div class="ccd-page">{notes ? <Notes /> : <Article page={page} />}</div>
+      <ChromeWindow {...(notes || window)} extensionActive>
+        <div class="ccd-page">{notes ? <Notes /> : <Pages shown={shown} />}</div>
         <aside class="ccd-sidepanel" data-harness-sidebar>
           <TabSidebar />
         </aside>
-      </FakeChrome>
+      </ChromeWindow>
     );
   }
 
@@ -343,37 +326,34 @@ function HarnessApp() {
   const search = <OverlaySearch layout={layout} initialView={scene.initialView} />;
   if (layout === "popup") {
     return (
-      <FakeChrome page={page} extensionActive>
+      <ChromeWindow {...window} extensionActive>
         <div class="ccd-page">
-          <Article page={page} />
+          <Pages shown={shown} />
           <div class="ccd-popup" data-harness-popup>
             {search}
           </div>
         </div>
-      </FakeChrome>
+      </ChromeWindow>
     );
   }
   if (layout === "newtab") {
     return (
-      <FakeChrome
-        page={{
-          tabs: [{ title: "New Tab", color: "#5f6368", letter: "N" }],
-          title: "New Tab",
-          address: "Search Google or type a URL",
-        }}
+      <ChromeWindow
+        tabs={[{ title: "New Tab", color: "#5f6368", active: true }]}
+        address="Search Google or type a URL"
       >
         <div class="ccd-page">{search}</div>
-      </FakeChrome>
+      </ChromeWindow>
     );
   }
 
   return (
-    <FakeChrome page={page}>
+    <ChromeWindow {...window}>
       <div class="ccd-page">
-        <Article page={page} />
+        <Pages shown={shown} />
         <div class="ccd-overlaywrap">{search}</div>
       </div>
-    </FakeChrome>
+    </ChromeWindow>
   );
 }
 

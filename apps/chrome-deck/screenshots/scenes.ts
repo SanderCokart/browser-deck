@@ -6,6 +6,7 @@ import {
   type OpenTransition,
 } from "@browser-deck/deck/features/settings/model/display-settings";
 import { applyPreset } from "@browser-deck/deck/features/settings/model/complexity";
+import { SETUP_STEPS, type SetupStepId } from "@browser-deck/deck/features/onboarding/model/steps";
 import type { OmnibarView } from "@browser-deck/deck/shared/messaging/protocol";
 import type { SearchLayout } from "@browser-deck/deck/features/search/ui/types";
 import { DEMO_HOST_TAB, type DEMO_HOSTS, type DemoSpace } from "@/screenshots/demo-data";
@@ -26,6 +27,12 @@ export interface HarnessScene {
   hosts?: keyof typeof DEMO_HOSTS;
   /** Rows have the user's own keys too. */
   quickActions?: boolean;
+  /** The tour is at this step, in its own space. */
+  tutorialStep?: string;
+  /** A new user, at this step of the setup. */
+  setupStep?: SetupStepId;
+  /** Two tabs side by side: Deck ids, left then right. */
+  split?: [left: string, right: string];
   /** A page to paste into, instead of the article. */
   notes?: boolean;
 }
@@ -53,6 +60,26 @@ const SCENES: Record<string, HarnessScene> = {
   newtab: { id: "newtab", surface: "search", layout: "newtab" },
   sidebar: { id: "sidebar", surface: "sidebar" },
   "sidebar-notes": { id: "sidebar-notes", surface: "sidebar", notes: true },
+  "sidebar-split": {
+    id: "sidebar-split",
+    surface: "sidebar",
+    split: ["deck-tab-weekly", "deck-tab-roadmap"],
+  },
+  ...Object.fromEntries(
+    SETUP_STEPS.map(({ id }) => [
+      `setup-${id}`,
+      { id: `setup-${id}`, surface: "search", layout: "overlay", setupStep: id } as const,
+    ]),
+  ),
+  // What a new user starts from.
+  "setup-complexity": {
+    id: "setup-complexity",
+    surface: "search",
+    layout: "overlay",
+    setupStep: "complexity",
+    displaySettings: applyPreset("simple"),
+  },
+  tutorial: { id: "tutorial", surface: "search", layout: "newtab", tutorialStep: "menu" },
   "sidebar-personal": { id: "sidebar-personal", surface: "sidebar", space: "personal" },
   "sidebar-research": { id: "sidebar-research", surface: "sidebar", space: "research" },
   "search-personal": {

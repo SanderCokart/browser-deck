@@ -23,6 +23,7 @@
     "verify:hosts": "node scripts/verify-hosts.mjs",
     "verify:host-tabs": "node scripts/verify-host-tabs.mjs",
     "verify:split": "node scripts/verify-split.mjs",
+    "verify:tabs": "node scripts/verify-tabs.mjs",
     "verify:tutorial": "node scripts/verify-tutorial.mjs",
     "verify:reuse": "node scripts/verify-reuse.mjs",
     "recordings": "node scripts/record-videos.mjs",

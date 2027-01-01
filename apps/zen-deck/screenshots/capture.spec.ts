@@ -537,6 +537,35 @@ const captures: Capture[] = [
   },
   {
     scene: "display-settings",
+    file: "backup-settings.png",
+    ready: async (page) => {
+      await expect(page.getByTestId("zen-export")).toBeVisible();
+    },
+    after: async (page) => {
+      await page.getByTestId("zen-settingsSync").check();
+    },
+    locator: "section:has([data-testid='zen-export'])",
+  },
+  {
+    scene: "setup-gaps",
+    file: "setup.png",
+    ready: async (page) => {
+      await expect(page.getByTestId("zen-setup-demo")).toBeVisible();
+      await expect(page.locator("[data-omnibar-stage='open']")).toBeVisible();
+    },
+    clip: "omnibar",
+  },
+  {
+    scene: "tutorial",
+    file: "tutorial.png",
+    ready: async (page) => {
+      await waitForSearch(page, true);
+      await expect(page.locator("[data-testid='zen-tutorial'][data-shown]")).toBeVisible();
+    },
+    clip: "omnibar",
+  },
+  {
+    scene: "display-settings",
     file: "mcp-settings.png",
     ready: async (page) => {
       await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();

@@ -21,3 +21,9 @@ export function dragTo(
 
 /** Picks a colour and a texture in an open space theme dialog, and saves. */
 export function designTheme(page: Page): Promise<void>;
+
+/** Through the first-run setup, in the `setup-complexity` scene. Sets `page.readyAt`. */
+export function takeSetup(page: Page): Promise<void>;
+
+/** Three hands-on steps of the tutorial, in the `tutorial` scene. Sets `page.readyAt`. */
+export function takeTour(page: Page): Promise<void>;

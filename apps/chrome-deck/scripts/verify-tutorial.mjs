@@ -167,9 +167,111 @@ try {
   const before = await ownTabs();
   let input = tab.getByTestId("zen-search-input");
 
-  await check("it starts after the first-run setup", async () => {
-    await tab.getByTestId("zen-complexity-preset").fill("3");
-    await tab.getByTestId("zen-complexity-continue").click();
+  const until = async (what, read) => {
+    for (let tries = 0; tries < 40; tries++) {
+      const value = await read();
+      if (value) return value;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error(`waited for ${what}`);
+  };
+
+  await check("the first-run setup goes through its steps, and the tour follows", async () => {
+    const atStep = (id) => tab.locator(`[data-testid='zen-setup'][data-step='${id}']`).waitFor();
+    const press = (id) => tab.getByTestId(id).click();
+    const settings = () =>
+      worker.evaluate(
+        async () => (await chrome.storage.local.get("displaySettings")).displaySettings,
+      );
+    const shot = async (id) => {
+      if (shots) await tab.screenshot({ path: path.join(shots, `setup-${id}.png`) });
+    };
+    const fits = async (id) => {
+      const cut = await tab.evaluate(() => {
+        const deck = document.querySelector("[data-omnibar]").getBoundingClientRect();
+        return [...document.querySelectorAll("[data-testid^='zen-setup-']")]
+          .filter((key) => key.matches("button"))
+          .some((key) => key.getBoundingClientRect().bottom > deck.bottom);
+      });
+      if (cut) throw new Error(`${id}: the buttons are not all on screen`);
+      await shot(id);
+    };
+    await atStep("complexity");
+    await fits("complexity");
+    // Dragged slowly to the right it passes every preset once, and never goes back.
+    const preset = tab.getByTestId("zen-complexity-preset");
+    const rail = await preset.boundingBox();
+    const dragged = [];
+    await tab.mouse.move(rail.x + 8, rail.y + rail.height / 2);
+    await tab.mouse.down();
+    for (let x = 8; x < rail.width; x += 6) {
+      await tab.mouse.move(rail.x + x, rail.y + rail.height / 2);
+      const value = await preset.inputValue();
+      if (dragged.at(-1) !== value) dragged.push(value);
+    }
+    await tab.mouse.up();
+    if (dragged.join("") !== "0123") throw new Error(`the slider went ${dragged.join(", ")}`);
+    await press("zen-setup-next");
+
+    await atStep("theme");
+    const deckIs = (hidden) =>
+      tab.waitForFunction(
+        (wanted) => {
+          const style = getComputedStyle(document.querySelector("[data-omnibar]"));
+          return (style.visibility === "hidden") === wanted;
+        },
+        hidden,
+        { polling: "raf", timeout: 3000 },
+      );
+    const away = deckIs(true);
+    await press("zen-open-preview");
+    await away;
+    await deckIs(false);
+    await fits("theme");
+    await press("zen-setup-next");
+
+    await atStep("actions");
+    await fits("actions");
+    await press("zen-setup-skip");
+
+    await atStep("size");
+    const rowHeight = async () =>
+      (await tab.getByTestId("zen-setup-demo").getByTestId("zen-search-item").first().boundingBox())
+        .height;
+    const before = await rowHeight();
+    await tab.getByTestId("zen-setup-demo").hover();
+    await tab.keyboard.down("Control");
+    for (let notch = 0; notch < 4; notch++) await tab.mouse.wheel(0, -100);
+    await tab.keyboard.up("Control");
+    await until("bigger rows in the example", async () => (await rowHeight()) > before);
+    if ((await settings()).fontSize !== 18) throw new Error("Ctrl and the wheel: not 18px");
+    await fits("size");
+    await press("zen-setup-skip");
+
+    await atStep("sound");
+    if ((await settings()).fontSize !== 14) throw new Error("a skipped step is not put back");
+    await press("zen-sound-test-typing");
+    await fits("sound");
+    await press("zen-setup-back");
+    await atStep("size");
+    await press("zen-setup-next");
+    await press("zen-setup-next");
+
+    await atStep("gaps");
+    const spread = async () =>
+      (await tab.getByTestId("zen-setup-demo").getByTestId("zen-tab-list").boundingBox()).height;
+    const tight = await spread();
+    await tab.getByTestId("zen-tabGap").fill("40");
+    await until("wider gaps in the example", async () => (await spread()) > tight + 50);
+    await fits("gaps");
+    await press("zen-setup-skip");
+
+    await atStep("extras");
+    await fits("extras");
+    await press("zen-setup-next");
+    await atStep("agents");
+    await fits("agents");
+    await press("zen-setup-next");
     await card(tab).waitFor();
   });
 
@@ -193,14 +295,6 @@ try {
     } finally {
       await cdp.detach();
     }
-  };
-  const until = async (what, read) => {
-    for (let tries = 0; tries < 40; tries++) {
-      const value = await read();
-      if (value) return value;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    throw new Error(`waited for ${what}`);
   };
 
   const expectRows = (...names) =>
@@ -342,7 +436,16 @@ try {
     await step(tab, "timers", async () => {
       await row("Mars").hover();
       await row("Pizza").getByTestId("zen-timer-button").click();
-      const field = tab.locator("input:visible").last();
+      const field = tab.getByTestId("zen-timer-when");
+      // The form can scroll the clock away: the ring goes on to what is next.
+      await until("the ring around the field", async () => {
+        const [ring, it] = [
+          await tab.getByTestId("zen-tutorial-ring").boundingBox(),
+          await field.boundingBox(),
+        ];
+        return ring && it && ring.y < it.y && ring.y + ring.height > it.y + it.height;
+      });
+      if (shots) await tab.screenshot({ path: path.join(shots, "tutorial-timer-form.png") });
       await field.fill("20m");
       await field.press("Enter");
     });
@@ -486,8 +589,20 @@ try {
     await panel.bringToFront();
     await step(panel, "panel-folders");
     await step(panel, "panel-spaces");
-    await step(panel, "finish");
+    await panel.getByText("Changed your mind?").waitFor();
+    await panel.waitForTimeout(400);
+    if (shots) await panel.screenshot({ path: path.join(shots, "tutorial-to-settings.png") });
+    if (await next(panel).count()) throw new Error("the tour can be finished outside Settings");
+    const opened = context.waitForEvent("page");
+    await panel.getByTestId("zen-tutorial-settings").click();
+    const settings = await opened;
+    settings.setDefaultTimeout(5_000);
+    await step(settings, "finish");
+    await card(settings).waitFor({ state: "detached" });
     await card(panel).waitFor({ state: "detached" });
+    if (settings.isClosed()) throw new Error("Settings closed");
+    await settings.getByText("A tour of what you have turned on").waitFor();
+    await settings.close();
     if ((await stored()) != null) throw new Error("it is still running");
   });
 

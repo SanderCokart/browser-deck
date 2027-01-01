@@ -15,6 +15,8 @@ export function defaultThemes(outputDir) {
 
 /** The union of every box the selector matches, plus a margin. */
 async function clipAround(page, selector, margin = 12) {
+  // The clip is measured in the window, so what it is about has to be in there.
+  await page.locator(selector).first().scrollIntoViewIfNeeded();
   const boxes = await page
     .locator(selector)
     .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()));

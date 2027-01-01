@@ -20,16 +20,22 @@ import {
   glide,
   pointAndClick,
   showPointer,
+  takeSetup,
+  takeTour,
 } from "@browser-deck/screenshot-harness/pointer";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = path.join(root, "docs", "recordings");
 const gifDir = path.join(root, "docs", "gifs");
-const PORT = 4180;
+/** Another port lets two halves of the flows record side by side: `PORT=4181 node …`. */
+const PORT = Number(process.env.PORT ?? 4180);
 const base = `http://127.0.0.1:${PORT}/screenshots/index.html`;
 const SIZE = { width: 1600, height: 1150 };
 /** Side panel flows: small enough that the panel's text stays sharp in a 960px GIF. */
-const PANEL_SIZE = { width: 1000, height: 720 };
+const PANEL_SIZE = { width: 1000, height: 880 };
+const TOUR_SIZE = { width: 1400, height: 860 };
+/** With a pointer, as someone goes through them by hand. */
+const TOUR_FLOWS = ["setup", "tutorial"];
 
 const pause = (page, ms) => page.waitForTimeout(ms);
 
@@ -88,6 +94,30 @@ const PANEL_FLOWS = {
     await dragTo(page, tab, page.locator(".cd-folder-head", { hasText: "Infra" }), { x: 0.4 });
     await pause(page, 900);
   },
+  "folder-nest": async (page) => {
+    await openSidebar(page);
+    await pause(page, 700);
+    const folder = (name) => page.locator(".cd-folder-head", { hasText: name });
+    await dragTo(page, folder("Infra"), folder("Product"), { x: 0.4 });
+    await dragTo(page, panelRow(page, "Product roadmap"), folder("Monitoring"), { x: 0.4 });
+    await pointAndClick(page, folder("Product"));
+    await pause(page, 1200);
+    await pointAndClick(page, folder("Product"));
+    await pause(page, 1200);
+  },
+  "split-view": async (page) => {
+    await openSidebar(page);
+    await pause(page, 700);
+    const other = panelRow(page, "Weekly sync notes");
+    await dragTo(page, panelRow(page, "Product roadmap"), other, { x: 0.75 });
+    await page.getByTestId("cd-split").waitFor();
+    await pause(page, 1600);
+    // The button to separate them shows with the pointer on the pair.
+    await glide(page, page.getByTestId("cd-split"), { x: 0.6 });
+    await pause(page, 500);
+    await pointAndClick(page, page.getByTestId("cd-unsplit"));
+    await pause(page, 1600);
+  },
   "space-switch": async (page) => {
     await openSidebar(page);
     await pause(page, 900);
@@ -135,6 +165,14 @@ const PANEL_FLOWS = {
 /** @type {Record<string, (page: import("@playwright/test").Page) => Promise<void>>} */
 const FLOWS = {
   ...PANEL_FLOWS,
+  setup: async (page) => {
+    await page.goto(`${base}?scene=setup-complexity&transition=fade&ms=400`);
+    await takeSetup(page);
+  },
+  tutorial: async (page) => {
+    await page.goto(`${base}?scene=tutorial`);
+    await takeTour(page);
+  },
   "overlay-open": async (page) => {
     // Keep the load: the entrance motion is the subject.
     page.readyAt = Date.now();
@@ -402,7 +440,7 @@ try {
   for (const name of names) {
     const dir = mkdtempSync(path.join(tmpdir(), "chrome-deck-record-"));
     const inPanel = name in PANEL_FLOWS;
-    const size = inPanel ? PANEL_SIZE : SIZE;
+    const size = inPanel ? PANEL_SIZE : TOUR_FLOWS.includes(name) ? TOUR_SIZE : SIZE;
     const context = await browser.newContext({
       colorScheme: "dark",
       locale: "en-US",
@@ -410,7 +448,7 @@ try {
       recordVideo: { dir, size },
       permissions: ["clipboard-read", "clipboard-write"],
     });
-    if (inPanel) await context.addInitScript(showPointer);
+    if (inPanel || TOUR_FLOWS.includes(name)) await context.addInitScript(showPointer);
     const startedAt = Date.now();
     const page = await context.newPage();
     await FLOWS[name](page);

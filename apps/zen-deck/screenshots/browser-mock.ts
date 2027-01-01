@@ -1,3 +1,5 @@
+import { SETUP_STEP_KEY } from "@browser-deck/deck/features/onboarding/model/steps";
+import { COMPLEXITY_SETUP_DONE_KEY } from "@browser-deck/deck/features/settings/model/complexity";
 import { ZEN_ICONS_KEY } from "@browser-deck/deck/features/icons/model/saved-icons";
 // Zen Browser's own space icons (MPL-2.0), for these pictures only: the extension
 // reads them from the installed Zen.
@@ -22,6 +24,8 @@ import {
   demoSnapshot,
   demoStorage,
   demoTodos,
+  tutorialSnapshot,
+  tutorialStorage,
 } from "@/screenshots/demo-data";
 import type { HarnessScene } from "@/screenshots/scenes";
 
@@ -58,13 +62,23 @@ function pickStorage(
  */
 export function installBrowserMock(
   displaySettings: DisplaySettings,
-  { updateAvailable = false, space, quickActions = false }: Partial<HarnessScene> = {},
+  {
+    updateAvailable = false,
+    space,
+    quickActions = false,
+    tutorialStep,
+    setupStep,
+  }: Partial<HarnessScene> = {},
 ): void {
   const busy = new URLSearchParams(window.location.search).get("busy") === "1";
-  const snapshot: SearchSnapshot = demoSnapshot(Date.now(), { busy, space });
+  const snapshot: SearchSnapshot = tutorialStep
+    ? tutorialSnapshot()
+    : demoSnapshot(Date.now(), { busy, space });
   const store: Record<string, unknown> = {
     ...demoStorage(displaySettings),
     [ZEN_ICONS_KEY]: zenIcons,
+    ...(tutorialStep ? tutorialStorage(tutorialStep) : {}),
+    ...(setupStep ? { [COMPLEXITY_SETUP_DONE_KEY]: false, [SETUP_STEP_KEY]: setupStep } : {}),
     ...(quickActions ? { [QUICK_ACTIONS_STORAGE_KEY]: DEMO_QUICK_ACTIONS } : {}),
   };
   let tabGroups = DEMO_HOST_GROUPS.map((group) => ({ ...group }));
@@ -339,6 +353,10 @@ export function installBrowserMock(
           },
         },
         getURL: (path: string) => path,
+      },
+      bookmarks: {
+        getTree: async () => [{ children: [{ id: "toolbar_____", children: [] }] }],
+        create: async (node: Record<string, unknown>) => ({ id: "demo-bookmark", ...node }),
       },
       storage: {
         local,

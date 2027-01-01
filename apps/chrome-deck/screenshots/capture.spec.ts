@@ -380,6 +380,32 @@ const captures: Capture[] = [
     around: `${SPACE_MENU}, [data-testid='cd-space']`,
   },
   {
+    scene: "sidebar-split",
+    file: "split-view.png",
+    ready: async (page) => {
+      await waitForSidebar(page);
+      await expect(page.getByTestId("cd-split")).toBeVisible();
+      await expect(page.locator("[data-harness-pages][data-split]")).toBeVisible();
+    },
+  },
+  {
+    scene: "setup-gaps",
+    file: "setup.png",
+    ready: async (page) => {
+      await expect(page.getByTestId("zen-setup-demo")).toBeVisible();
+      await expect(page.locator("[data-omnibar-stage='open']")).toBeVisible();
+    },
+    clip: "omnibar",
+  },
+  {
+    scene: "tutorial",
+    file: "tutorial.png",
+    ready: async (page) => {
+      await waitForSearch(page, false);
+      await expect(page.locator("[data-testid='zen-tutorial'][data-shown]")).toBeVisible();
+    },
+  },
+  {
     // A space's own theme, on the panel beside a page.
     scene: "sidebar-personal",
     file: "space-theme.png",
@@ -411,17 +437,6 @@ const captures: Capture[] = [
       await expect(page.getByTestId("zen-icon-lucide:book-open")).toBeVisible();
     },
     locator: "[data-harness-sidebar]",
-  },
-  {
-    scene: "search-omnibar",
-    file: "space-add.png",
-    ready: (page) => waitForSearch(page, true),
-    after: async (page) => {
-      await highlight(page.getByTestId("zen-space-add"));
-      await page.getByTestId("zen-space-add").click();
-      await page.getByRole("textbox", { name: "Name" }).fill("Side project");
-    },
-    clip: "omnibar",
   },
   {
     scene: "sidebar",
@@ -495,6 +510,17 @@ const captures: Capture[] = [
       await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     },
     locator: "section:has([data-testid='zen-complexity-preset'])",
+  },
+  {
+    scene: "display-settings",
+    file: "backup-settings.png",
+    ready: async (page) => {
+      await expect(page.getByTestId("zen-export")).toBeVisible();
+    },
+    after: async (page) => {
+      await page.getByTestId("zen-settingsSync").check();
+    },
+    locator: "section:has([data-testid='zen-export'])",
   },
   {
     scene: "display-settings",

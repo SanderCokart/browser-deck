@@ -71,7 +71,9 @@ export function harnessPlaywrightConfig(
   return definePlaywrightConfig({
     testDir: `${root}/screenshots`,
     testMatch,
-    fullyParallel: false,
+    // Each capture is a page of its own.
+    fullyParallel: true,
+    workers: 4,
     retries: 0,
     reporter: "list",
     use: { baseURL: `http://127.0.0.1:${port}`, viewport, deviceScaleFactor },

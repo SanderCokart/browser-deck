@@ -200,7 +200,30 @@ body {
   background: var(--ccd-page);
 }
 
+.ccd-pages {
+  display: flex;
+  height: 100%;
+}
+
+/* Chrome's split view: two rounded pages with a gap, the strip's colour behind them. */
+.ccd-pages[data-split] {
+  gap: 8px;
+  padding: 0 6px 6px;
+  background: var(--ccd-toolbar);
+}
+
+.ccd-pages[data-split] > * {
+  flex: 1;
+  overflow: hidden;
+  border: 1px solid var(--ccd-line);
+  border-radius: 10px;
+  background: var(--ccd-page);
+  padding: 40px;
+}
+
 .ccd-article {
+  min-width: 0;
+  flex: 1;
   max-width: 860px;
   padding: 54px 68px;
 }

@@ -20,12 +20,15 @@ import {
   glide,
   pointAndClick,
   showPointer,
+  takeSetup,
+  takeTour,
 } from "@browser-deck/screenshot-harness/pointer";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = path.join(root, "docs", "gifs");
 const videoDir = path.join(root, "docs", "recordings");
-const PORT = 4179;
+/** Another port lets two halves of the flows record side by side: `PORT=4182 node …`. */
+const PORT = Number(process.env.PORT ?? 4179);
 const base = `http://127.0.0.1:${PORT}/screenshots/index.html`;
 const SIZE = { width: 1500, height: 900 };
 
@@ -124,6 +127,14 @@ const POINTER_FLOWS = {
     await pause(page, 700);
     await pointAndClick(page, page.getByTestId("zen-icon-zen:rocket"));
     await pause(page, 1600);
+  },
+  setup: async (page) => {
+    await page.goto(`${base}?scene=setup-complexity&transition=fade&ms=400`);
+    await takeSetup(page);
+  },
+  tutorial: async (page) => {
+    await openScene(page, "tutorial");
+    await takeTour(page);
   },
   "tab-drag": async (page) => {
     await openScene(page, "concept-dev");

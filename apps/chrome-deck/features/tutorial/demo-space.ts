@@ -1,10 +1,11 @@
 import type { DemoSpaceHost } from "@browser-deck/deck/features/tutorial/background/demo-space";
-import { DEMO_SPACE, isDemoUrl } from "@browser-deck/deck/features/tutorial/model/demo";
+import { isDemoUrl } from "@browser-deck/deck/features/tutorial/model/demo";
 import { deckDispatch, deckRead } from "@/features/deck-state/background/register";
 import { windowSpaceId } from "@/features/deck-state/model/reducer";
-import type { DeckFolder, DeckTab } from "@/features/deck-state/model/schema";
+import type { DeckTab } from "@/features/deck-state/model/schema";
+import { demoSpaceEvent } from "./demo-rows";
 
-/** The tour's tabs are Deck's own and unloaded: no page opens before the user opens it. */
+/** No page opens before the user opens it. */
 export const chromeDemoSpace: DemoSpaceHost = {
   async create(demo) {
     const window = await browser.windows.getLastFocused({ windowTypes: ["normal"] });
@@ -12,30 +13,11 @@ export const chromeDemoSpace: DemoSpaceHost = {
     const windowId = window.id;
     const { session, state } = await deckRead();
     const back = windowSpaceId(session, windowId) ?? state.lastSpaceId;
-    const spaceId = crypto.randomUUID();
-    const folders = new Map<string, DeckFolder>();
-    const tabs = demo.map((tab): DeckTab => {
-      const { url, title } = tab;
-      if (tab.folder && !folders.has(tab.folder)) {
-        const row = { id: crypto.randomUUID(), spaceId, name: tab.folder };
-        folders.set(tab.folder, { ...row, collapsed: false, pinned: true });
-      }
-      const folderId = tab.folder && folders.get(tab.folder)?.id;
-      const row = { id: crypto.randomUUID(), url, title, spaceId, lastUsed: 0 };
-      if (!folderId && !tab.pinned) return { ...row, kind: "normal" };
-      const pin = { pinnedUrl: url, pinnedTitle: title, ...(folderId ? { folderId } : {}) };
-      return { ...row, ...pin, kind: "pinned" };
-    });
-    await deckDispatch({
-      type: "showDemoSpace",
-      space: { id: spaceId, ...DEMO_SPACE },
-      folders: [...folders.values()],
-      tabs,
-      windowId,
-    });
+    const event = demoSpaceEvent(demo, windowId);
+    await deckDispatch(event);
     // Started from the settings window, it is behind that.
     await browser.windows.update(windowId, { focused: true }).catch(() => undefined);
-    return { id: spaceId, ...(back ? { back } : {}) };
+    return { id: event.space.id, ...(back ? { back } : {}) };
   },
 
   async remove({ id, back }) {

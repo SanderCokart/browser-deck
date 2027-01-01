@@ -17,12 +17,25 @@ import {
 } from "@browser-deck/deck/features/actions/model/quick-actions";
 import type {
   HostProxyReport,
-  OverlayFolderInfo,
   SearchSnapshot,
   SeenHost,
   TabTodo,
+  TimerRepeat,
+  TrafficLight,
 } from "@browser-deck/deck/shared/messaging/protocol";
-import type { HostOverrideGroup, SpaceInfo, TabInfo } from "@browser-deck/deck/shared/types";
+import type { HostOverrideGroup, TabInfo } from "@browser-deck/deck/shared/types";
+import {
+  mergeTabForgeLabels,
+  type ForgeLabel,
+} from "@browser-deck/deck/features/forge/model/forge-labels";
+import { demoTabs, withDemoLabels } from "@browser-deck/deck/features/tutorial/model/demo";
+import {
+  DECK_STATE_VERSION,
+  type DeckFolder,
+  type DeckModel,
+  type DeckSpace,
+  type DeckTab,
+} from "@/features/deck-state/model/schema";
 import { hostHelperSetup } from "@/features/hosts/model/helper-setup";
 
 const MINUTE = 60_000;
@@ -44,21 +57,19 @@ const RESEARCH = "deck-space-research";
 export const DEMO_SPACE_IDS = { work: WORK, personal: PERSONAL, research: RESEARCH } as const;
 export type DemoSpace = keyof typeof DEMO_SPACE_IDS;
 
-const DEMO_SPACES: SpaceInfo[] = [
-  { id: WORK, name: "Work", icon: "lucide:briefcase", isActive: false },
+const DEMO_SPACES: DeckSpace[] = [
+  { id: WORK, name: "Work", icon: "lucide:briefcase" },
   {
     id: PERSONAL,
     name: "Personal",
     icon: "lucide:house",
     look: { color: "#4b3a66", texture: "grain", strength: 60, scale: 150 },
-    isActive: false,
   },
   {
     id: RESEARCH,
     name: "Research",
     icon: "lucide:library",
     look: { color: "#e3d3b4", texture: "dots", strength: 55, scale: 120 },
-    isActive: false,
   },
 ];
 
@@ -146,44 +157,43 @@ export const DEMO_QUICK_ACTIONS: QuickActionsConfig = {
   ],
 };
 
-/**
- * Chrome Deck folders are flat (no nesting) and each belongs to a section:
- * `pinned` folders sit above the sidebar divider, the rest below it.
- */
-const DEMO_FOLDERS: OverlayFolderInfo[] = [
+/** The pinned ones sit above the side panel's divider, and folders go in folders. */
+const DEMO_FOLDERS: DeckFolder[] = [
+  { id: "folder-product", name: "Product", spaceId: WORK, pinned: true, collapsed: false },
+  { id: "folder-infra", name: "Infra", spaceId: WORK, pinned: true, collapsed: false },
   {
-    id: "folder-product",
-    name: "Product",
+    id: "folder-monitoring",
+    name: "Monitoring",
     spaceId: WORK,
-    spaceName: "Work",
-    collapsed: false,
+    parentId: "folder-infra",
     pinned: true,
-  },
-  {
-    id: "folder-infra",
-    name: "Infra",
-    spaceId: WORK,
-    spaceName: "Work",
     collapsed: false,
-    pinned: true,
   },
-  {
-    id: "folder-reading",
-    name: "Reading",
-    spaceId: WORK,
-    spaceName: "Work",
-    collapsed: false,
-    pinned: false,
-  },
+  { id: "folder-reading", name: "Reading", spaceId: WORK, pinned: false, collapsed: false },
 ];
 
-/**
- * One Deck-owned snapshot for every surface, shaped like
- * `deckTabInfos` paints it: `domId` is the Deck id, `id` is a Chrome tab id
- * only while the tab is loaded here (unloaded pins and essentials carry
- * `id: null` and `loaded: false`). The current tab is the Architecture guide.
- */
-const DEMO_TABS: TabInfo[] = [
+interface DemoTab {
+  /** Its Chrome tab; none while it is unloaded. */
+  id: number | null;
+  domId: string;
+  title: string;
+  /** The user's own name for it. */
+  customLabel?: string;
+  url: string;
+  favIconUrl: string;
+  workspaceId: string;
+  folderId?: string;
+  essential?: true;
+  pinned?: true;
+  /** On screen in its space. */
+  active?: true;
+  lastOpenedAt?: number;
+  forgeTargetBranch?: string;
+  forgeLabels?: ForgeLabel[];
+}
+
+/** The current tab is the Architecture guide. */
+const DEMO_TABS: DemoTab[] = [
   {
     id: 101,
     domId: "deck-tab-mail",
@@ -191,12 +201,8 @@ const DEMO_TABS: TabInfo[] = [
     customLabel: "Inbox",
     url: "https://mail.example.com/inbox",
     favIconUrl: icon("#ef4444"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
     essential: true,
-    deckOwned: true,
-    loaded: true,
   },
   {
     id: null,
@@ -204,26 +210,17 @@ const DEMO_TABS: TabInfo[] = [
     title: "Calendar",
     url: "https://calendar.example.com/week",
     favIconUrl: icon("#eab308"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
     essential: true,
-    deckOwned: true,
-    loaded: false,
   },
   {
     id: 4,
     domId: "deck-tab-architecture",
     title: "Architecture guide",
     url: "https://docs.example.com/zen-deck/architecture",
-    pinnedUrl: "https://docs.example.com/zen-deck/architecture",
     favIconUrl: icon("#22c55e"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
     pinned: true,
-    deckOwned: true,
-    loaded: true,
     active: true,
     lastOpenedAt: minutesAgo(0),
   },
@@ -232,14 +229,9 @@ const DEMO_TABS: TabInfo[] = [
     domId: "deck-tab-release",
     title: "Release checklist",
     url: "https://docs.example.com/release",
-    pinnedUrl: "https://docs.example.com/release",
     favIconUrl: icon("#f97316"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
     pinned: true,
-    deckOwned: true,
-    loaded: false,
     lastOpenedAt: minutesAgo(470),
   },
   {
@@ -248,22 +240,15 @@ const DEMO_TABS: TabInfo[] = [
     title: "Improve tab search",
     customLabel: "PR: #45 - Improve tab search",
     url: "https://github.com/example/zen-deck/pull/45",
-    pinnedUrl: "https://github.com/example/zen-deck/pull/45",
     forgeTargetBranch: "main",
     forgeLabels: [
       { name: "area: roadmap", color: "rgb(247, 237, 146)" },
       { name: "bug", color: "rgb(215, 58, 74)" },
     ],
     favIconUrl: icon("#3b82f6"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
     folderId: "folder-product",
-    folderName: "Product",
-    folderPath: [{ id: "folder-product", name: "Product" }],
     pinned: true,
-    deckOwned: true,
-    loaded: true,
     lastOpenedAt: minutesAgo(100),
   },
   {
@@ -272,18 +257,11 @@ const DEMO_TABS: TabInfo[] = [
     title: "Fix the search results",
     customLabel: "ISSUE: #123 - Fix the search results",
     url: "https://gitlab.com/example/zen-deck/-/issues/123",
-    pinnedUrl: "https://gitlab.com/example/zen-deck/-/issues/123",
     forgeLabels: [{ name: "Team::Development", color: "#428BCA" }],
     favIconUrl: icon("#fc6d26"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
     folderId: "folder-product",
-    folderName: "Product",
-    folderPath: [{ id: "folder-product", name: "Product" }],
     pinned: true,
-    deckOwned: true,
-    loaded: true,
     lastOpenedAt: minutesAgo(200),
   },
   {
@@ -292,22 +270,14 @@ const DEMO_TABS: TabInfo[] = [
     title: "Host override proxy",
     customLabel: "MR: #123 - !88 - Host override proxy",
     url: "https://gitlab.com/example/zen-deck/-/merge_requests/88",
-    pinnedUrl: "https://gitlab.com/example/zen-deck/-/merge_requests/88",
     forgeTargetBranch: "develop",
     forgeLabels: [
       { name: "SQL::Not Needed", color: "#5cb85c" },
       { name: "Scope::Maintenance", color: "#e6e6fa" },
     ],
     favIconUrl: icon("#fc6d26"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
-    folderId: "folder-infra",
-    folderName: "Infra",
-    folderPath: [{ id: "folder-infra", name: "Infra" }],
     // Not pinned: the navigator marks it and counts it for Pin unpinned.
-    deckOwned: true,
-    loaded: true,
     lastOpenedAt: minutesAgo(300),
   },
   {
@@ -315,18 +285,22 @@ const DEMO_TABS: TabInfo[] = [
     domId: "deck-tab-staging",
     title: "Staging dashboard",
     url: "https://app.staging.example.com/overview",
-    pinnedUrl: "https://app.staging.example.com/overview",
     favIconUrl: icon("#14b8a6"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
     folderId: "folder-infra",
-    folderName: "Infra",
-    folderPath: [{ id: "folder-infra", name: "Infra" }],
     pinned: true,
-    deckOwned: true,
-    loaded: true,
     lastOpenedAt: minutesAgo(480),
+  },
+  {
+    id: null,
+    domId: "deck-tab-errors",
+    title: "Error reports",
+    url: "https://errors.example.com/issues",
+    favIconUrl: icon("#8b5cf6"),
+    workspaceId: WORK,
+    folderId: "folder-monitoring",
+    pinned: true,
+    lastOpenedAt: minutesAgo(600),
   },
   {
     id: 8,
@@ -334,14 +308,8 @@ const DEMO_TABS: TabInfo[] = [
     title: "Research paper",
     url: "https://arxiv.org/abs/2401.00001",
     favIconUrl: icon("#64748b"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
     folderId: "folder-reading",
-    folderName: "Reading",
-    folderPath: [{ id: "folder-reading", name: "Reading" }],
-    deckOwned: true,
-    loaded: true,
     lastOpenedAt: minutesAgo(490),
   },
   {
@@ -351,14 +319,8 @@ const DEMO_TABS: TabInfo[] = [
       "A very long design note title that wraps when truncation is off and otherwise sits on one line",
     url: "https://notes.example.com/inbox/very-long-title",
     favIconUrl: icon("#a855f7"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
     folderId: "folder-reading",
-    folderName: "Reading",
-    folderPath: [{ id: "folder-reading", name: "Reading" }],
-    deckOwned: true,
-    loaded: true,
     lastOpenedAt: minutesAgo(450),
   },
   {
@@ -367,11 +329,7 @@ const DEMO_TABS: TabInfo[] = [
     title: "Product roadmap — Q1 planning",
     url: "https://docs.example.com/roadmap-q1",
     favIconUrl: icon("#0ea5e9"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
-    deckOwned: true,
-    loaded: true,
     lastOpenedAt: minutesAgo(460),
   },
   {
@@ -380,11 +338,7 @@ const DEMO_TABS: TabInfo[] = [
     title: "Weekly sync notes — Dec 8",
     url: "https://docs.example.com/weekly/dec-8",
     favIconUrl: icon("#84cc16"),
-    windowId: 1,
     workspaceId: WORK,
-    workspaceName: "Work",
-    deckOwned: true,
-    loaded: true,
     lastOpenedAt: minutesAgo(485),
   },
   {
@@ -393,13 +347,9 @@ const DEMO_TABS: TabInfo[] = [
     title: "Weekend hike: the coast path",
     url: "https://trails.example.com/coast-path",
     favIconUrl: icon("#22c55e"),
-    windowId: 1,
     workspaceId: PERSONAL,
-    workspaceName: "Personal",
     pinned: true,
     active: true,
-    deckOwned: true,
-    loaded: true,
   },
   {
     id: null,
@@ -407,12 +357,8 @@ const DEMO_TABS: TabInfo[] = [
     title: "Recipe box",
     url: "https://recipes.example.com/saved",
     favIconUrl: icon("#f97316"),
-    windowId: 1,
     workspaceId: PERSONAL,
-    workspaceName: "Personal",
     pinned: true,
-    deckOwned: true,
-    loaded: false,
   },
   {
     id: null,
@@ -420,12 +366,8 @@ const DEMO_TABS: TabInfo[] = [
     title: "Household budget",
     url: "https://sheets.example.com/budget",
     favIconUrl: icon("#14b8a6"),
-    windowId: 1,
     workspaceId: PERSONAL,
-    workspaceName: "Personal",
     pinned: true,
-    deckOwned: true,
-    loaded: false,
   },
   {
     id: 22,
@@ -433,11 +375,7 @@ const DEMO_TABS: TabInfo[] = [
     title: "Train times to the coast",
     url: "https://trains.example.com/planner",
     favIconUrl: icon("#eab308"),
-    windowId: 1,
     workspaceId: PERSONAL,
-    workspaceName: "Personal",
-    deckOwned: true,
-    loaded: true,
   },
   {
     id: 23,
@@ -445,11 +383,7 @@ const DEMO_TABS: TabInfo[] = [
     title: "Hiking boots compared",
     url: "https://reviews.example.com/hiking-boots",
     favIconUrl: icon("#ef4444"),
-    windowId: 1,
     workspaceId: PERSONAL,
-    workspaceName: "Personal",
-    deckOwned: true,
-    loaded: true,
   },
   {
     id: 24,
@@ -457,11 +391,7 @@ const DEMO_TABS: TabInfo[] = [
     title: "Playlist for the road",
     url: "https://music.example.com/playlists/road",
     favIconUrl: icon("#a855f7"),
-    windowId: 1,
     workspaceId: PERSONAL,
-    workspaceName: "Personal",
-    deckOwned: true,
-    loaded: true,
   },
   {
     id: 31,
@@ -469,13 +399,9 @@ const DEMO_TABS: TabInfo[] = [
     title: "How people keep their tabs: a survey",
     url: "https://papers.example.org/tab-survey",
     favIconUrl: icon("#3b82f6"),
-    windowId: 1,
     workspaceId: RESEARCH,
-    workspaceName: "Research",
     pinned: true,
     active: true,
-    deckOwned: true,
-    loaded: true,
   },
   {
     id: null,
@@ -483,12 +409,8 @@ const DEMO_TABS: TabInfo[] = [
     title: "Reading list",
     url: "https://library.example.org/lists/reading",
     favIconUrl: icon("#22c55e"),
-    windowId: 1,
     workspaceId: RESEARCH,
-    workspaceName: "Research",
     pinned: true,
-    deckOwned: true,
-    loaded: false,
   },
   {
     id: 32,
@@ -496,11 +418,7 @@ const DEMO_TABS: TabInfo[] = [
     title: "Attention and task switching",
     url: "https://papers.example.org/task-switching",
     favIconUrl: icon("#64748b"),
-    windowId: 1,
     workspaceId: RESEARCH,
-    workspaceName: "Research",
-    deckOwned: true,
-    loaded: true,
   },
   {
     id: 33,
@@ -508,11 +426,7 @@ const DEMO_TABS: TabInfo[] = [
     title: "Interview notes",
     url: "https://notes.example.org/interviews",
     favIconUrl: icon("#f97316"),
-    windowId: 1,
     workspaceId: RESEARCH,
-    workspaceName: "Research",
-    deckOwned: true,
-    loaded: true,
   },
   {
     id: 34,
@@ -520,81 +434,121 @@ const DEMO_TABS: TabInfo[] = [
     title: "Citation manager",
     url: "https://citations.example.org/library",
     favIconUrl: icon("#ef4444"),
-    windowId: 1,
     workspaceId: RESEARCH,
-    workspaceName: "Research",
-    deckOwned: true,
-    loaded: true,
   },
 ];
 
-/** What the mock keeps of Deck's state, so a recording can change it. */
-export interface DemoDeck {
-  spaces: SpaceInfo[];
-  folders: OverlayFolderInfo[];
-  tabs: TabInfo[];
-}
-
-export function demoDeck(space: DemoSpace = "work"): DemoDeck {
+/** The demo as Deck keeps it, in one Chrome window (1). */
+export function demoModel(space: DemoSpace = "work"): DeckModel {
+  const spaceId = DEMO_SPACE_IDS[space];
+  const tabs = DEMO_TABS.map(
+    (tab): DeckTab => ({
+      id: tab.domId,
+      url: tab.url,
+      title: tab.title,
+      favicon: tab.favIconUrl,
+      kind: tab.essential ? "essential" : tab.pinned ? "pinned" : "normal",
+      ...(tab.essential ? {} : { spaceId: tab.workspaceId }),
+      ...(tab.folderId ? { folderId: tab.folderId } : {}),
+      ...(tab.essential || tab.pinned ? { pinnedUrl: tab.url, pinnedTitle: tab.title } : {}),
+      ...(tab.customLabel ? { name: tab.customLabel } : {}),
+      lastUsed: tab.lastOpenedAt ?? 0,
+    }),
+  );
+  const loaded = DEMO_TABS.flatMap(({ id, domId }) =>
+    id === null ? [] : [[domId, { chromeTabId: id, windowId: 1 }] as const],
+  );
+  const active = DEMO_TABS.find((tab) => tab.active && tab.workspaceId === spaceId);
   return {
-    spaces: DEMO_SPACES.map((item) => ({ ...item, isActive: item.id === DEMO_SPACE_IDS[space] })),
-    folders: DEMO_FOLDERS,
-    tabs: DEMO_TABS,
+    state: {
+      version: DECK_STATE_VERSION,
+      spaces: DEMO_SPACES,
+      folders: DEMO_FOLDERS,
+      tabs,
+      lastSpaceId: spaceId,
+    },
+    session: {
+      links: Object.fromEntries(loaded),
+      windows: { 1: { spaceId, ...(active?.id ? { activeChromeTabId: active.id } : {}) } },
+      placeholders: {},
+      focusedWindowId: 1,
+    },
   };
 }
 
-/** A window lists the essentials and the tabs of the space it shows. */
-export function shownTabs({ spaces, tabs }: DemoDeck): TabInfo[] {
-  const active = spaces.find((space) => space.isActive)?.id;
-  return tabs.filter((tab) => tab.essential || tab.workspaceId === active);
+/** What a page is called and looks like, which the fake Chrome does not know. */
+export const demoPage = (url: string): { title: string; icon: string } => {
+  const tab = DEMO_TABS.find((candidate) => candidate.url === url);
+  if (tab) return { title: tab.title, icon: tab.favIconUrl };
+  const page = demoTabs({ forgeTree: true }).find((candidate) => candidate.url === url);
+  return { title: page?.title ?? url, icon: icon(url.includes("github") ? "#8b949e" : "#cbd5e1") };
+};
+
+/** What the user put on tabs, by Deck id. */
+export interface DemoMarks {
+  timers: Record<string, { endAt: number; repeat?: TimerRepeat }>;
+  statuses: Record<string, TrafficLight>;
+  tags: Record<string, string[]>;
+  todos: Record<string, TabTodo["status"]>;
 }
 
-export function shownFolders({ spaces, folders }: DemoDeck): OverlayFolderInfo[] {
-  const active = spaces.find((space) => space.isActive)?.id;
-  return folders.filter((folder) => folder.spaceId === active);
-}
+export const demoMarks = (now: number): DemoMarks => ({
+  timers: {
+    "deck-tab-pr45": { endAt: now + TIMER_LEAD_MS },
+    "deck-tab-architecture": { endAt: now + 8 * 60 * MINUTE },
+    "deck-tab-release": { endAt: now + 2 * 60 * MINUTE + 15 * MINUTE },
+  },
+  statuses: {
+    "deck-tab-pr45": "green",
+    "deck-tab-issue123": "orange",
+    "deck-tab-release": "red",
+  },
+  tags: {
+    "deck-tab-pr45": ["demo-review"],
+    "deck-tab-issue123": ["demo-review", "demo-bug"],
+  },
+  // The #123 issue is deliberately not a todo: with Leave Issues on, a
+  // todo issue leaves the navigator, hiding its by-issue group in shots.
+  todos: { "deck-tab-release": "todo", "deck-tab-research": "todo" },
+});
 
-export function demoSnapshot(now: number, deck: DemoDeck): SearchSnapshot {
+/** The rows with their marks, named by Chrome id where loaded, by Deck id where not. */
+export function demoSnapshot(rows: readonly TabInfo[], marks: DemoMarks): SearchSnapshot {
+  const tabs = rows.map((row) => {
+    const { title, icon } = demoPage(row.url);
+    const { forgeLabels, forgeTargetBranch } =
+      DEMO_TABS.find((candidate) => candidate.url === row.url) ?? {};
+    return {
+      ...row,
+      title,
+      favIconUrl: icon,
+      ...(forgeLabels ? { forgeLabels } : {}),
+      ...(forgeTargetBranch ? { forgeTargetBranch } : {}),
+    };
+  });
+  const marked = <Value, Row>(
+    values: Record<string, Value>,
+    toRow: (key: { tabId: number; domId?: string }, value: Value, tab: TabInfo) => Row,
+  ): Row[] =>
+    tabs.flatMap((tab) => {
+      const value = tab.domId === undefined ? undefined : values[tab.domId];
+      if (value === undefined) return [];
+      const key = tab.id === null ? { tabId: 0, domId: tab.domId } : { tabId: tab.id };
+      return [toRow(key, value, tab)];
+    });
   return {
-    tabs: shownTabs(deck),
-    spaces: deck.spaces,
-    timers: [
-      {
-        timerId: "demo-1",
-        tabId: 1,
-        endAt: now + TIMER_LEAD_MS,
-        originalLabel: "PR: #45 - Improve tab search",
-        title: "Improve tab search",
-        url: "",
-      },
-      {
-        timerId: "demo-2",
-        tabId: 4,
-        endAt: now + 8 * 60 * MINUTE,
-        originalLabel: "",
-        title: "Architecture guide",
-        url: "",
-      },
-      {
-        // An unloaded pin keeps its timer: `tabId` 0 and the Deck id name it.
-        timerId: "demo-3",
-        tabId: 0,
-        domId: "deck-tab-release",
-        endAt: now + 2 * 60 * MINUTE + 15 * MINUTE,
-        originalLabel: "",
-        title: "Release checklist",
-        url: "",
-      },
-    ],
-    statuses: [
-      { tabId: 1, light: "green" },
-      { tabId: 2, light: "orange" },
-      { tabId: 0, domId: "deck-tab-release", light: "red" },
-    ],
-    tags: [
-      { tabId: 1, tagIds: ["demo-review"] },
-      { tabId: 2, tagIds: ["demo-review", "demo-bug"] },
-    ],
+    tabs: mergeTabForgeLabels(tabs, withDemoLabels({}, 0)),
+    spaces: [],
+    timers: marked(marks.timers, (key, timer, { domId, title, customLabel = "" }) => ({
+      timerId: `demo-${domId}`,
+      ...key,
+      ...timer,
+      originalLabel: customLabel,
+      title,
+      url: "",
+    })),
+    statuses: marked(marks.statuses, (key, light) => ({ ...key, light })),
+    tags: marked(marks.tags, (key, tagIds) => ({ ...key, tagIds })),
   };
 }
 
@@ -604,16 +558,6 @@ export const DEMO_TAGS = [
   { id: "demo-bug", name: "Bug", color: "red" },
   { id: "demo-later", name: "Later", color: "gray" },
 ] as const;
-
-/** The demo todo marks, by Chrome id where loaded here, by Deck id where not. */
-export function demoTodos(): TabTodo[] {
-  return [
-    // The #123 issue is deliberately not a todo: with Leave Issues on, a
-    // todo issue leaves the navigator, hiding its by-issue group in shots.
-    { tabId: 0, domId: "deck-tab-release", status: "todo" },
-    { tabId: 8, status: "todo" },
-  ];
-}
 
 /** The current tab, whose site the host override scenes send to another server. */
 export const DEMO_HOST_TAB = 4;

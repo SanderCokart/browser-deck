@@ -14,6 +14,14 @@ import {
   DEFAULT_QUICK_ACTIONS,
   type QuickActionsConfig,
 } from "@browser-deck/deck/features/actions/model/quick-actions";
+import { mergeTabForgeLabels } from "@browser-deck/deck/features/forge/model/forge-labels";
+import {
+  DEMO_SPACE,
+  demoTabs,
+  TUTORIAL_SPACE_KEY,
+  withDemoLabels,
+} from "@browser-deck/deck/features/tutorial/model/demo";
+import { TUTORIAL_STEP_KEY } from "@browser-deck/deck/features/tutorial/model/progress";
 import type { SearchSnapshot, TabTodo } from "@browser-deck/deck/shared/messaging/protocol";
 import type {
   HostOverrideGroup,
@@ -448,6 +456,44 @@ export function demoSnapshot(
     ],
   };
 }
+
+const TUTORIAL = "space-tutorial";
+
+/** While the tour runs: its own space on screen, as `features/tutorial/demo-space.ts` makes it. */
+export function tutorialSnapshot(): SearchSnapshot {
+  const tabs = demoTabs({ forgeTree: true }).map(
+    ({ url, title, folder, pinned }, index): TabInfo => {
+      const inFolder = folder && { id: `folder-${folder}`, name: folder };
+      return {
+        id: 200 + index,
+        domId: `tab-tutorial-${index}`,
+        title,
+        url,
+        favIconUrl: icon(url.includes("github") ? "#8b949e" : "#cbd5e1"),
+        windowId: 1,
+        workspaceId: TUTORIAL,
+        workspaceName: DEMO_SPACE.name,
+        ...(folder || pinned ? { pinned: true } : {}),
+        ...(inFolder
+          ? { folderId: inFolder.id, folderName: inFolder.name, folderPath: [inFolder] }
+          : {}),
+      };
+    },
+  );
+  return {
+    tabs: mergeTabForgeLabels(tabs, withDemoLabels({}, 0)),
+    spaces: [...DEMO_SPACES, { id: TUTORIAL, ...DEMO_SPACE, isActive: true }],
+    timers: [],
+    statuses: [],
+    tags: [],
+  };
+}
+
+export const tutorialStorage = (step: string) => ({
+  [TUTORIAL_STEP_KEY]: step,
+  // After the demo's own todos, which the tour hides.
+  [TUTORIAL_SPACE_KEY]: { id: TUTORIAL, at: Date.now() + 60_000 },
+});
 
 /** The demo tag list, stored under `tagDefinitions`. */
 export const DEMO_TAGS = [

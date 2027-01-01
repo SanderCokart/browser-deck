@@ -87,3 +87,74 @@ export async function designTheme(page) {
   }
   await pointAndClick(page, page.getByRole("button", { name: "Save" }));
 }
+
+/** Through the first-run setup, from its first step on Simple. Both apps have the same. */
+export async function takeSetup(page) {
+  const step = (id) => page.locator(`[data-testid='zen-setup'][data-step='${id}']`).waitFor();
+  const next = () => pointAndClick(page, page.getByTestId("zen-setup-next"));
+  const slide = async (id, values) => {
+    await glide(page, page.getByTestId(id));
+    for (const value of values) {
+      await page.getByTestId(id).fill(String(value));
+      await page.waitForTimeout(220);
+    }
+    await page.waitForTimeout(500);
+  };
+  await step("complexity");
+  page.readyAt = Date.now();
+  await page.waitForTimeout(900);
+  await slide("zen-complexity-preset", [1, 2, 3]);
+  await next();
+  await step("theme");
+  await page.waitForTimeout(500);
+  await glide(page, page.getByTestId("zen-open-transition"));
+  await page.getByTestId("zen-open-transition").selectOption("slide-up");
+  await page.waitForTimeout(1900);
+  await next();
+  await step("actions");
+  await page.waitForTimeout(900);
+  await next();
+  await step("size");
+  await glide(page, page.getByTestId("zen-setup-demo"));
+  await page.keyboard.down("Control");
+  for (const up of [-1, -1, -1, -1, -1, 1, 1, 1]) {
+    await page.mouse.wheel(0, up * 100);
+    await page.waitForTimeout(260);
+  }
+  await page.keyboard.up("Control");
+  await page.waitForTimeout(600);
+  await next();
+  await step("sound");
+  await page.waitForTimeout(900);
+  await next();
+  await step("gaps");
+  await page.waitForTimeout(500);
+  await slide("zen-tabGap", [8, 12, 16, 20]);
+  await slide("zen-folderGap", [20, 28, 36]);
+  await page.waitForTimeout(900);
+}
+
+/** Three steps of the tutorial, from "The tab menu". Both apps have the same. */
+export async function takeTour(page) {
+  const step = (id) =>
+    page.locator(`[data-testid='zen-tutorial'][data-step='${id}'][data-shown]`).waitFor();
+  const row = (name) => page.getByTestId("zen-search-item").filter({ hasText: `${name} - ` });
+  const next = async () => {
+    await page.locator("[data-testid='zen-tutorial-task'][data-done]").waitFor();
+    await page.waitForTimeout(900);
+    await pointAndClick(page, page.getByTestId("zen-tutorial-next"));
+  };
+  await step("menu");
+  page.readyAt = Date.now();
+  await page.waitForTimeout(1600);
+  await pointAndClick(page, row("Internal combustion engine"), { button: "right" });
+  await next();
+  await step("pick");
+  await page.waitForTimeout(1400);
+  for (const name of ["Pizza", "Volcano"]) {
+    await pointAndClick(page, row(name), { modifiers: ["Control"] });
+  }
+  await next();
+  await step("folders");
+  await page.waitForTimeout(2200);
+}

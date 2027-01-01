@@ -1,3 +1,4 @@
+import { ZenOnboarding } from "@/features/onboarding/ZenOnboarding";
 import { render } from "preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
@@ -65,6 +66,7 @@ function OverlaySearch({
       initialView={initialView}
       spaceMenu={BasicSpaceMenu}
       iconPicker={ZenIconPicker}
+      onboarding={ZenOnboarding}
     />
   );
 }

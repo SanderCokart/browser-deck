@@ -10,7 +10,7 @@
 //
 // Exits non-zero if any check fails. Never touches your own Zen or its profile.
 
-/* global window, getComputedStyle, browser, document, DataTransfer, DragEvent, Event, File, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
+/* global ChromeUtils, PointerEvent, window, getComputedStyle, browser, document, DataTransfer, DragEvent, Event, File, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, Services, WebExtensionPolicy, WheelEvent
    -- in functions that run inside Zen */
 
 import { spawn, spawnSync } from "node:child_process";
@@ -268,7 +268,119 @@ try {
 
   await zen.installAddon(extensionPath);
   await until(() => send({ type: "getSnapshot" }), "the extension to answer", 20_000);
-  // Skips the first-run card, and gives each row a key that shows an uploaded image.
+  await check("a new user gets the setup, which shows what it changes as it goes", async () => {
+    await openOverlay();
+    const atStep = (id) =>
+      until(
+        () =>
+          zen.inBrowser(
+            OVERLAY,
+            (step) => document.querySelector("[data-testid='zen-setup']")?.dataset.step === step,
+            id,
+          ),
+        `the ${id} step`,
+      );
+    const press = (id) =>
+      zen.inBrowser(
+        OVERLAY,
+        (testId) => document.querySelector(`[data-testid='${testId}']`).click(),
+        id,
+      );
+    const fill = (id, value) =>
+      zen.inBrowser(
+        OVERLAY,
+        (testId, next) => {
+          const input = document.querySelector(`[data-testid='${testId}']`);
+          input.value = next;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        },
+        id,
+        value,
+      );
+    const exampleHeight = (id) =>
+      zen.inBrowser(
+        OVERLAY,
+        (testId) =>
+          document
+            .querySelector(`[data-testid='zen-setup-demo'] [data-testid='${testId}']`)
+            .getBoundingClientRect().height,
+        id,
+      );
+    await atStep("complexity");
+    await fill("zen-complexity-preset", "3");
+    await screenshot("setup-complexity");
+    await press("zen-setup-next");
+    await atStep("theme");
+    await press("zen-open-preview");
+    await until(
+      () =>
+        zen.inBrowser(
+          OVERLAY,
+          () => document.querySelector("[data-omnibar]").style.visibility === "hidden",
+        ),
+      "the deck to go",
+    );
+    await until(
+      () =>
+        zen.inBrowser(
+          OVERLAY,
+          () => document.querySelector("[data-omnibar]").style.visibility === "",
+        ),
+      "the deck to come back",
+    );
+    await press("zen-setup-next");
+    await atStep("actions");
+    await press("zen-setup-skip");
+    await atStep("size");
+    const row = await exampleHeight("zen-search-item");
+    await zen.inBrowser(OVERLAY, () => {
+      const options = { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true };
+      const demo = document.querySelector("[data-testid='zen-setup-demo']");
+      for (let notch = 0; notch < 4; notch++) demo.dispatchEvent(new WheelEvent("wheel", options));
+    });
+    await until(async () => (await exampleHeight("zen-search-item")) > row, "a bigger example");
+    await screenshot("setup-size");
+    await press("zen-setup-skip");
+    await atStep("sound");
+    await press("zen-setup-next");
+    await atStep("gaps");
+    const list = await exampleHeight("zen-tab-list");
+    await fill("zen-tabGap", "40");
+    await until(async () => (await exampleHeight("zen-tab-list")) > list + 50, "wider gaps");
+    await screenshot("setup-gaps");
+    // Closed and opened again, it is still there.
+    await closeOverlay();
+    await openOverlay();
+    await atStep("gaps");
+    await press("zen-setup-skip");
+    await atStep("extras");
+    await screenshot("setup-extras");
+    await press("zen-setup-next");
+    await atStep("agents");
+    await screenshot("setup-agents");
+    await press("zen-setup-exit");
+    await until(
+      () =>
+        zen.inBrowser(
+          OVERLAY,
+          () => document.querySelector("[data-testid='zen-search-input']") !== null,
+        ),
+      "the search",
+    );
+    const { complexitySetupDone, tutorialStep, displaySettings } = await zen.inBrowser(
+      OVERLAY,
+      () => browser.storage.local.get(),
+    );
+    const { fontSize, tabGap, forgeTree } = displaySettings;
+    await expectEqual(
+      () => ({ complexitySetupDone, tour: tutorialStep ?? null, fontSize, tabGap, forgeTree }),
+      { complexitySetupDone: true, tour: null, fontSize: 14, tabGap: 4, forgeTree: true },
+      "what the setup left",
+    );
+    await closeOverlay();
+    await zen.inBrowser(OVERLAY, () => browser.storage.local.remove("displaySettings"));
+  });
+  // Skips the setup when that check failed, and gives each row a key that shows an uploaded image.
   await zen.inBrowser(OVERLAY, () =>
     browser.storage.local.set({
       complexitySetupDone: true,
@@ -286,6 +398,27 @@ try {
   );
   await openTabs("One", "Two", "Three");
   await selectTab("One");
+
+  await check(
+    "a tab keeps the search engine chosen on it, and others have the default",
+    async () => {
+      const engine = () =>
+        zen.inBrowser(OVERLAY, () =>
+          document.querySelector("[data-testid='zen-search-engine']")?.textContent.trim(),
+        );
+      await send({ type: "setTabSearchEngine", tabId: ids.One, engineId: "kagi" });
+      for (const [name, expected] of [
+        ["One", "Kagi"],
+        ["Two", "Google"],
+        ["One", "Kagi"],
+      ]) {
+        await selectTab(name);
+        await openOverlay();
+        await expectEqual(engine, expected, `the engine on ${name}`);
+        await closeOverlay();
+      }
+    },
+  );
 
   await check("two MCP sessions share Zen, and one carries on when the other ends", async () => {
     await zen.inBrowser(OVERLAY, () => browser.storage.local.set({ mcpBridgeEnabled: true }));
@@ -495,12 +628,44 @@ try {
     }
     await screenshot("tutorial-reuse");
     await openTabs("Mine");
-    await setStep(null);
+    // It ends on the settings page, which stays open.
+    await setStep("finish");
+    await until(async () => (await tour(OVERLAY)).includes("Changed your mind?"), "the way there");
+    await until(
+      () =>
+        zen.inBrowser(OVERLAY, () => !!document.querySelector("[data-step='finish'][data-shown]")),
+      "its popup",
+    );
+    await screenshot("tutorial-to-settings");
+    await zen.inBrowser(OVERLAY, () =>
+      document.querySelector("[data-testid='zen-tutorial-settings']").click(),
+    );
+    const inSettings = (fn) =>
+      zen.chrome((script) => {
+        for (const win of Services.wm.getEnumerator("navigator:browser")) {
+          const shown = win.gBrowser?.selectedBrowser;
+          if (!shown?.currentURI.spec.endsWith("/options.html")) continue;
+          return shown.browsingContext.currentWindowGlobal
+            .getActor("MarionetteCommands")
+            .executeScript(script, [], { timeout: 20_000 });
+        }
+        return undefined;
+      }, `return (${fn})(...arguments);`);
+    const finish = "[data-testid='zen-tutorial'][data-shown] [data-testid='zen-tutorial-next']";
+    await until(
+      async () =>
+        (await inSettings(`() => document.querySelector("${finish}")?.textContent`)) === "Finish",
+      "Finish in Settings",
+    );
+    await inSettings(`() => document.querySelector("${finish}").click()`);
     await until(
       async () => (await zenTabs("getSpaces", -1)).length === before.spaces.length,
       "the space to go",
       20_000,
     );
+    const title = await inSettings("() => document.querySelector('h1').textContent");
+    await expectEqual(() => title, "Settings", "the page that stays open");
+    await inSettings("() => window.close()");
     const mine = (await zenState()).find((tab) => tab.name === "Mine");
     if (!mine) throw new Error("the user's tab went with the tour");
     await closeOverlay();
@@ -872,6 +1037,71 @@ try {
     await screenshot("theme-saved");
     await closeOverlay();
   });
+
+  await check(
+    "bookmark picked tabs, and one more, in a folder on the bookmarks toolbar",
+    async () => {
+      const inOverlay = (fn, ...args) => zen.inBrowser(OVERLAY, fn, ...args);
+      await inOverlay(async () => {
+        const { displaySettings } = await browser.storage.local.get("displaySettings");
+        const next = { ...displaySettings, contextMenu: true };
+        await browser.storage.local.set({ displaySettings: next });
+      });
+      const row = async (name) => `[data-deck-id="${(await zenTab(name)).domId}"]`;
+      const bookmark = async (menuItem, folder) => {
+        await inOverlay(
+          (query) => document.querySelector(query).scrollIntoView({ block: "center" }),
+          await row("Two"),
+        );
+        await click(OVERLAY, await row("Two"), { button: 2 });
+        await click(OVERLAY, `[data-testid='${menuItem}']`);
+        await until(() => shows(OVERLAY, ".zs-dialog-field"), "the question for a folder");
+        await screenshot(menuItem);
+        await inOverlay((name) => {
+          const input = document.querySelector(".zs-dialog-field");
+          input.value = name;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }, folder);
+        await click(OVERLAY, "[role='dialog'] button[type='submit']");
+      };
+      /** As Zen has them, not as the extension says. */
+      const saved = () =>
+        zen.chrome(async () => {
+          const { PlacesUtils } = ChromeUtils.importESModule(
+            "resource://gre/modules/PlacesUtils.sys.mjs",
+          );
+          const bar = await PlacesUtils.promiseBookmarksTree(PlacesUtils.bookmarks.toolbarGuid);
+          return (bar.children ?? [])
+            .filter((node) => node.children)
+            .map((node) => [node.title, node.children.map((child) => child.title).sort()]);
+        });
+      await selectTab("One");
+      await openOverlay();
+      await bookmark("zen-bookmark-tab-menu", "Reading");
+      await expectEqual(saved, [["Reading", ["Two"]]], "one tab");
+      await inOverlay(
+        (rows) => {
+          for (const query of rows) {
+            document
+              .querySelector(query)
+              .dispatchEvent(
+                new PointerEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: true }),
+              );
+          }
+        },
+        [await row("Two"), await row("Three")],
+      );
+      await bookmark("zen-bookmark-tabs-menu", "Reading");
+      await expectEqual(
+        saved,
+        // The tab on screen is part of a pick. The same folder is used again.
+        [["Reading", ["One", "Three", "Two", "Two"]]],
+        "several tabs",
+      );
+      await closeOverlay();
+      await inOverlay(() => browser.storage.local.remove("displaySettings"));
+    },
+  );
 
   await check("space icons: Zen's own, a line icon, an image and an emoji, in both", async () => {
     const picker = "[data-testid='zen-icon-picker']";

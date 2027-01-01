@@ -21,13 +21,20 @@ async function waitForSidebar(page: Page) {
 
 const captures: Capture[] = [
   { scene: "search-omnibar", file: "1-search.png", ready: (page) => waitForSearch(page, true) },
-  { scene: "sidebar-personal", file: "2-side-panel.png", ready: waitForSidebar },
   {
-    scene: "sidebar-research",
+    scene: "sidebar-split",
+    file: "2-side-panel.png",
+    ready: async (page) => {
+      await waitForSidebar(page);
+      await expect(page.locator("[data-harness-pages][data-split]")).toBeVisible();
+    },
+  },
+  {
+    scene: "sidebar-personal",
     file: "3-space-theme.png",
     ready: waitForSidebar,
     after: async (page) => {
-      await page.getByTestId("cd-space").last().click({ button: "right" });
+      await page.getByTestId("cd-space").nth(1).click({ button: "right" });
       await page.getByRole("menuitem", { name: "Change theme…" }).click();
       await expect(page.getByTestId("zen-color-wheel")).toBeVisible();
     },
@@ -42,9 +49,12 @@ const captures: Capture[] = [
     },
   },
   {
-    scene: "newtab-research",
-    file: "5-new-tab.png",
-    ready: (page) => waitForSearch(page, false),
+    scene: "tutorial",
+    file: "5-tutorial.png",
+    ready: async (page) => {
+      await waitForSearch(page, false);
+      await expect(page.locator("[data-testid='zen-tutorial'][data-shown]")).toBeVisible();
+    },
   },
 ];
 

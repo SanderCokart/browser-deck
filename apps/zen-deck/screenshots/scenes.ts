@@ -6,6 +6,7 @@ import {
   type OpenTransition,
 } from "@browser-deck/deck/features/settings/model/display-settings";
 import { applyPreset } from "@browser-deck/deck/features/settings/model/complexity";
+import { SETUP_STEPS, type SetupStepId } from "@browser-deck/deck/features/onboarding/model/steps";
 import type { OmnibarView } from "@browser-deck/deck/shared/messaging/protocol";
 import type { SearchLayout } from "@browser-deck/deck/features/search/ui/types";
 import type { DemoSpace } from "@/screenshots/demo-data";
@@ -24,6 +25,10 @@ export interface HarnessScene {
   settingsBeside?: boolean;
   /** The space on screen; Work, with the default theme, unless set. */
   space?: DemoSpace;
+  /** The tour is at this step, in its own space. */
+  tutorialStep?: string;
+  /** A new user, at this step of the setup. */
+  setupStep?: SetupStepId;
   /** Rows have the user's own keys too. */
   quickActions?: boolean;
 }
@@ -203,6 +208,21 @@ const SCENES: Record<string, HarnessScene> = {
     layout: "overlay",
     displaySettings: applyPreset("pro"),
   },
+  ...Object.fromEntries(
+    SETUP_STEPS.map(({ id }) => [
+      `setup-${id}`,
+      { id: `setup-${id}`, surface: "search", layout: "overlay", setupStep: id } as const,
+    ]),
+  ),
+  // What a new user starts from.
+  "setup-complexity": {
+    id: "setup-complexity",
+    surface: "search",
+    layout: "overlay",
+    setupStep: "complexity",
+    displaySettings: applyPreset("simple"),
+  },
+  tutorial: { id: "tutorial", surface: "search", layout: "overlay", tutorialStep: "menu" },
   "concept-dev": { id: "concept-dev", surface: "search", layout: "overlay" },
 };
 
