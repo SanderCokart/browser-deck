@@ -286,6 +286,31 @@ export async function deckCtrlW(): Promise<boolean> {
   return true;
 }
 
+/** An app that changes its own address, as it starts or because of a click. */
+async function movedInPage(details: { tabId: number; frameId: number; url: string }) {
+  if (details.frameId !== 0) return;
+  const { tabId, url } = details;
+  const model = await deckRead();
+  const tab = findTabByChromeId(model, tabId);
+  // Only a pin Deck just sent home: where did its page go without the user?
+  if (!tab || model.session.homes?.[tab.id] === undefined) return;
+  const [result] = await browser.scripting
+    .executeScript({
+      target: { tabId },
+      injectImmediately: true,
+      // A click or key of the last seconds. `hasBeenActive` is no use: Chrome hands it on to
+      // the next page of the same site.
+      func: () => navigator.userActivation.isActive,
+    })
+    .catch(() => [undefined]);
+  await deckDispatch({
+    type: "chromeNavigated",
+    chromeTabId: tabId,
+    url,
+    byItself: result?.result === false,
+  });
+}
+
 let focusTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
@@ -355,6 +380,13 @@ export function registerDeckState(): void {
   );
   browser.webNavigation.onCommitted.addListener((details) => {
     if (details.frameId !== 0) return;
+    const { tabId, url, transitionQualifiers } = details;
+    send({
+      type: "chromeNavigated",
+      chromeTabId: tabId,
+      url,
+      byItself: transitionQualifiers.includes("client_redirect"),
+    });
     const link = openedTabs.committed(details);
     if (!link) return;
     void enqueue(async () => {
@@ -370,9 +402,20 @@ export function registerDeckState(): void {
       });
     });
   });
+  browser.webNavigation.onHistoryStateUpdated.addListener((details) => void movedInPage(details));
+  browser.webNavigation.onReferenceFragmentUpdated.addListener(
+    (details) => void movedInPage(details),
+  );
   browser.tabs.onActivated.addListener(({ tabId, windowId }) => {
     void enqueue(async () => {
       if (!(await isDeckWindow(windowId))) return;
+      // Closing a tab Chrome's own way shows its neighbour on the strip, of any space, until
+      // Deck lands on the right one. Only a tab that is still on screen was really picked.
+      const now = await browser.tabs.get(tabId).catch(() => undefined);
+      if (!now?.active) {
+        if (now && isDeckNewTabTab(now)) await browser.tabs.remove(tabId).catch(() => undefined);
+        return;
+      }
       const deck = deckAdapter();
       const left = (await deck.read()).session.windows[String(windowId)]?.activeChromeTabId;
       await deck.dispatch({ type: "chromeTabActivated", chromeTabId: tabId, windowId });

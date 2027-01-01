@@ -49,7 +49,12 @@ function restoredChrome() {
       onReplaced: event(),
       onAttached: event(),
     },
-    webNavigation: { onCreatedNavigationTarget: event(), onCommitted: event() },
+    webNavigation: {
+      onCreatedNavigationTarget: event(),
+      onCommitted: event(),
+      onHistoryStateUpdated: event(),
+      onReferenceFragmentUpdated: event(),
+    },
     windows: {
       getAll: async () => [{ id: 1, focused: true, incognito: false, tabs: structuredClone(tabs) }],
       onCreated: event(),

@@ -144,6 +144,11 @@ export type DeckSession = {
    * tab of that folder. Kept until that page has a title, for a redirect on the way.
    */
   newTabFolders?: Record<string, string>;
+  /**
+   * Pins Deck sent to their pinned URL, and where that led by itself ("" on the way). Gone
+   * once the user browses on. Ctrl+W there closes the pin, as on the pinned URL.
+   */
+  homes?: Record<string, string>;
   /** The Chrome window with focus, if any. */
   focusedWindowId?: number;
   /**
@@ -248,6 +253,8 @@ const sessionSchema = v.object({
     {},
   ),
   newTabFolders: v.optional(v.record(v.string(), idSchema)),
+  // A build of 2027-01-01 kept objects here: start over, without losing the session.
+  homes: v.fallback(v.optional(v.record(v.string(), v.string())), undefined),
   focusedWindowId: v.optional(chromeIdSchema),
   movedAt: v.optional(v.number()),
 });

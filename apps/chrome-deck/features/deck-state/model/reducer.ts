@@ -219,6 +219,8 @@ export type DeckEvent =
   /** It goes with `tabIds`, for good; other tabs in it move to `backSpaceId`. */
   | { type: "dropDemoSpace"; spaceId: string; tabIds: string[]; backSpaceId?: string }
   | { type: "switchSpace"; windowId: number; spaceId: string }
+  /** A tab shows another address. `byItself`: a redirect, or a page that moved on. */
+  | { type: "chromeNavigated"; chromeTabId: number; url: string; byItself: boolean }
   // From Chrome.
   /** The Chrome tab a `createTab` effect made. */
   | { type: "linked"; deckTabId: string; chromeTabId: number; windowId: number }
@@ -307,6 +309,11 @@ export function cleanName(name: string): string | undefined {
 /** Until a page has loaded, Chrome gives its address, without the scheme, as the title. */
 function isAddress(title: string, url: string): boolean {
   return url.includes(title.replace(/^https?:\/\//, "").replace(/\/$/, ""));
+}
+
+/** Written the same way, as `https://x.test` and `https://x.test/` are one address. */
+function sameAddress(a: string, b: string): boolean {
+  return a === b || (URL.canParse(a) && URL.canParse(b) && new URL(a).href === new URL(b).href);
 }
 
 /** Pages that are not a tab of their own: Deck's New Tab, placeholders, blanks. */
@@ -489,6 +496,8 @@ class Draft {
         return this.showDemoSpace(event);
       case "dropDemoSpace":
         return this.dropDemoSpace(event);
+      case "chromeNavigated":
+        return this.chromeNavigated(event.chromeTabId, event.url, event.byItself);
       case "switchSpace":
         return this.switchSpace(event.windowId, event.spaceId);
       case "reuseTab":
@@ -537,6 +546,7 @@ class Draft {
 
   private unlink(id: string): void {
     delete this.session.links[id];
+    if (this.session.homes) delete this.session.homes[id];
   }
 
   private view(windowId: number) {
@@ -876,11 +886,41 @@ class Draft {
     // Not a Deck tab: Deck's New Tab page. Ctrl+W does nothing there.
     if (!tab) return;
     const link = this.link(tab.id);
+    // The key, on the pin itself: one that browsed away goes home first.
+    if (link && link.chromeTabId === event.chromeTabId && !this.isHome(tab)) {
+      this.resetPinnedUrl(tab.id);
+      return;
+    }
     if (event.active) this.land(tab, event.windowId);
     if (link) this.effects.push({ kind: "removeTab", chromeTabId: link.chromeTabId });
     // This window is done with the tab; other windows keep a pin's placeholder.
     if (isKept(tab)) this.dropPlaceholders(tab.id, event.windowId);
     this.dropOrUnload(tab);
+  }
+
+  /**
+   * At its pinned URL. Or where that led by itself when Deck just sent the tab there (a
+   * redirect, a login), or a pin whose page always moves on could never be closed.
+   */
+  private isHome(tab: DeckTab): boolean {
+    if (!isKept(tab) || !tab.pinnedUrl || sameAddress(tab.url, tab.pinnedUrl)) return true;
+    return this.session.homes?.[tab.id] === tab.url;
+  }
+
+  /** The tab is on its way to its pinned URL. */
+  private sentHome(id: string): void {
+    this.session.homes = { ...this.session.homes, [id]: "" };
+  }
+
+  /** `byItself`: the page moved on, not the user. */
+  private chromeNavigated(chromeTabId: number, url: string, byItself: boolean): void {
+    const id = findTabIdByChromeId(this.session, chromeTabId);
+    const { homes } = this.session;
+    const home = id ? homes?.[id] : undefined;
+    if (!id || !homes || home === undefined || home === url) return;
+    // The first page is the pinned URL itself, or where its server sent it.
+    if (home === "" || byItself) homes[id] = url;
+    else delete homes[id];
   }
 
   /** Ctrl+W's landing spot, opened before the current tab goes (story 4). */
@@ -1020,8 +1060,9 @@ class Draft {
     if (!tab?.pinnedUrl || tab.url === tab.pinnedUrl) return;
     tab.url = tab.pinnedUrl;
     const link = this.link(id);
-    if (link)
-      this.effects.push({ kind: "navigateTab", chromeTabId: link.chromeTabId, url: tab.url });
+    if (!link) return;
+    this.sentHome(id);
+    this.effects.push({ kind: "navigateTab", chromeTabId: link.chromeTabId, url: tab.url });
   }
 
   /** Pins and essentials return to the page they remember, as after closing one. */
@@ -1030,8 +1071,9 @@ class Draft {
       if (!isKept(tab) || !tab.pinnedUrl || tab.url === tab.pinnedUrl) continue;
       backToPin(tab);
       const link = this.link(tab.id);
-      if (link)
-        this.effects.push({ kind: "navigateTab", chromeTabId: link.chromeTabId, url: tab.url });
+      if (!link) continue;
+      this.sentHome(tab.id);
+      this.effects.push({ kind: "navigateTab", chromeTabId: link.chromeTabId, url: tab.url });
     }
   }
 
@@ -1332,10 +1374,8 @@ class Draft {
   }
 
   /**
-   * Show `spaceId` in the window and put back the tab that was on screen
-   * when it was left (else its last-used tab), loading it or pulling it
-   * from another window if needed, or Deck's New Tab when the space is
-   * empty (story 9).
+   * Show `spaceId` in the window with the tab that was on screen when it was left, pulled
+   * from another window if needed, or Deck's New Tab when nothing is open there (story 9).
    */
   private switchSpace(windowId: number, spaceId: string, force = false): void {
     if (!this.state.spaces.some((space) => space.id === spaceId)) return;
@@ -1360,30 +1400,27 @@ class Draft {
     if (marked.size > 0) view.newTabSpaces = [...marked];
     else delete view.newTabSpaces;
     this.showSpace(windowId, spaceId);
-    if (backToNewTab) {
-      this.effects.push({ kind: "openNewTab", windowId });
-      return;
-    }
-    // Land on the tab that was on screen when this space was left (an
-    // essential counts), else its most recent tab, else Deck's New Tab.
-    const rememberedId = view.activeBySpace?.[spaceId];
+    const landing = backToNewTab ? undefined : this.openTabOf(windowId, spaceId);
+    if (landing) this.open(landing.id, windowId);
+    // Already on one: it stays. A space being deleted took its tab off screen just now.
+    else if (!onNewTab || force) this.effects.push({ kind: "openNewTab", windowId });
+  }
+
+  /**
+   * The tab to show in a space: the one that was on screen when it was left (an essential
+   * counts), else its most recent one. Only tabs that are open: going to a space loads none.
+   */
+  private openTabOf(windowId: number, spaceId: string): DeckTab | undefined {
+    const rememberedId = this.view(windowId).activeBySpace?.[spaceId];
     const remembered = rememberedId ? this.tab(rememberedId) : undefined;
+    const isHere = remembered?.kind === "essential" || remembered?.spaceId === spaceId;
+    if (remembered && isHere && this.link(remembered.id)) return remembered;
     let best: DeckTab | undefined;
-    if (remembered && (remembered.kind === "essential" || remembered.spaceId === spaceId)) {
-      best = remembered;
-    } else {
-      if (rememberedId && view.activeBySpace) {
-        const activeBySpace = { ...view.activeBySpace };
-        delete activeBySpace[spaceId];
-        view.activeBySpace = activeBySpace;
-      }
-      for (const tab of this.state.tabs) {
-        if (tab.spaceId !== spaceId) continue;
-        if (!best || tab.lastUsed > best.lastUsed) best = tab;
-      }
+    for (const tab of this.state.tabs) {
+      if (tab.spaceId !== spaceId || !this.link(tab.id)) continue;
+      if (!best || tab.lastUsed > best.lastUsed) best = tab;
     }
-    if (best) this.open(best.id, windowId);
-    else this.effects.push({ kind: "openNewTab", windowId });
+    return best;
   }
 
   // ------------------------------------------------------------ Chrome events
@@ -1496,8 +1533,11 @@ class Draft {
     }
     this.session.links[match.id] = { chromeTabId: event.chromeTabId, windowId: event.windowId };
     this.dropPlaceholders(match.id, event.windowId);
-    this.touch(match);
-    if (match.spaceId) this.showSpace(event.windowId, match.spaceId);
+    // Chrome restores a whole window of them in the background; those were not used just now.
+    if (event.active) {
+      this.touch(match);
+      if (match.spaceId) this.showSpace(event.windowId, match.spaceId);
+    }
     match.url = event.url;
     if (event.title) match.title = event.title;
     return true;
