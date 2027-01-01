@@ -10,17 +10,21 @@ forbid a Google trademark as an extension's name without written permission,
 so the listing says **TabDeck for Google Chrome™**. The code, repository,
 `chrome-deck@` tags and release assets stay Chrome Deck.
 
-## From 1.0.1 to 1.1.0: what to change in the dashboard
+## The first submission: 1.1.0
 
-1. Merge `development` into `main` first, so the privacy page describes 1.1.0.
-2. **Package:** upload the new zip (below).
-3. **Store listing:** paste the description again and replace all five screenshots.
-4. **Privacy:** add the justifications of the new permissions: `proxy`, `bookmarks`,
-   `webNavigation`, `declarativeNetRequestWithHostAccess` and `nativeMessaging`. Paste the
-   changed ones too: `storage`, `scripting`, `offscreen` and the host permission. The one of
-   `tabGroups` goes, as 1.1.0 no longer asks for it. Read the data usage part again.
-5. `bookmarks` is the one new permission with a warning. Chrome turns the extension off for
-   people who have 1.0.1, until they accept it.
+Nothing was ever published: the dashboard has a draft with 1.0.1. So 1.1.0 is the first
+version in the store, and there is nobody to update yet.
+
+1. `main` must have 1.1.0, so the privacy page describes it. Done on 2027-01-01.
+2. **Package:** open the draft and upload the new zip (below) in place of 1.0.1.
+3. **Store listing:** paste the description again and replace all five screenshots. Check
+   the icon, the promo tile, the category and both URLs.
+4. **Privacy:** compare every field with the tables below. New since 1.0.1: `proxy`,
+   `bookmarks`, `webNavigation`, `declarativeNetRequestWithHostAccess` and
+   `nativeMessaging`. Changed: `storage`, `scripting`, `offscreen` and the host permission.
+   Gone: `tabGroups`. Read the data usage part again.
+5. **Distribution** and **Test instructions:** as below.
+6. Submit without publishing automatically, so the page goes live on release day.
 
 ## Package
 

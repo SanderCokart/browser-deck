@@ -237,8 +237,9 @@ filters the empty overlay to the space you are in.
   `pnpm release 5.8.0 --title … --notes-file …` in `apps/zen-deck` (the scripts accept a
   version that is already set). Titles: Chrome Deck "The deck is
   stacked" (the user's choice), Zen Deck "Every space its own colour".
-- **Chrome Web Store:** 1.0.1 is `chrome-deck@1.0.1`; the user submits it by
-  hand with that tag's `store/listing.md`. Expected extension id
+- **Chrome Web Store:** never published yet. The dashboard has a draft with 1.0.1 (the user,
+  2027-01-01), which gets the 1.1.0 package: the first version in the store. Steps in
+  `store/listing.md`. Expected extension id
   `fbfagdcgnkmanphipeceofighmnmdgee` (from the dashboard's public key). The
   publisher id is still needed for automatic uploads.
 - **Our builds carry that key since 2026-12-30** (`shared/extension-key.ts`), so an unpacked build has the store's id. The user chose this
@@ -488,8 +489,8 @@ fast-forwarded), and Phase 4 renamed the repo to `browser-deck`
 (2026-12-16, verified live). The release chain is complete. 5.6.1 is the compatibility layer for users
 who update; staying on 5.6.0 means a manual 5.7.0 install after the
 rename, which is accepted (no waiting periods needed). Then:
-Chrome Deck 1.0.1 to the Chrome Web Store (see State; steps in runbook
-Phase 5), then 1.1.0; Zen Deck's planned move to
+Chrome Deck 1.1.0 to the Chrome Web Store (see State; its first version there;
+steps in `store/listing.md`); Zen Deck's planned move to
 `zen-deck@X.Y.Z` tags (steps in root `AGENTS.md`, Releases); Zen's MCP to `apps/zen-mcp`;
 optional ports to Zen Deck (by-issue grouping, Pin unpinned, Open all).
 
