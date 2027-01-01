@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { UNLOADED_CLASS } from "../../search/ui/lib/styles";
 import { TooltipButton } from "../../search/ui/components/TooltipButton";
 import { resolveTabTags, TAG_COLOR_SWATCH, type TagDefinition } from "../model/tags";
-import { useTagContext } from "./TagContext";
+import { useTagContext, useTagSearch } from "./TagContext";
 import { tabKey, type TabInfo } from "../../../shared/types";
 import { cn } from "@browser-deck/ui/cn";
 import { TooltipFor, useTooltip } from "@browser-deck/ui/primitives/Tooltip";
@@ -94,6 +94,7 @@ export function TagChips({
   trailing?: ComponentChildren;
 }) {
   const context = useTagContext();
+  const search = useTagSearch();
   const { play } = useSound();
   const tabId = tabKey(tab);
   const assigned =
@@ -118,10 +119,10 @@ export function TagChips({
             key={tag.id}
             tag={tag}
             onSearch={
-              context.filterByTag
+              search
                 ? () => {
                     play("tick");
-                    context.filterByTag?.(tag.name);
+                    search(tag.name);
                   }
                 : undefined
             }

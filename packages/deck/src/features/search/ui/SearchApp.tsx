@@ -118,7 +118,7 @@ import { Led } from "@browser-deck/ui/primitives/Led";
 import { TipText } from "@browser-deck/ui/primitives/Tooltip";
 import { TooltipButton } from "./components/TooltipButton";
 import { useSoundEngine } from "@browser-deck/ui/sound/SoundContext";
-import { TagContext } from "../../tags/ui/TagContext";
+import { TagContext, TagSearchContext } from "../../tags/ui/TagContext";
 import { TAG_MENU_TRIGGER_SELECTOR } from "../../tags/ui/TagButton";
 import { TAG_MENU_SELECTOR, TagMenu } from "../../tags/ui/TagMenu";
 import { useTags } from "../../tags/ui/useTags";
@@ -470,22 +470,16 @@ export function SearchApp({
       }
     : ownTimers;
   const closeTagMenu = tagState.closeMenu;
-  // Read through a ref so the tag context does not change on every keystroke.
+  // Read through a ref so this does not change on every keystroke.
   const latestQuery = useRef(query);
   latestQuery.current = query;
-  const tagContext = useMemo(
-    () => ({
-      ...tagState.context,
-      filterByTag: (name: string) => {
-        const next = addTagToQuery(latestQuery.current, name);
-        setQuery(next);
-        setQueryRequest((current) => ({ value: next, id: (current?.id ?? 0) + 1 }));
-        navigation.inputRef.current?.focus();
-      },
-    }),
+  const filterByTag = useCallback((name: string) => {
+    const next = addTagToQuery(latestQuery.current, name);
+    setQuery(next);
+    setQueryRequest((current) => ({ value: next, id: (current?.id ?? 0) + 1 }));
     // `navigation` is declared further down; its input ref is stable.
-    [tagState.context],
-  );
+    navigation.inputRef.current?.focus();
+  }, []);
   // Right-clicking an issue or request number replaces the query with its `ref:`.
   const filterByRef = useCallback(
     (ref: string) => {
@@ -1485,1344 +1479,1358 @@ export function SearchApp({
   );
 
   return (
-    <TagContext.Provider value={displaySettings.tags ? tagContext : null}>
-      <QuickActionContext.Provider value={quickActionContext}>
-        <SearchShell
-          layout={layout}
-          onClose={onClose}
-          onRequestClose={requestClose}
-          displaySettings={displaySettings}
-          onFontSize={setFontSize}
-          spaceLook={spaceLook}
-          aspect={layout === "overlay" || isNewTab ? overlayAspect : "1/1"}
-          chassis={
-            setupInProgress
-              ? "setup"
-              : isSidePanel
-                ? "sidepanel"
-                : isNewTab
-                  ? "fullscreen"
-                  : undefined
-          }
-          open={layout === "overlay" ? overlayOpen : true}
-          shownGeneration={reveal}
-          closeRequest={closeRequest + hideRequest}
-          sound={sound}
-          playOpenTransitionSound={playOpenTransitionSound}
-          {...(sizesBefore.current ? { sizes: sizesBefore.current } : {})}
-          replay={replay}
-          onEmptySpaceMouseDown={onEmptySpaceMouseDown}
-        >
-          {/* The setup has enough to read; the search says it right after. */}
-          {requiredShortcuts && requiredShortcuts.length > 0 && !setupInProgress ? (
-            <ShortcutNotice required={requiredShortcuts} />
-          ) : null}
-          {Setup && setup.step ? (
-            <Setup
-              step={setup.step}
-              settings={setup.settings}
-              onChange={setup.change}
-              capabilities={settingsCapabilities}
-              intro={searchInteraction.setupIntro}
-              onPreviewTransition={() => setReplay((current) => current + 1)}
-              onGo={setup.go}
-              onFinish={(how) => {
-                setup.finish();
-                // Who left the setup wants to get going.
-                if (how === "done") tutorial.start();
-              }}
-            />
-          ) : (
-            <>
-              <div class="mb-[var(--zen-space-5)] flex items-center gap-[var(--zen-space-3)]">
-                <SearchInput
-                  inputRef={navigation.inputRef}
-                  compact={compact}
-                  initialValue={revealing ? revealedQuery : query}
-                  resetToken={reveal}
-                  helpOpen={inTour && tutorial.step?.shows === "help"}
-                  inert={view?.kind === "timer" || view?.kind === "hosts"}
-                  searchEngine={searchEngine}
-                  searchEngineScope={activeTabRow ? "tab" : "default"}
-                  onSearchEngineChange={onSearchEngineChange}
-                  todos={surfaceSettings.todos}
-                  forge={surfaceSettings.detectForgeIssues}
-                  onQueryChange={(next) => {
-                    setQuery(next);
-                    // Typing goes back to the search the input is for.
-                    if (view) setView(undefined);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && event.shiftKey) {
-                      const typed = event.currentTarget.value;
-                      if (parseSearchCommand(typed).command) {
-                        event.preventDefault();
-                        // The field flushes the query in this same keydown; wait
-                        // so the plan sees the filtered list, not the previous one.
-                        requestAnimationFrame(() => {
-                          requestAnimationFrame(() => runCommandRef.current());
-                        });
-                        return;
-                      }
-                    }
-                    navigation.onKeyDown(event);
-                  }}
-                  valueRequest={queryRequest}
-                  tags={search.tags}
-                  names={commandNames}
-                />
-                {surfaceSettings.timers && (
-                  <TooltipButton
-                    label={timersOpen ? "Close active timers" : "Show active timers"}
-                    tooltip={timersOpen ? "Close timers" : "Timers"}
-                    class={cn(iconButtonClass, "relative")}
-                    aria-pressed={timersOpen}
-                    onClick={toggleTimers}
-                  >
-                    <TimerIcon class="size-[var(--zen-icon-md)]" />
-                    <Led on={timersOpen} />
-                    {!timersOpen && timers.size > 0 && (
-                      <span
-                        class={cn(
-                          "bg-zen-badge absolute -top-1 -right-1 rounded-full text-center text-white",
-                          "min-w-[var(--zen-icon-md)] px-[var(--zen-space-1)]",
-                          "text-[length:var(--zen-text-xs)] leading-[var(--zen-icon-md)]",
-                        )}
-                      >
-                        {timers.size}
-                      </span>
-                    )}
-                  </TooltipButton>
-                )}
-                {displaySettings.hosts && (
-                  <TooltipButton
-                    label="Host overrides for this tab"
-                    tooltip="Hosts"
-                    class={cn(iconButtonClass, "relative")}
-                    aria-pressed={swapsViews ? hostsOpen : undefined}
-                    onClick={() => {
-                      // Without a focused tab it opens on every tab's routes.
-                      if (hostsOpen) closeView();
-                      else openHostOverrides(currentTabKey);
+    <TagContext.Provider value={displaySettings.tags ? tagState.context : null}>
+      <TagSearchContext.Provider value={filterByTag}>
+        <QuickActionContext.Provider value={quickActionContext}>
+          <SearchShell
+            layout={layout}
+            onClose={onClose}
+            onRequestClose={requestClose}
+            displaySettings={displaySettings}
+            onFontSize={setFontSize}
+            spaceLook={spaceLook}
+            aspect={layout === "overlay" || isNewTab ? overlayAspect : "1/1"}
+            chassis={
+              setupInProgress
+                ? "setup"
+                : isSidePanel
+                  ? "sidepanel"
+                  : isNewTab
+                    ? "fullscreen"
+                    : undefined
+            }
+            open={layout === "overlay" ? overlayOpen : true}
+            shownGeneration={reveal}
+            closeRequest={closeRequest + hideRequest}
+            sound={sound}
+            playOpenTransitionSound={playOpenTransitionSound}
+            {...(sizesBefore.current ? { sizes: sizesBefore.current } : {})}
+            replay={replay}
+            onEmptySpaceMouseDown={onEmptySpaceMouseDown}
+          >
+            {/* The setup has enough to read; the search says it right after. */}
+            {requiredShortcuts && requiredShortcuts.length > 0 && !setupInProgress ? (
+              <ShortcutNotice required={requiredShortcuts} />
+            ) : null}
+            {Setup && setup.step ? (
+              <Setup
+                step={setup.step}
+                settings={setup.settings}
+                onChange={setup.change}
+                capabilities={settingsCapabilities}
+                intro={searchInteraction.setupIntro}
+                onPreviewTransition={() => setReplay((current) => current + 1)}
+                onGo={setup.go}
+                onFinish={(how) => {
+                  setup.finish();
+                  // Who left the setup wants to get going.
+                  if (how === "done") tutorial.start();
+                }}
+              />
+            ) : (
+              <>
+                <div class="mb-[var(--zen-space-5)] flex items-center gap-[var(--zen-space-3)]">
+                  <SearchInput
+                    inputRef={navigation.inputRef}
+                    compact={compact}
+                    initialValue={revealing ? revealedQuery : query}
+                    resetToken={reveal}
+                    helpOpen={inTour && tutorial.step?.shows === "help"}
+                    inert={view?.kind === "timer" || view?.kind === "hosts"}
+                    searchEngine={searchEngine}
+                    searchEngineScope={activeTabRow ? "tab" : "default"}
+                    onSearchEngineChange={onSearchEngineChange}
+                    todos={surfaceSettings.todos}
+                    forge={surfaceSettings.detectForgeIssues}
+                    onQueryChange={(next) => {
+                      setQuery(next);
+                      // Typing goes back to the search the input is for.
+                      if (view) setView(undefined);
                     }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && event.shiftKey) {
+                        const typed = event.currentTarget.value;
+                        if (parseSearchCommand(typed).command) {
+                          event.preventDefault();
+                          // The field flushes the query in this same keydown; wait
+                          // so the plan sees the filtered list, not the previous one.
+                          requestAnimationFrame(() => {
+                            requestAnimationFrame(() => runCommandRef.current());
+                          });
+                          return;
+                        }
+                      }
+                      navigation.onKeyDown(event);
+                    }}
+                    valueRequest={queryRequest}
+                    tags={search.tags}
+                    names={commandNames}
+                  />
+                  {surfaceSettings.timers && (
+                    <TooltipButton
+                      label={timersOpen ? "Close active timers" : "Show active timers"}
+                      tooltip={timersOpen ? "Close timers" : "Timers"}
+                      class={cn(iconButtonClass, "relative")}
+                      aria-pressed={timersOpen}
+                      onClick={toggleTimers}
+                    >
+                      <TimerIcon class="size-[var(--zen-icon-md)]" />
+                      <Led on={timersOpen} />
+                      {!timersOpen && timers.size > 0 && (
+                        <span
+                          class={cn(
+                            "bg-zen-badge absolute -top-1 -right-1 rounded-full text-center text-white",
+                            "min-w-[var(--zen-icon-md)] px-[var(--zen-space-1)]",
+                            "text-[length:var(--zen-text-xs)] leading-[var(--zen-icon-md)]",
+                          )}
+                        >
+                          {timers.size}
+                        </span>
+                      )}
+                    </TooltipButton>
+                  )}
+                  {displaySettings.hosts && (
+                    <TooltipButton
+                      label="Host overrides for this tab"
+                      tooltip="Hosts"
+                      class={cn(iconButtonClass, "relative")}
+                      aria-pressed={swapsViews ? hostsOpen : undefined}
+                      onClick={() => {
+                        // Without a focused tab it opens on every tab's routes.
+                        if (hostsOpen) closeView();
+                        else openHostOverrides(currentTabKey);
+                      }}
+                    >
+                      <span aria-hidden="true" class="text-[length:var(--zen-text-base)]">
+                        ⇄
+                      </span>
+                      {swapsViews && <Led on={hostsOpen} />}
+                    </TooltipButton>
+                  )}
+                  <TooltipButton
+                    label="Open display settings"
+                    tooltip="Settings"
+                    class={iconButtonClass}
+                    onClick={() =>
+                      void sendExtensionMessage({ type: "openSettings" }).catch((error) =>
+                        debugError("Could not open settings:", error),
+                      )
+                    }
                   >
                     <span aria-hidden="true" class="text-[length:var(--zen-text-base)]">
-                      ⇄
+                      ⚙
                     </span>
-                    {swapsViews && <Led on={hostsOpen} />}
                   </TooltipButton>
-                )}
-                <TooltipButton
-                  label="Open display settings"
-                  tooltip="Settings"
-                  class={iconButtonClass}
-                  onClick={() =>
-                    void sendExtensionMessage({ type: "openSettings" }).catch((error) =>
-                      debugError("Could not open settings:", error),
-                    )
-                  }
-                >
-                  <span aria-hidden="true" class="text-[length:var(--zen-text-base)]">
-                    ⚙
-                  </span>
-                </TooltipButton>
-              </div>
-              {showCurrentTabStrip && results.currentTab ? (
-                <div
-                  class="mb-[var(--zen-space-5)] flex max-w-full min-w-0 shrink-0 items-center justify-between gap-[var(--zen-space-4)]"
-                  data-testid="zen-header-row"
-                >
-                  {showCurrentTabStrip && results.currentTab ? (
-                    <CurrentTabStrip
-                      tab={results.currentTab}
-                      forgeEntry={results.currentTabForgeEntry}
-                      timer={timers.get(currentTabKey ?? -1)}
-                      isTodo={todos.has(currentTabKey ?? -1)}
-                      light={currentTabKey === undefined ? undefined : statuses.get(currentTabKey)}
-                      statusMenuOpen={
-                        currentTabKey !== undefined && statusMenu?.tabId === currentTabKey
-                      }
-                      truncate={
-                        results.currentTabForgeEntry
-                          ? displaySettings.truncateIssueTitles
-                          : displaySettings.truncateTabTitles
-                      }
-                      compact={compact}
-                      onContextMenu={openContextMenu}
-                      onToggleTodo={onToggleTodo}
-                      onOpenTimer={openTimer}
-                      onOpenStatusMenu={toggleStatusMenu}
-                      onClose={requestClose}
-                      displaySettings={displaySettings}
-                    />
-                  ) : (
-                    <span />
-                  )}
-                  {compactUpcomingTimers.length > 0 && (
-                    <UpcomingTimersStrip
-                      timers={compactUpcomingTimers}
-                      tabs={tabs}
-                      forgeEntries={results.taggedForgeEntries}
-                      onActivateTimer={(key) => {
-                        const tab = tabs.find((item) => tabKey(item) === key);
-                        activateTab(
-                          typeof key === "number" ? key : undefined,
-                          tab?.domId ?? (typeof key === "string" ? key : undefined),
-                          "timer tab",
-                        );
-                      }}
-                      onEditTimer={openTimer}
-                      onClearTimer={timerActions.clearTimer}
-                    />
-                  )}
                 </div>
-              ) : undefined}
-
-              {view && (
-                <OmnibarViewPanel
-                  view={view}
-                  timers={timers}
-                  onBack={closeView}
-                  onClearAll={timerActions.clearAllTimers}
-                  onClearTimer={timerActions.clearTimer}
-                  onOpenTimer={openTimer}
-                  onActivateTimer={(key) => {
-                    void sendExtensionMessage({
-                      type: "switchTab",
-                      ...(typeof key === "number" ? { tabId: key } : { domId: key }),
-                    }).then(requestClose);
-                  }}
-                  onSelectHostTab={(tabId) => setView({ kind: "hosts", tabId })}
-                />
-              )}
-
-              {!swapsViews && showTimers && (
-                <ActiveTimersPanel
-                  timers={timers}
-                  onClearAll={timerActions.clearAllTimers}
-                  onClearTimer={timerActions.clearTimer}
-                  onActivateTimer={(key) => {
-                    void sendExtensionMessage({
-                      type: "switchTab",
-                      ...(typeof key === "number" ? { tabId: key } : { domId: key }),
-                    }).then(requestClose);
-                  }}
-                />
-              )}
-
-              <div
-                class={cn(
-                  "flex min-h-0 min-w-0 flex-1",
-                  isSidePanel
-                    ? "flex-col gap-[var(--zen-space-6)]"
-                    : layout === "overlay" || isNewTab
-                      ? "gap-[var(--zen-space-6)]"
-                      : "flex-col",
-                )}
-                data-omnibar-columns
-                // Kept mounted under a view so the lists keep their scroll and selection.
-                style={view ? { display: "none" } : undefined}
-              >
-                {/* Scrolls inside the frame, so the status bar stays in view under it. */}
-                {!isSidePanel && (
-                  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-                    <div
-                      class={cn(
-                        "flex min-h-0 min-w-0 flex-1 flex-col",
-                        nestedPanes && "zs-card p-[var(--zen-space-5)]",
-                      )}
-                      data-testid="zen-tab-pane"
-                    >
-                      {!asSidebar && (layout === "overlay" || isNewTab || paneTitle !== null) && (
-                        <div class="zs-head">
-                          <strong
-                            class="min-w-0 truncate font-[inherit] font-medium"
-                            data-testid="zen-tab-pane-title"
-                          >
-                            {paneTitle ?? "Tabs"}
-                          </strong>
-                          {showTabCollapse ? (
-                            <span class="zs-head-split">
-                              <span class="zs-head-rule" aria-hidden="true" />
-                              <CollapseAllButton
-                                collapsed={tabsAllCollapsed}
-                                onToggle={onToggleAllTabs}
-                                testId="zen-collapse-tabs"
-                              />
-                              <span class="zs-head-rule" aria-hidden="true" />
-                            </span>
-                          ) : (
-                            <span class="zs-head-rule" aria-hidden="true" />
-                          )}
-                          {tabCountFigure}
-                        </div>
-                      )}
-                      <ul
-                        class={cn(
-                          "zen-scroll zs-counter m-0 flex min-h-0 cursor-text list-none flex-col overflow-y-auto",
-                          "gap-[var(--zen-section-gap)]",
-                          // Each section takes its share of the section gap as padding.
-                          "[&>li]:py-[var(--zen-section-pad)] [&>section>li]:py-[var(--zen-section-pad)]",
-                          "flex-1",
-                          searchInteraction.sidebarLayout && "zs-side",
-                          layout === "popup" && "zs-card p-[var(--zen-space-5)]",
-                          compact && "min-h-[60px]",
-                        )}
-                        role="listbox"
-                        onContextMenu={openListContextMenu}
-                      >
-                        <SearchResultsList
-                          groups={results.itemGroups}
-                          tree={results.tree}
-                          placeFolders={deckFolders !== undefined}
-                          itemIndices={results.itemIndices}
-                          selectedIndex={navigation.selectedIndex}
-                          navigateForge={navigation.activePane !== "tabs"}
-                          displaySettings={displaySettings}
-                          collapsedFolders={results.collapsedFolders}
-                          onToggleFolder={tabFolderCollapse.toggle}
-                          timers={timers}
-                          todos={todos}
-                          statuses={statuses}
-                          timerTabId={timerTabId}
-                          statusMenuTabId={statusMenu?.tabId ?? null}
-                          registerOption={navigation.registerOption}
-                          onActivate={activateItem}
-                          onSelect={(index) => {
-                            if (tourRow < 0) navigation.selectTabIndex(index);
-                          }}
-                          clickOpensTab={searchInteraction.clickOpensTab}
-                          pickedIds={tabPick.selection.ids}
-                          onListClick={(tab, event) => {
-                            const result = tabPick.click(
-                              tabPickOrder,
-                              tabListId(tab),
-                              event,
-                              activePickId,
-                            );
-                            // A modifier click that hands over "active" (shift-click's
-                            // tab, or the topmost remaining pick) opens under the
-                            // overlay; the overlay itself stays up for the bulk menu.
-                            if (
-                              searchInteraction.pickOpensTab &&
-                              !result.activate &&
-                              result.activateId
-                            ) {
-                              const target = tabs.find(
-                                (item) => tabListId(item) === result.activateId,
-                              );
-                              if (target) {
-                                void sendExtensionMessage({
-                                  type: "switchTab",
-                                  tabId: tabBrowserId(target),
-                                  domId: target.domId,
-                                }).catch((error) => debugError("Could not open tab:", error));
-                              }
-                            }
-                            return result.activate;
-                          }}
-                          onMoveTabs={searchInteraction.reorderTabs ? moveTabs : undefined}
-                          sidebarLayout={searchInteraction.sidebarLayout}
-                          browsing={!query.trim()}
-                          headTools={asSidebar ? tabTools : undefined}
-                          essentialRoom={essentialRoom}
-                          essentialsLast={searchInteraction.essentialsLast}
-                          oneSpace={searchInteraction.browseActiveSpace === true}
-                          onOpenTab={
-                            searchInteraction.openTabAction
-                              ? (tab) => activateTab(tabBrowserId(tab), tab.domId, "tab")
-                              : undefined
-                          }
-                          onCloseTab={
-                            searchInteraction.deckBulkTabActions
-                              ? (tab) => closeDeckRows([tab])
-                              : undefined
-                          }
-                          onContextMenu={openTabContextMenu}
-                          onSpaceContextMenu={
-                            searchInteraction.spaceSwitcher !== false && SpaceMenu
-                              ? openSpaceMenu
-                              : undefined
-                          }
-                          onNewSpace={
-                            searchInteraction.spaceSwitcher !== false &&
-                            (SpaceMenu || searchInteraction.addSpaces)
-                              ? () => setNamingSpace(true)
-                              : undefined
-                          }
-                          onFolderContextMenu={
-                            searchInteraction.manageDeckFolders
-                              ? (folder, event) => {
-                                  setContextMenu(null);
-                                  setFolderMenu({
-                                    id: folder.id,
-                                    name: folder.name,
-                                    x: event.clientX,
-                                    y: event.clientY,
-                                  });
-                                  sound.play("open");
-                                }
-                              : undefined
-                          }
-                          onToggleTodo={onToggleTodo}
-                          onToggleTimerForm={onToggleTimerForm}
-                          onOpenTimerPopup={openTimer}
-                          onSetTimer={timerActions.setTimer}
-                          onClearTimer={timerActions.clearTimer}
-                          onOpenStatusMenu={toggleStatusMenu}
-                        />
-                      </ul>
-                    </div>
-                    {(loadError ||
-                      (results.matchedItems.length === 0 &&
-                        results.visibleTabs.length + spaces.length > 0)) && (
-                      <div class="text-zen-muted px-1 py-3 text-center text-xs">
-                        {loadError || "No tabs or spaces found."}
-                      </div>
+                {showCurrentTabStrip && results.currentTab ? (
+                  <div
+                    class="mb-[var(--zen-space-5)] flex max-w-full min-w-0 shrink-0 items-center justify-between gap-[var(--zen-space-4)]"
+                    data-testid="zen-header-row"
+                  >
+                    {showCurrentTabStrip && results.currentTab ? (
+                      <CurrentTabStrip
+                        tab={results.currentTab}
+                        forgeEntry={results.currentTabForgeEntry}
+                        timer={timers.get(currentTabKey ?? -1)}
+                        isTodo={todos.has(currentTabKey ?? -1)}
+                        light={
+                          currentTabKey === undefined ? undefined : statuses.get(currentTabKey)
+                        }
+                        statusMenuOpen={
+                          currentTabKey !== undefined && statusMenu?.tabId === currentTabKey
+                        }
+                        truncate={
+                          results.currentTabForgeEntry
+                            ? displaySettings.truncateIssueTitles
+                            : displaySettings.truncateTabTitles
+                        }
+                        compact={compact}
+                        onContextMenu={openContextMenu}
+                        onToggleTodo={onToggleTodo}
+                        onOpenTimer={openTimer}
+                        onOpenStatusMenu={toggleStatusMenu}
+                        onClose={requestClose}
+                        displaySettings={displaySettings}
+                      />
+                    ) : (
+                      <span />
                     )}
-                    {!loadError && tabs.length + spaces.length === 0 && (
-                      <div class="text-zen-muted px-1 py-3 text-center text-xs">
-                        {snapshotLoaded ? "No open tabs." : "Loading tabs and spaces…"}
-                      </div>
+                    {compactUpcomingTimers.length > 0 && (
+                      <UpcomingTimersStrip
+                        timers={compactUpcomingTimers}
+                        tabs={tabs}
+                        forgeEntries={results.taggedForgeEntries}
+                        onActivateTimer={(key) => {
+                          const tab = tabs.find((item) => tabKey(item) === key);
+                          activateTab(
+                            typeof key === "number" ? key : undefined,
+                            tab?.domId ?? (typeof key === "string" ? key : undefined),
+                            "timer tab",
+                          );
+                        }}
+                        onEditTimer={openTimer}
+                        onClearTimer={timerActions.clearTimer}
+                      />
                     )}
                   </div>
+                ) : undefined}
+
+                {view && (
+                  <OmnibarViewPanel
+                    view={view}
+                    timers={timers}
+                    onBack={closeView}
+                    onClearAll={timerActions.clearAllTimers}
+                    onClearTimer={timerActions.clearTimer}
+                    onOpenTimer={openTimer}
+                    onActivateTimer={(key) => {
+                      void sendExtensionMessage({
+                        type: "switchTab",
+                        ...(typeof key === "number" ? { tabId: key } : { domId: key }),
+                      }).then(requestClose);
+                    }}
+                    onSelectHostTab={(tabId) => setView({ kind: "hosts", tabId })}
+                  />
                 )}
 
-                {hasIssueColumns && showForgeColumn && (
-                  <ForgeIssueNavigator
-                    entries={results.listedForgeIssueEntries}
-                    truncate={displaySettings.truncateIssueTitles}
-                    sortMode={forgeSortMode}
-                    keyboardEntries={results.navigatorEntries}
-                    kindFilter={results.effectiveKindFilter}
-                    kindCounts={results.forgeKindCounts}
-                    onKindFilterChange={(filter) => {
-                      setForgeTodosOnly(false);
-                      setForgeKindFilter(filter);
-                      navigation.focusPane("forge");
-                      navigation.setSelectedForgeIndex(0);
-                    }}
-                    showTodoTab={stackTodosWithForge}
-                    todoCount={todoTabs.length + listedCustomTodos.length}
-                    todoPane={todosOnly}
-                    onShowTodos={() => {
-                      setForgeTodosOnly(true);
-                      navigation.focusPane("todos");
-                    }}
-                    todosPane={
-                      stackTodosWithForge ? renderTodoNavigator(true, todosOnly) : undefined
-                    }
-                    todoClear={
-                      stackTodosWithForge ? (
-                        <TodoClearMenu
-                          tabs={results.allTodoTabs}
-                          statuses={statuses}
-                          customTodos={customTodos.todos}
-                          onClear={(tabIds, close) => {
-                            sound.play("success");
-                            todoActions.clearTodos(tabIds, close);
-                          }}
-                          onDeleteCustomTodo={(id) => {
-                            sound.play("success");
-                            customTodos.remove(id);
-                          }}
-                        />
-                      ) : undefined
-                    }
-                    collapsed={results.forgeTreeCollapsed}
-                    onToggleGroup={forgeCollapse.toggle}
-                    allCollapsed={forgeAllCollapsed}
-                    onToggleAll={showForgeCollapse ? onToggleAllForge : undefined}
-                    selectedIndex={
-                      navigation.activePane === "forge" ? navigation.selectedForgeIndex : -1
-                    }
-                    onActivate={activateForgeEntry}
-                    pickedIds={forgePick.selection.ids}
-                    onListClick={(entry, event) => {
-                      const result = forgePick.click(forgePickOrder, forgeListId(entry), event);
-                      if (searchInteraction.pickOpensTab && !result.activate && result.activateId) {
-                        const target = results.navigatorEntries.find(
-                          (item) => forgeListId(item) === result.activateId,
-                        )?.tab;
-                        if (target) {
-                          void sendExtensionMessage({
-                            type: "switchTab",
-                            tabId: tabBrowserId(target),
-                            domId: target.domId,
-                          }).catch((error) => debugError("Could not open tab:", error));
-                        }
-                      }
-                      return result.activate;
-                    }}
-                    onOpenProject={(url) => {
-                      const tab = tabs.find((item) => tabMatchesForgeProjectHome(item.url, url));
-                      if (tab && isActivatableTab(tab)) {
-                        activateTab(tabBrowserId(tab), tab.domId, "project tab");
-                        return;
-                      }
-                      void sendExtensionMessage({ type: "openUrl", url })
-                        .then(requestClose)
-                        .catch((error) => debugError("Could not open project:", error));
-                    }}
-                    onSelect={navigation.setSelectedForgeIndex}
-                    onSortChange={(mode) => {
-                      sound.play("tick");
-                      setForgeSortMode(mode);
-                      navigation.setSelectedForgeIndex(0);
-                    }}
-                    onContextMenu={openForgeContextMenu}
+                {!swapsViews && showTimers && (
+                  <ActiveTimersPanel
                     timers={timers}
-                    todos={todos}
-                    timerTabId={timerTabId}
-                    onToggleTodo={(tabId) => {
-                      const onlyForge = results.listedForgeIssueEntries[0];
-                      const lastForge =
-                        stackTodosWithForge &&
-                        results.listedForgeIssueEntries.length === 1 &&
-                        onlyForge !== undefined &&
-                        tabKey(onlyForge.tab) === tabId;
-                      onToggleTodo(tabId);
-                      if (lastForge) {
+                    onClearAll={timerActions.clearAllTimers}
+                    onClearTimer={timerActions.clearTimer}
+                    onActivateTimer={(key) => {
+                      void sendExtensionMessage({
+                        type: "switchTab",
+                        ...(typeof key === "number" ? { tabId: key } : { domId: key }),
+                      }).then(requestClose);
+                    }}
+                  />
+                )}
+
+                <div
+                  class={cn(
+                    "flex min-h-0 min-w-0 flex-1",
+                    isSidePanel
+                      ? "flex-col gap-[var(--zen-space-6)]"
+                      : layout === "overlay" || isNewTab
+                        ? "gap-[var(--zen-space-6)]"
+                        : "flex-col",
+                  )}
+                  data-omnibar-columns
+                  // Kept mounted under a view so the lists keep their scroll and selection.
+                  style={view ? { display: "none" } : undefined}
+                >
+                  {/* Scrolls inside the frame, so the status bar stays in view under it. */}
+                  {!isSidePanel && (
+                    <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+                      <div
+                        class={cn(
+                          "flex min-h-0 min-w-0 flex-1 flex-col",
+                          nestedPanes && "zs-card p-[var(--zen-space-5)]",
+                        )}
+                        data-testid="zen-tab-pane"
+                      >
+                        {!asSidebar && (layout === "overlay" || isNewTab || paneTitle !== null) && (
+                          <div class="zs-head">
+                            <strong
+                              class="min-w-0 truncate font-[inherit] font-medium"
+                              data-testid="zen-tab-pane-title"
+                            >
+                              {paneTitle ?? "Tabs"}
+                            </strong>
+                            {showTabCollapse ? (
+                              <span class="zs-head-split">
+                                <span class="zs-head-rule" aria-hidden="true" />
+                                <CollapseAllButton
+                                  collapsed={tabsAllCollapsed}
+                                  onToggle={onToggleAllTabs}
+                                  testId="zen-collapse-tabs"
+                                />
+                                <span class="zs-head-rule" aria-hidden="true" />
+                              </span>
+                            ) : (
+                              <span class="zs-head-rule" aria-hidden="true" />
+                            )}
+                            {tabCountFigure}
+                          </div>
+                        )}
+                        <ul
+                          class={cn(
+                            "zen-scroll zs-counter m-0 flex min-h-0 cursor-text list-none flex-col overflow-y-auto",
+                            "gap-[var(--zen-section-gap)]",
+                            // Each section takes its share of the section gap as padding.
+                            "[&>li]:py-[var(--zen-section-pad)] [&>section>li]:py-[var(--zen-section-pad)]",
+                            "flex-1",
+                            searchInteraction.sidebarLayout && "zs-side",
+                            layout === "popup" && "zs-card p-[var(--zen-space-5)]",
+                            compact && "min-h-[60px]",
+                          )}
+                          role="listbox"
+                          onContextMenu={openListContextMenu}
+                        >
+                          <SearchResultsList
+                            groups={results.itemGroups}
+                            tree={results.tree}
+                            placeFolders={deckFolders !== undefined}
+                            itemIndices={results.itemIndices}
+                            selectedIndex={navigation.selectedIndex}
+                            navigateForge={navigation.activePane !== "tabs"}
+                            displaySettings={displaySettings}
+                            collapsedFolders={results.collapsedFolders}
+                            onToggleFolder={tabFolderCollapse.toggle}
+                            timers={timers}
+                            todos={todos}
+                            statuses={statuses}
+                            timerTabId={timerTabId}
+                            statusMenuTabId={statusMenu?.tabId ?? null}
+                            registerOption={navigation.registerOption}
+                            onActivate={activateItem}
+                            onSelect={(index) => {
+                              if (tourRow < 0) navigation.selectTabIndex(index);
+                            }}
+                            clickOpensTab={searchInteraction.clickOpensTab}
+                            pickedIds={tabPick.selection.ids}
+                            onListClick={(tab, event) => {
+                              const result = tabPick.click(
+                                tabPickOrder,
+                                tabListId(tab),
+                                event,
+                                activePickId,
+                              );
+                              // A modifier click that hands over "active" (shift-click's
+                              // tab, or the topmost remaining pick) opens under the
+                              // overlay; the overlay itself stays up for the bulk menu.
+                              if (
+                                searchInteraction.pickOpensTab &&
+                                !result.activate &&
+                                result.activateId
+                              ) {
+                                const target = tabs.find(
+                                  (item) => tabListId(item) === result.activateId,
+                                );
+                                if (target) {
+                                  void sendExtensionMessage({
+                                    type: "switchTab",
+                                    tabId: tabBrowserId(target),
+                                    domId: target.domId,
+                                  }).catch((error) => debugError("Could not open tab:", error));
+                                }
+                              }
+                              return result.activate;
+                            }}
+                            onMoveTabs={searchInteraction.reorderTabs ? moveTabs : undefined}
+                            sidebarLayout={searchInteraction.sidebarLayout}
+                            browsing={!query.trim()}
+                            headTools={asSidebar ? tabTools : undefined}
+                            essentialRoom={essentialRoom}
+                            essentialsLast={searchInteraction.essentialsLast}
+                            oneSpace={searchInteraction.browseActiveSpace === true}
+                            onOpenTab={
+                              searchInteraction.openTabAction
+                                ? (tab) => activateTab(tabBrowserId(tab), tab.domId, "tab")
+                                : undefined
+                            }
+                            onCloseTab={
+                              searchInteraction.deckBulkTabActions
+                                ? (tab) => closeDeckRows([tab])
+                                : undefined
+                            }
+                            onContextMenu={openTabContextMenu}
+                            onSpaceContextMenu={
+                              searchInteraction.spaceSwitcher !== false && SpaceMenu
+                                ? openSpaceMenu
+                                : undefined
+                            }
+                            onNewSpace={
+                              searchInteraction.spaceSwitcher !== false &&
+                              (SpaceMenu || searchInteraction.addSpaces)
+                                ? () => setNamingSpace(true)
+                                : undefined
+                            }
+                            onFolderContextMenu={
+                              searchInteraction.manageDeckFolders
+                                ? (folder, event) => {
+                                    setContextMenu(null);
+                                    setFolderMenu({
+                                      id: folder.id,
+                                      name: folder.name,
+                                      x: event.clientX,
+                                      y: event.clientY,
+                                    });
+                                    sound.play("open");
+                                  }
+                                : undefined
+                            }
+                            onToggleTodo={onToggleTodo}
+                            onToggleTimerForm={onToggleTimerForm}
+                            onOpenTimerPopup={openTimer}
+                            onSetTimer={timerActions.setTimer}
+                            onClearTimer={timerActions.clearTimer}
+                            onOpenStatusMenu={toggleStatusMenu}
+                          />
+                        </ul>
+                      </div>
+                      {(loadError ||
+                        (results.matchedItems.length === 0 &&
+                          results.visibleTabs.length + spaces.length > 0)) && (
+                        <div class="text-zen-muted px-1 py-3 text-center text-xs">
+                          {loadError || "No tabs or spaces found."}
+                        </div>
+                      )}
+                      {!loadError && tabs.length + spaces.length === 0 && (
+                        <div class="text-zen-muted px-1 py-3 text-center text-xs">
+                          {snapshotLoaded ? "No open tabs." : "Loading tabs and spaces…"}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {hasIssueColumns && showForgeColumn && (
+                    <ForgeIssueNavigator
+                      entries={results.listedForgeIssueEntries}
+                      truncate={displaySettings.truncateIssueTitles}
+                      sortMode={forgeSortMode}
+                      keyboardEntries={results.navigatorEntries}
+                      kindFilter={results.effectiveKindFilter}
+                      kindCounts={results.forgeKindCounts}
+                      onKindFilterChange={(filter) => {
                         setForgeTodosOnly(false);
-                        setForgeKindFilter("all");
+                        setForgeKindFilter(filter);
+                        navigation.focusPane("forge");
+                        navigation.setSelectedForgeIndex(0);
+                      }}
+                      showTodoTab={stackTodosWithForge}
+                      todoCount={todoTabs.length + listedCustomTodos.length}
+                      todoPane={todosOnly}
+                      onShowTodos={() => {
+                        setForgeTodosOnly(true);
                         navigation.focusPane("todos");
+                      }}
+                      todosPane={
+                        stackTodosWithForge ? renderTodoNavigator(true, todosOnly) : undefined
+                      }
+                      todoClear={
+                        stackTodosWithForge ? (
+                          <TodoClearMenu
+                            tabs={results.allTodoTabs}
+                            statuses={statuses}
+                            customTodos={customTodos.todos}
+                            onClear={(tabIds, close) => {
+                              sound.play("success");
+                              todoActions.clearTodos(tabIds, close);
+                            }}
+                            onDeleteCustomTodo={(id) => {
+                              sound.play("success");
+                              customTodos.remove(id);
+                            }}
+                          />
+                        ) : undefined
+                      }
+                      collapsed={results.forgeTreeCollapsed}
+                      onToggleGroup={forgeCollapse.toggle}
+                      allCollapsed={forgeAllCollapsed}
+                      onToggleAll={showForgeCollapse ? onToggleAllForge : undefined}
+                      selectedIndex={
+                        navigation.activePane === "forge" ? navigation.selectedForgeIndex : -1
+                      }
+                      onActivate={activateForgeEntry}
+                      pickedIds={forgePick.selection.ids}
+                      onListClick={(entry, event) => {
+                        const result = forgePick.click(forgePickOrder, forgeListId(entry), event);
+                        if (
+                          searchInteraction.pickOpensTab &&
+                          !result.activate &&
+                          result.activateId
+                        ) {
+                          const target = results.navigatorEntries.find(
+                            (item) => forgeListId(item) === result.activateId,
+                          )?.tab;
+                          if (target) {
+                            void sendExtensionMessage({
+                              type: "switchTab",
+                              tabId: tabBrowserId(target),
+                              domId: target.domId,
+                            }).catch((error) => debugError("Could not open tab:", error));
+                          }
+                        }
+                        return result.activate;
+                      }}
+                      onOpenProject={(url) => {
+                        const tab = tabs.find((item) => tabMatchesForgeProjectHome(item.url, url));
+                        if (tab && isActivatableTab(tab)) {
+                          activateTab(tabBrowserId(tab), tab.domId, "project tab");
+                          return;
+                        }
+                        void sendExtensionMessage({ type: "openUrl", url })
+                          .then(requestClose)
+                          .catch((error) => debugError("Could not open project:", error));
+                      }}
+                      onSelect={navigation.setSelectedForgeIndex}
+                      onSortChange={(mode) => {
+                        sound.play("tick");
+                        setForgeSortMode(mode);
+                        navigation.setSelectedForgeIndex(0);
+                      }}
+                      onContextMenu={openForgeContextMenu}
+                      timers={timers}
+                      todos={todos}
+                      timerTabId={timerTabId}
+                      onToggleTodo={(tabId) => {
+                        const onlyForge = results.listedForgeIssueEntries[0];
+                        const lastForge =
+                          stackTodosWithForge &&
+                          results.listedForgeIssueEntries.length === 1 &&
+                          onlyForge !== undefined &&
+                          tabKey(onlyForge.tab) === tabId;
+                        onToggleTodo(tabId);
+                        if (lastForge) {
+                          setForgeTodosOnly(false);
+                          setForgeKindFilter("all");
+                          navigation.focusPane("todos");
+                        }
+                      }}
+                      onToggleTimerForm={onToggleTimerForm}
+                      onOpenTimerPopup={openTimer}
+                      onSetTimer={timerActions.setTimer}
+                      onClearTimer={timerActions.clearTimer}
+                      statuses={statuses}
+                      statusMenuTabId={statusMenu?.tabId ?? null}
+                      onOpenStatusMenu={toggleStatusMenu}
+                      displaySettings={surfaceSettings}
+                      onFilterRef={filterByRef}
+                      groupByIssue={groupByIssue}
+                      {...(searchInteraction.deckBulkTabActions
+                        ? {
+                            onToggleGrouping: () => {
+                              sound.play("tick");
+                              setGroupByIssue(!groupByIssue);
+                            },
+                            onOpenAllForgeEntries: () => {
+                              sound.play("tick");
+                              // Every forge tab in the space, whatever the kind
+                              // filter, query or todo marks left listed. In one
+                              // message: the first to show hides this page.
+                              const targets = buildForgeIssueEntries(tabs).map(({ tab }) => tab);
+                              const deckTabIds = targets.flatMap((tab) => tab.domId || []);
+                              void sendExtensionMessage({
+                                type: "openTabs",
+                                tabIds: tabBrowserIds(targets.filter((tab) => !tab.domId)),
+                                deckTabIds,
+                              }).catch((error) =>
+                                debugError("Could not open the issue tabs:", error),
+                              );
+                            },
+                          }
+                        : {
+                            onOrganize: (mode: ForgeOrganizeMode) => {
+                              sound.play("tick");
+                              const tabIds = tabBrowserIds(
+                                results.listedForgeIssueEntries.map((entry) => entry.tab),
+                              );
+                              void sendExtensionMessage({
+                                type: "organizeForgeIssueTabs",
+                                mode,
+                                tabIds,
+                              }).catch((error) =>
+                                debugError("Could not organize issue tabs:", error),
+                              );
+                            },
+                          })}
+                      {...(searchInteraction.deckBulkTabActions
+                        ? {
+                            onPinUnpinnedForgeEntries: () => {
+                              sound.play("tick");
+                              const ids = results.listedForgeIssueEntries.flatMap((entry) =>
+                                !isPinnedTab(entry.tab) && entry.tab.domId ? [entry.tab.domId] : [],
+                              );
+                              if (ids.length === 0) return;
+                              void sendExtensionMessage({
+                                type: "setDeckTabsPinned",
+                                ids,
+                                pinned: true,
+                              }).catch((error) => debugError("Could not pin issue tabs:", error));
+                            },
+                          }
+                        : {})}
+                      onConfirmOrganizeChange={(confirm) => {
+                        const next = { ...displaySettings, confirmOrganizeForgeTabs: confirm };
+                        setDisplaySettings(next);
+                        void saveDisplaySettings(next).catch((error) =>
+                          debugError("Could not save organize confirmation:", error),
+                        );
+                      }}
+                    />
+                  )}
+                  {(layout === "overlay" || isNewTab) && showRightColumn && (
+                    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-[var(--zen-space-6)]">
+                      {showTodoColumn && !stackTodosWithForge && renderTodoNavigator(false)}
+                      {showTimersDock && renderTimersDock()}
+                    </div>
+                  )}
+                  {isSidePanel && showTimersDock && renderTimersDock()}
+                </div>
+
+                <StatusBar always={displaySettings.statusBar} />
+
+                {statusMenu && (
+                  <TrafficLightMenu
+                    x={statusMenu.x}
+                    y={statusMenu.y}
+                    light={
+                      statusMenu.customId !== undefined
+                        ? customTodos.todos.find((todo) => todo.id === statusMenu.customId)?.status
+                        : statusMenu.tabId !== undefined
+                          ? statuses.get(statusMenu.tabId)
+                          : undefined
+                    }
+                    onSelect={(light) => {
+                      setStatusMenu(null);
+                      if (statusMenu.customId !== undefined) {
+                        customTodos.setStatus(statusMenu.customId, light);
+                      } else if (statusMenu.tabId !== undefined) {
+                        statusActions.setStatus(statusMenu.tabId, light);
                       }
                     }}
-                    onToggleTimerForm={onToggleTimerForm}
-                    onOpenTimerPopup={openTimer}
-                    onSetTimer={timerActions.setTimer}
-                    onClearTimer={timerActions.clearTimer}
-                    statuses={statuses}
-                    statusMenuTabId={statusMenu?.tabId ?? null}
-                    onOpenStatusMenu={toggleStatusMenu}
-                    displaySettings={surfaceSettings}
-                    onFilterRef={filterByRef}
-                    groupByIssue={groupByIssue}
-                    {...(searchInteraction.deckBulkTabActions
+                  />
+                )}
+
+                {displaySettings.tags && tagState.menu && (
+                  <TagMenu
+                    key={tagState.menu.tabId}
+                    x={tagState.menu.x}
+                    y={tagState.menu.y}
+                    tags={tagState.tags}
+                    assignedIds={tabTags.get(tagState.menu.tabId) ?? []}
+                    onToggle={(tagId) => {
+                      if (tagState.menu === null) return;
+                      sound.play("tick");
+                      tagState.toggleTag(tagState.menu.tabId, tagId);
+                    }}
+                    onCreate={(name) => {
+                      if (tagState.menu === null) return;
+                      sound.play("mark");
+                      tagState.createAndAssign(tagState.menu.tabId, name);
+                    }}
+                    onSetColor={(tagId, color) => {
+                      sound.play("tick");
+                      tagState.recolor(tagId, color);
+                    }}
+                    onDelete={(tagId) => {
+                      sound.play("success");
+                      tagState.remove(tagId);
+                    }}
+                    onToggleFavorite={(tagId) => {
+                      sound.play("tick");
+                      tagState.toggleFavorite(tagId);
+                    }}
+                  />
+                )}
+
+                {contextMenu && (
+                  <TabContextMenu
+                    tab={contextMenu.tab}
+                    x={contextMenu.x}
+                    y={contextMenu.y}
+                    isTodo={todos.has(tabKey(contextMenu.tab) ?? -1)}
+                    light={statuses.get(tabKey(contextMenu.tab) ?? -1)}
+                    actions={{
+                      todos: displaySettings.todos,
+                      timers: displaySettings.timers,
+                      statusColors: displaySettings.statusColors,
+                      hosts: displaySettings.hosts,
+                      reload: quickActions.value.builtins.reload,
+                      deckFolders: searchInteraction.manageDeckFolders,
+                      rename: searchInteraction.renameTabs,
+                    }}
+                    onRename={() => {
+                      rename.open(contextMenu.tab, stripTimerPrefixFromTab(contextMenu.tab));
+                      setContextMenu(null);
+                    }}
+                    onCopyLink={() => {
+                      const url = contextMenu.tab.url;
+                      setContextMenu(null);
+                      if (url) {
+                        void copyText(url);
+                      }
+                    }}
+                    onCopyLinks={(picked) => {
+                      setContextMenu(null);
+                      void copyText(tabLinks(picked));
+                    }}
+                    onOpenTimer={(tabId) => {
+                      setContextMenu(null);
+                      openTimer(tabId);
+                    }}
+                    {...(timers.has(tabKey(contextMenu.tab) ?? -1)
                       ? {
-                          onToggleGrouping: () => {
-                            sound.play("tick");
-                            setGroupByIssue(!groupByIssue);
-                          },
-                          onOpenAllForgeEntries: () => {
-                            sound.play("tick");
-                            // Every forge tab in the space, whatever the kind
-                            // filter, query or todo marks left listed. In one
-                            // message: the first to show hides this page.
-                            const targets = buildForgeIssueEntries(tabs).map(({ tab }) => tab);
-                            const deckTabIds = targets.flatMap((tab) => tab.domId || []);
-                            void sendExtensionMessage({
-                              type: "openTabs",
-                              tabIds: tabBrowserIds(targets.filter((tab) => !tab.domId)),
-                              deckTabIds,
-                            }).catch((error) =>
-                              debugError("Could not open the issue tabs:", error),
-                            );
+                          onClearTimer: (key: TabKey) => {
+                            setContextMenu(null);
+                            timerActions.clearTimer(key);
                           },
                         }
-                      : {
-                          onOrganize: (mode: ForgeOrganizeMode) => {
-                            sound.play("tick");
-                            const tabIds = tabBrowserIds(
-                              results.listedForgeIssueEntries.map((entry) => entry.tab),
-                            );
-                            void sendExtensionMessage({
-                              type: "organizeForgeIssueTabs",
-                              mode,
-                              tabIds,
-                            }).catch((error) =>
-                              debugError("Could not organize issue tabs:", error),
-                            );
-                          },
-                        })}
-                    {...(searchInteraction.deckBulkTabActions
-                      ? {
-                          onPinUnpinnedForgeEntries: () => {
-                            sound.play("tick");
-                            const ids = results.listedForgeIssueEntries.flatMap((entry) =>
-                              !isPinnedTab(entry.tab) && entry.tab.domId ? [entry.tab.domId] : [],
-                            );
+                      : {})}
+                    onOpenHostOverrides={(tabId) => {
+                      setContextMenu(null);
+                      openHostOverrides(tabId);
+                    }}
+                    onSetTodo={(status) => {
+                      const tabId = tabKey(contextMenu.tab);
+                      if (tabId !== undefined) {
+                        sound.play(status === "none" ? "success" : "mark");
+                        todoActions.setTodo(tabId, status);
+                      }
+                    }}
+                    onSetLight={(light) => {
+                      // The menu stays open, so a colour and a todo can be set together.
+                      const tabId = tabKey(contextMenu.tab);
+                      if (tabId !== undefined) {
+                        statusActions.setStatus(tabId, light);
+                      }
+                    }}
+                    pickedTabs={
+                      searchInteraction.bulkTabActions ? contextMenu.pickedTabs : undefined
+                    }
+                    onCloseTab={(tabId) => {
+                      setContextMenu(null);
+                      closeDeckRows([
+                        contextMenu.tab.id === tabId
+                          ? contextMenu.tab
+                          : { ...contextMenu.tab, id: tabId },
+                      ]);
+                    }}
+                    onCloseTabs={(picked) => {
+                      setContextMenu(null);
+                      closeDeckRows(picked);
+                    }}
+                    onPinTabs={
+                      searchInteraction.bulkTabActions
+                        ? (picked, pinned) => {
+                            setContextMenu(null);
+                            tabPick.clear();
+                            forgePick.clear();
+                            const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
                             if (ids.length === 0) return;
                             void sendExtensionMessage({
                               type: "setDeckTabsPinned",
                               ids,
-                              pinned: true,
-                            }).catch((error) => debugError("Could not pin issue tabs:", error));
-                          },
+                              pinned,
+                            }).catch((error) => debugError("Could not pin tabs:", error));
+                          }
+                        : undefined
+                    }
+                    canAddEssential={essentialRoom > 0}
+                    onSetEssential={
+                      menuTabIsOurs
+                        ? (picked, essential) => {
+                            setContextMenu(null);
+                            const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
+                            if (ids.length === 0) return;
+                            void sendExtensionMessage({
+                              type: "setDeckTabsEssential",
+                              ids,
+                              essential,
+                            }).catch((error) => debugError("Could not change essentials:", error));
+                          }
+                        : undefined
+                    }
+                    onRemoveTabs={
+                      menuTabIsOurs
+                        ? (picked) => {
+                            setContextMenu(null);
+                            if (!searchInteraction.deckBulkTabActions) {
+                              closeDeckRows(picked);
+                              return;
+                            }
+                            const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
+                            if (ids.length === 0) return;
+                            void sendExtensionMessage({ type: "removeDeckTabs", ids }).catch(
+                              (error) => debugError("Could not remove tabs:", error),
+                            );
+                          }
+                        : undefined
+                    }
+                    onReloadTab={(_tabId, tab) => {
+                      setContextMenu(null);
+                      reloadPickedTabs([tab]);
+                    }}
+                    onReloadTabs={
+                      searchInteraction.bulkTabActions
+                        ? (picked) => {
+                            setContextMenu(null);
+                            reloadPickedTabs(picked);
+                          }
+                        : undefined
+                    }
+                    onDuplicateTabs={(picked) => {
+                      setContextMenu(null);
+                      duplicateTabs(picked);
+                    }}
+                    onBookmarkTabs={
+                      searchInteraction.deckBulkTabActions
+                        ? (picked) => {
+                            setContextMenu(null);
+                            setBookmarkPrompt({ tabs: picked, value: "", error: null });
+                          }
+                        : undefined
+                    }
+                    onMoveTabsToFolder={
+                      searchInteraction.bulkTabActions
+                        ? (picked, folderId) => {
+                            setContextMenu(null);
+                            const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
+                            if (ids.length === 0) return;
+                            void sendExtensionMessage({
+                              type: "moveDeckTabsToFolder",
+                              ids,
+                              folderId,
+                            }).catch((error) => debugError("Could not move tabs:", error));
+                          }
+                        : undefined
+                    }
+                    onCreateFolderForTabs={
+                      searchInteraction.bulkTabActions
+                        ? (picked) => {
+                            setContextMenu(null);
+                            setFolderPrompt({
+                              mode: "create",
+                              tabs: picked,
+                              pinned: Boolean(
+                                contextMenu.tab.pinned || isEssentialTab(contextMenu.tab),
+                              ),
+                              value: "",
+                              error: null,
+                            });
+                          }
+                        : undefined
+                    }
+                    onUnloadTab={
+                      searchInteraction.manageDeckFolders
+                        ? (tabId, tab) => {
+                            setContextMenu(null);
+                            void sendExtensionMessage(
+                              tabId != null
+                                ? { type: "sleepTabs", tabIds: [tabId] }
+                                : { type: "sleepTabs", tabIds: [], deckTabIds: [tab.domId!] },
+                            ).catch((error) => debugError("Could not unload tab:", error));
+                          }
+                        : undefined
+                    }
+                    onEditPinnedUrl={(tabId) => {
+                      const tab = contextMenu.tab;
+                      setContextMenu(null);
+                      setPinnedUrlDialog({ tab, tabId, value: tab.url, error: null });
+                      void sendExtensionMessage({
+                        type: "getPinnedUrl",
+                        tabId,
+                        deckTabId: tab.domId,
+                      })
+                        .then((url) => {
+                          setPinnedUrlDialog((current) =>
+                            current && current.tab === tab
+                              ? { ...current, value: url || current.value }
+                              : current,
+                          );
+                        })
+                        .catch((error) => debugError("Could not read pinned URL:", error));
+                    }}
+                    onReplacePinnedUrl={(tabId) => {
+                      const deckTabId = contextMenu.tab.domId;
+                      setContextMenu(null);
+                      void sendExtensionMessage({
+                        type: "replacePinnedUrlWithCurrent",
+                        tabId,
+                        deckTabId,
+                      }).catch((error) => debugError("Could not replace pinned URL:", error));
+                    }}
+                    onMoveToFolder={(tabId, folderId) => {
+                      const tab = contextMenu.tab;
+                      setContextMenu(null);
+                      if (searchInteraction.manageDeckFolders && tab.domId) {
+                        void sendExtensionMessage({
+                          type: "moveDeckTabsToFolder",
+                          ids: [tab.domId],
+                          folderId,
+                        }).catch((error) => debugError("Could not move tab to folder:", error));
+                        return;
+                      }
+                      if (tabId === undefined) return;
+                      void sendExtensionMessage({ type: "moveTabToFolder", tabId, folderId }).catch(
+                        (error) => debugError("Could not move tab to folder:", error),
+                      );
+                    }}
+                    onRemoveFromFolder={(tabId) => {
+                      const tab = contextMenu.tab;
+                      setContextMenu(null);
+                      if (searchInteraction.manageDeckFolders && tab.domId) {
+                        void sendExtensionMessage({
+                          type: "moveDeckTabsToFolder",
+                          ids: [tab.domId],
+                        }).catch((error) => debugError("Could not remove tab from folder:", error));
+                        return;
+                      }
+                      if (tabId === undefined) return;
+                      void sendExtensionMessage({ type: "removeTabFromFolder", tabId }).catch(
+                        (error) => debugError("Could not remove tab from folder:", error),
+                      );
+                    }}
+                    onCreateFolder={
+                      searchInteraction.bulkTabActions
+                        ? () => {
+                            const tab = contextMenu.tab;
+                            setContextMenu(null);
+                            setFolderPrompt({
+                              mode: "create",
+                              tab,
+                              pinned: Boolean(tab.pinned || isEssentialTab(tab)),
+                              value: "",
+                              error: null,
+                            });
+                          }
+                        : undefined
+                    }
+                    tags={contextMenuTags}
+                  />
+                )}
+
+                {listMenu && (
+                  <div
+                    class="zs-menu zs-hardware-menu fixed z-50"
+                    style={{ left: `${listMenu.x}px`, top: `${listMenu.y}px` }}
+                    data-testid="zen-list-context-menu"
+                    role="menu"
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-list-new-tab"
+                      onClick={() => {
+                        setListMenu(null);
+                        if (typeof browser.tabs?.create === "function") {
+                          void browser.tabs
+                            .create({ active: true })
+                            .catch((error) => debugError("Could not open a new tab:", error));
                         }
-                      : {})}
-                    onConfirmOrganizeChange={(confirm) => {
-                      const next = { ...displaySettings, confirmOrganizeForgeTabs: confirm };
-                      setDisplaySettings(next);
-                      void saveDisplaySettings(next).catch((error) =>
-                        debugError("Could not save organize confirmation:", error),
+                      }}
+                    >
+                      New tab
+                    </button>
+                    {searchInteraction.manageDeckFolders && (
+                      <button
+                        type="button"
+                        class="zs-hardware-menu-item w-full"
+                        role="menuitem"
+                        data-testid="zen-list-new-folder"
+                        onClick={() => {
+                          setListMenu(null);
+                          setFolderPrompt({ mode: "create", pinned: true, value: "", error: null });
+                        }}
+                      >
+                        New folder
+                      </button>
+                    )}
+                    <div class="zs-hardware-menu-separator" role="separator" />
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-list-reload-menu"
+                      disabled={
+                        !listPickedTabs.some(
+                          (tab) => tabBrowserId(tab) != null || Boolean(tab.domId),
+                        )
+                      }
+                      onClick={() => {
+                        setListMenu(null);
+                        reloadPickedTabs(listPickedTabs);
+                      }}
+                    >
+                      Reload selected tabs
+                    </button>
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-list-duplicate-menu"
+                      disabled={tabKeys(listPickedTabs).length === 0}
+                      onClick={() => {
+                        setListMenu(null);
+                        duplicateTabs(listPickedTabs);
+                      }}
+                    >
+                      Duplicate selected tabs
+                    </button>
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-list-copy-links-menu"
+                      disabled={tabLinks(listPickedTabs) === ""}
+                      onClick={() => {
+                        setListMenu(null);
+                        void copyText(tabLinks(listPickedTabs));
+                      }}
+                    >
+                      Copy selected links
+                    </button>
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-list-bookmark-menu"
+                      disabled={
+                        !listPickedTabs.some((tab) => Boolean(tab.url)) ||
+                        typeof browser.bookmarks?.create !== "function"
+                      }
+                      onClick={() => {
+                        setListMenu(null);
+                        setBookmarkPrompt({ tabs: listPickedTabs, value: "", error: null });
+                      }}
+                    >
+                      Bookmark selected tabs
+                    </button>
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-list-select-all-menu"
+                      onClick={() => {
+                        setListMenu(null);
+                        tabPick.selectAll(tabPickOrder);
+                      }}
+                    >
+                      Select all tabs
+                    </button>
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-list-reopen-menu"
+                      onClick={() => {
+                        setListMenu(null);
+                        void sendExtensionMessage({ type: "reopenClosedDeckTab" }).catch((error) =>
+                          debugError("Could not reopen closed tab:", error),
+                        );
+                      }}
+                    >
+                      Reopen closed tab
+                    </button>
+                  </div>
+                )}
+
+                {namingSpace && (
+                  <NewSpaceDialog
+                    count={spaces.length}
+                    iconPicker={iconPicker}
+                    onClose={() => setNamingSpace(false)}
+                  />
+                )}
+
+                {SpaceMenu && spaceMenu && (
+                  <SpaceMenu
+                    {...spaceMenu}
+                    iconPicker={iconPicker}
+                    canDelete={spaces.length > 1}
+                    onClose={() => setSpaceMenu(null)}
+                    onPreviewLook={setLookPreview}
+                  />
+                )}
+
+                {folderMenu && (
+                  <div
+                    class="zs-menu zs-hardware-menu fixed z-50"
+                    style={{ left: `${folderMenu.x}px`, top: `${folderMenu.y}px` }}
+                    data-testid="zen-folder-context-menu"
+                    role="menu"
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    {searchInteraction.manageDeckFolders && (
+                      <button
+                        type="button"
+                        class="zs-hardware-menu-item w-full"
+                        role="menuitem"
+                        data-testid="zen-folder-new-tab-menu"
+                        onClick={() => {
+                          const folderId = folderMenu.id;
+                          setFolderMenu(null);
+                          void sendExtensionMessage({ type: "newTabInFolder", folderId })
+                            .then(requestClose)
+                            .catch((error) =>
+                              debugError("Could not open a new tab for the folder:", error),
+                            );
+                        }}
+                      >
+                        New tab in folder
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      onClick={() => {
+                        setFolderPrompt({
+                          mode: "rename",
+                          folderId: folderMenu.id,
+                          value: folderMenu.name,
+                          error: null,
+                        });
+                        setFolderMenu(null);
+                      }}
+                    >
+                      Rename
+                    </button>
+                    {searchInteraction.manageDeckFolders && (
+                      <>
+                        <button
+                          type="button"
+                          class="zs-hardware-menu-item w-full"
+                          role="menuitem"
+                          data-testid="zen-folder-select-all-menu"
+                          disabled={tabs.every((tab) => tab.folderId !== folderMenu.id)}
+                          onClick={() => {
+                            const ids = tabs
+                              .filter((tab) => tab.folderId === folderMenu.id)
+                              .map((tab) => tabListId(tab));
+                            setFolderMenu(null);
+                            tabPick.selectAll(ids);
+                          }}
+                        >
+                          Select all in folder
+                        </button>
+                        <button
+                          type="button"
+                          class="zs-hardware-menu-item w-full"
+                          role="menuitem"
+                          data-testid="zen-folder-unload-menu"
+                          disabled={
+                            !tabs.some((tab) => tab.folderId === folderMenu.id && isLoadedTab(tab))
+                          }
+                          onClick={() => {
+                            const keys = tabKeys(
+                              tabs.filter(
+                                (tab) => tab.folderId === folderMenu.id && isLoadedTab(tab),
+                              ),
+                            );
+                            setFolderMenu(null);
+                            if (keys.length === 0) return;
+                            void sendExtensionMessage({
+                              type: "sleepTabs",
+                              ...splitTabKeys(keys),
+                            }).catch((error) => debugError("Could not unload tabs:", error));
+                          }}
+                        >
+                          Unload all tabs
+                        </button>
+                        <button
+                          type="button"
+                          class="zs-hardware-menu-item w-full"
+                          role="menuitem"
+                          data-testid="zen-folder-delete-tabs-menu"
+                          disabled={tabs.every((tab) => tab.folderId !== folderMenu.id)}
+                          onClick={() => {
+                            const { id, name } = folderMenu;
+                            const picked = tabs.filter((tab) => tab.folderId === id);
+                            setFolderMenu(null);
+                            if (
+                              !window.confirm(
+                                `Delete all ${picked.length} ${picked.length === 1 ? "tab" : "tabs"} in “${name}”?`,
+                              )
+                            )
+                              return;
+                            tabPick.clear();
+                            const ids = picked.flatMap((tab) => (tab.domId ? [tab.domId] : []));
+                            if (ids.length === 0) return;
+                            void sendExtensionMessage({ type: "removeDeckTabs", ids }).catch(
+                              (error) => debugError("Could not delete tabs:", error),
+                            );
+                          }}
+                        >
+                          Delete all tabs
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      class="zs-hardware-menu-item w-full"
+                      role="menuitem"
+                      data-testid="zen-delete-folder-menu"
+                      onClick={() => {
+                        const { id, name } = folderMenu;
+                        setFolderMenu(null);
+                        if (!window.confirm(`Delete folder “${name}”? Its tabs are closed too.`)) {
+                          return;
+                        }
+                        void sendExtensionMessage({ type: "deleteDeckFolder", id }).catch((error) =>
+                          debugError("Could not delete folder:", error),
+                        );
+                      }}
+                    >
+                      Delete folder
+                    </button>
+                  </div>
+                )}
+
+                {folderPrompt && (
+                  <TextPromptDialog
+                    title={folderPrompt.mode === "create" ? "New folder" : "Rename folder"}
+                    fieldLabel="Name"
+                    value={folderPrompt.value}
+                    error={folderPrompt.error}
+                    onChange={(value) => setFolderPrompt({ ...folderPrompt, value, error: null })}
+                    onCancel={() => setFolderPrompt(null)}
+                    onSubmit={(value) => {
+                      const name = value.trim();
+                      if (!name) {
+                        setFolderPrompt({ ...folderPrompt, error: "Enter a folder name." });
+                        return;
+                      }
+                      const prompt = folderPrompt;
+                      setFolderPrompt(null);
+                      if (prompt.mode === "rename" && prompt.folderId) {
+                        void sendExtensionMessage({
+                          type: "renameDeckFolder",
+                          id: prompt.folderId,
+                          name,
+                        }).catch((error) => debugError("Could not rename folder:", error));
+                        return;
+                      }
+                      if (!searchInteraction.manageDeckFolders) {
+                        const picked = prompt.tabs ?? (prompt.tab ? [prompt.tab] : []);
+                        const tabIds = tabBrowserIds(picked);
+                        void sendExtensionMessage({ type: "groupTabs", tabIds, name }).catch(
+                          (error) => debugError("Could not create folder:", error),
+                        );
+                        return;
+                      }
+                      void sendExtensionMessage({
+                        type: "createDeckFolder",
+                        name,
+                        ...(prompt.pinned != null ? { pinned: prompt.pinned } : {}),
+                      })
+                        .then((created) => {
+                          const ids =
+                            prompt.tabs?.flatMap((tab) => (tab.domId ? [tab.domId] : [])) ??
+                            (prompt.tab?.domId ? [prompt.tab.domId] : []);
+                          if (ids.length === 0) return;
+                          return sendExtensionMessage({
+                            type: "moveDeckTabsToFolder",
+                            ids,
+                            folderId: created.id,
+                          });
+                        })
+                        .catch((error) => debugError("Could not create folder:", error));
+                    }}
+                  />
+                )}
+
+                {bookmarkPrompt && (
+                  <TextPromptDialog
+                    title={
+                      bookmarkPrompt.tabs.length > 1
+                        ? `Bookmark ${bookmarkPrompt.tabs.length} tabs`
+                        : "Bookmark tab"
+                    }
+                    fieldLabel="Folder name"
+                    description="Bookmarks are kept in a folder with this name in the bookmarks bar."
+                    value={bookmarkPrompt.value}
+                    error={bookmarkPrompt.error}
+                    onChange={(value) =>
+                      setBookmarkPrompt({ ...bookmarkPrompt, value, error: null })
+                    }
+                    onCancel={() => setBookmarkPrompt(null)}
+                    onSubmit={(value) => {
+                      const name = value.trim();
+                      if (!name) {
+                        setBookmarkPrompt({ ...bookmarkPrompt, error: "Enter a folder name." });
+                        return;
+                      }
+                      const picked = bookmarkPrompt.tabs;
+                      setBookmarkPrompt(null);
+                      void bookmarkTabs(browser.bookmarks, name, picked).catch((error) =>
+                        debugError("Could not bookmark tabs:", error),
                       );
                     }}
                   />
                 )}
-                {(layout === "overlay" || isNewTab) && showRightColumn && (
-                  <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-[var(--zen-space-6)]">
-                    {showTodoColumn && !stackTodosWithForge && renderTodoNavigator(false)}
-                    {showTimersDock && renderTimersDock()}
-                  </div>
-                )}
-                {isSidePanel && showTimersDock && renderTimersDock()}
-              </div>
 
-              <StatusBar always={displaySettings.statusBar} />
-
-              {statusMenu && (
-                <TrafficLightMenu
-                  x={statusMenu.x}
-                  y={statusMenu.y}
-                  light={
-                    statusMenu.customId !== undefined
-                      ? customTodos.todos.find((todo) => todo.id === statusMenu.customId)?.status
-                      : statusMenu.tabId !== undefined
-                        ? statuses.get(statusMenu.tabId)
-                        : undefined
-                  }
-                  onSelect={(light) => {
-                    setStatusMenu(null);
-                    if (statusMenu.customId !== undefined) {
-                      customTodos.setStatus(statusMenu.customId, light);
-                    } else if (statusMenu.tabId !== undefined) {
-                      statusActions.setStatus(statusMenu.tabId, light);
+                {pinnedUrlDialog && (
+                  <EditPinnedUrlDialog
+                    value={pinnedUrlDialog.value}
+                    error={pinnedUrlDialog.error}
+                    onChange={(value) =>
+                      setPinnedUrlDialog({ ...pinnedUrlDialog, value, error: null })
                     }
-                  }}
-                />
-              )}
-
-              {displaySettings.tags && tagState.menu && (
-                <TagMenu
-                  key={tagState.menu.tabId}
-                  x={tagState.menu.x}
-                  y={tagState.menu.y}
-                  tags={tagState.tags}
-                  assignedIds={tabTags.get(tagState.menu.tabId) ?? []}
-                  onToggle={(tagId) => {
-                    if (tagState.menu === null) return;
-                    sound.play("tick");
-                    tagState.toggleTag(tagState.menu.tabId, tagId);
-                  }}
-                  onCreate={(name) => {
-                    if (tagState.menu === null) return;
-                    sound.play("mark");
-                    tagState.createAndAssign(tagState.menu.tabId, name);
-                  }}
-                  onSetColor={(tagId, color) => {
-                    sound.play("tick");
-                    tagState.recolor(tagId, color);
-                  }}
-                  onDelete={(tagId) => {
-                    sound.play("success");
-                    tagState.remove(tagId);
-                  }}
-                  onToggleFavorite={(tagId) => {
-                    sound.play("tick");
-                    tagState.toggleFavorite(tagId);
-                  }}
-                />
-              )}
-
-              {contextMenu && (
-                <TabContextMenu
-                  tab={contextMenu.tab}
-                  x={contextMenu.x}
-                  y={contextMenu.y}
-                  isTodo={todos.has(tabKey(contextMenu.tab) ?? -1)}
-                  light={statuses.get(tabKey(contextMenu.tab) ?? -1)}
-                  actions={{
-                    todos: displaySettings.todos,
-                    timers: displaySettings.timers,
-                    statusColors: displaySettings.statusColors,
-                    hosts: displaySettings.hosts,
-                    reload: quickActions.value.builtins.reload,
-                    deckFolders: searchInteraction.manageDeckFolders,
-                    rename: searchInteraction.renameTabs,
-                  }}
-                  onRename={() => {
-                    rename.open(contextMenu.tab, stripTimerPrefixFromTab(contextMenu.tab));
-                    setContextMenu(null);
-                  }}
-                  onCopyLink={() => {
-                    const url = contextMenu.tab.url;
-                    setContextMenu(null);
-                    if (url) {
-                      void copyText(url);
-                    }
-                  }}
-                  onCopyLinks={(picked) => {
-                    setContextMenu(null);
-                    void copyText(tabLinks(picked));
-                  }}
-                  onOpenTimer={(tabId) => {
-                    setContextMenu(null);
-                    openTimer(tabId);
-                  }}
-                  {...(timers.has(tabKey(contextMenu.tab) ?? -1)
-                    ? {
-                        onClearTimer: (key: TabKey) => {
-                          setContextMenu(null);
-                          timerActions.clearTimer(key);
-                        },
-                      }
-                    : {})}
-                  onOpenHostOverrides={(tabId) => {
-                    setContextMenu(null);
-                    openHostOverrides(tabId);
-                  }}
-                  onSetTodo={(status) => {
-                    const tabId = tabKey(contextMenu.tab);
-                    if (tabId !== undefined) {
-                      sound.play(status === "none" ? "success" : "mark");
-                      todoActions.setTodo(tabId, status);
-                    }
-                  }}
-                  onSetLight={(light) => {
-                    // The menu stays open, so a colour and a todo can be set together.
-                    const tabId = tabKey(contextMenu.tab);
-                    if (tabId !== undefined) {
-                      statusActions.setStatus(tabId, light);
-                    }
-                  }}
-                  pickedTabs={searchInteraction.bulkTabActions ? contextMenu.pickedTabs : undefined}
-                  onCloseTab={(tabId) => {
-                    setContextMenu(null);
-                    closeDeckRows([
-                      contextMenu.tab.id === tabId
-                        ? contextMenu.tab
-                        : { ...contextMenu.tab, id: tabId },
-                    ]);
-                  }}
-                  onCloseTabs={(picked) => {
-                    setContextMenu(null);
-                    closeDeckRows(picked);
-                  }}
-                  onPinTabs={
-                    searchInteraction.bulkTabActions
-                      ? (picked, pinned) => {
-                          setContextMenu(null);
-                          tabPick.clear();
-                          forgePick.clear();
-                          const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
-                          if (ids.length === 0) return;
-                          void sendExtensionMessage({
-                            type: "setDeckTabsPinned",
-                            ids,
-                            pinned,
-                          }).catch((error) => debugError("Could not pin tabs:", error));
-                        }
-                      : undefined
-                  }
-                  canAddEssential={essentialRoom > 0}
-                  onSetEssential={
-                    menuTabIsOurs
-                      ? (picked, essential) => {
-                          setContextMenu(null);
-                          const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
-                          if (ids.length === 0) return;
-                          void sendExtensionMessage({
-                            type: "setDeckTabsEssential",
-                            ids,
-                            essential,
-                          }).catch((error) => debugError("Could not change essentials:", error));
-                        }
-                      : undefined
-                  }
-                  onRemoveTabs={
-                    menuTabIsOurs
-                      ? (picked) => {
-                          setContextMenu(null);
-                          if (!searchInteraction.deckBulkTabActions) {
-                            closeDeckRows(picked);
-                            return;
-                          }
-                          const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
-                          if (ids.length === 0) return;
-                          void sendExtensionMessage({ type: "removeDeckTabs", ids }).catch(
-                            (error) => debugError("Could not remove tabs:", error),
-                          );
-                        }
-                      : undefined
-                  }
-                  onReloadTab={(_tabId, tab) => {
-                    setContextMenu(null);
-                    reloadPickedTabs([tab]);
-                  }}
-                  onReloadTabs={
-                    searchInteraction.bulkTabActions
-                      ? (picked) => {
-                          setContextMenu(null);
-                          reloadPickedTabs(picked);
-                        }
-                      : undefined
-                  }
-                  onDuplicateTabs={(picked) => {
-                    setContextMenu(null);
-                    duplicateTabs(picked);
-                  }}
-                  onBookmarkTabs={
-                    searchInteraction.deckBulkTabActions
-                      ? (picked) => {
-                          setContextMenu(null);
-                          setBookmarkPrompt({ tabs: picked, value: "", error: null });
-                        }
-                      : undefined
-                  }
-                  onMoveTabsToFolder={
-                    searchInteraction.bulkTabActions
-                      ? (picked, folderId) => {
-                          setContextMenu(null);
-                          const ids = picked.flatMap((item) => (item.domId ? [item.domId] : []));
-                          if (ids.length === 0) return;
-                          void sendExtensionMessage({
-                            type: "moveDeckTabsToFolder",
-                            ids,
-                            folderId,
-                          }).catch((error) => debugError("Could not move tabs:", error));
-                        }
-                      : undefined
-                  }
-                  onCreateFolderForTabs={
-                    searchInteraction.bulkTabActions
-                      ? (picked) => {
-                          setContextMenu(null);
-                          setFolderPrompt({
-                            mode: "create",
-                            tabs: picked,
-                            pinned: Boolean(
-                              contextMenu.tab.pinned || isEssentialTab(contextMenu.tab),
-                            ),
-                            value: "",
-                            error: null,
-                          });
-                        }
-                      : undefined
-                  }
-                  onUnloadTab={
-                    searchInteraction.manageDeckFolders
-                      ? (tabId, tab) => {
-                          setContextMenu(null);
-                          void sendExtensionMessage(
-                            tabId != null
-                              ? { type: "sleepTabs", tabIds: [tabId] }
-                              : { type: "sleepTabs", tabIds: [], deckTabIds: [tab.domId!] },
-                          ).catch((error) => debugError("Could not unload tab:", error));
-                        }
-                      : undefined
-                  }
-                  onEditPinnedUrl={(tabId) => {
-                    const tab = contextMenu.tab;
-                    setContextMenu(null);
-                    setPinnedUrlDialog({ tab, tabId, value: tab.url, error: null });
-                    void sendExtensionMessage({
-                      type: "getPinnedUrl",
-                      tabId,
-                      deckTabId: tab.domId,
-                    })
-                      .then((url) => {
-                        setPinnedUrlDialog((current) =>
-                          current && current.tab === tab
-                            ? { ...current, value: url || current.value }
-                            : current,
-                        );
-                      })
-                      .catch((error) => debugError("Could not read pinned URL:", error));
-                  }}
-                  onReplacePinnedUrl={(tabId) => {
-                    const deckTabId = contextMenu.tab.domId;
-                    setContextMenu(null);
-                    void sendExtensionMessage({
-                      type: "replacePinnedUrlWithCurrent",
-                      tabId,
-                      deckTabId,
-                    }).catch((error) => debugError("Could not replace pinned URL:", error));
-                  }}
-                  onMoveToFolder={(tabId, folderId) => {
-                    const tab = contextMenu.tab;
-                    setContextMenu(null);
-                    if (searchInteraction.manageDeckFolders && tab.domId) {
-                      void sendExtensionMessage({
-                        type: "moveDeckTabsToFolder",
-                        ids: [tab.domId],
-                        folderId,
-                      }).catch((error) => debugError("Could not move tab to folder:", error));
-                      return;
-                    }
-                    if (tabId === undefined) return;
-                    void sendExtensionMessage({ type: "moveTabToFolder", tabId, folderId }).catch(
-                      (error) => debugError("Could not move tab to folder:", error),
-                    );
-                  }}
-                  onRemoveFromFolder={(tabId) => {
-                    const tab = contextMenu.tab;
-                    setContextMenu(null);
-                    if (searchInteraction.manageDeckFolders && tab.domId) {
-                      void sendExtensionMessage({
-                        type: "moveDeckTabsToFolder",
-                        ids: [tab.domId],
-                      }).catch((error) => debugError("Could not remove tab from folder:", error));
-                      return;
-                    }
-                    if (tabId === undefined) return;
-                    void sendExtensionMessage({ type: "removeTabFromFolder", tabId }).catch(
-                      (error) => debugError("Could not remove tab from folder:", error),
-                    );
-                  }}
-                  onCreateFolder={
-                    searchInteraction.bulkTabActions
-                      ? () => {
-                          const tab = contextMenu.tab;
-                          setContextMenu(null);
-                          setFolderPrompt({
-                            mode: "create",
-                            tab,
-                            pinned: Boolean(tab.pinned || isEssentialTab(tab)),
-                            value: "",
-                            error: null,
-                          });
-                        }
-                      : undefined
-                  }
-                  tags={contextMenuTags}
-                />
-              )}
-
-              {listMenu && (
-                <div
-                  class="zs-menu zs-hardware-menu fixed z-50"
-                  style={{ left: `${listMenu.x}px`, top: `${listMenu.y}px` }}
-                  data-testid="zen-list-context-menu"
-                  role="menu"
-                  onPointerDown={(event) => event.stopPropagation()}
-                >
-                  <button
-                    type="button"
-                    class="zs-hardware-menu-item w-full"
-                    role="menuitem"
-                    data-testid="zen-list-new-tab"
-                    onClick={() => {
-                      setListMenu(null);
-                      if (typeof browser.tabs?.create === "function") {
-                        void browser.tabs
-                          .create({ active: true })
-                          .catch((error) => debugError("Could not open a new tab:", error));
-                      }
-                    }}
-                  >
-                    New tab
-                  </button>
-                  {searchInteraction.manageDeckFolders && (
-                    <button
-                      type="button"
-                      class="zs-hardware-menu-item w-full"
-                      role="menuitem"
-                      data-testid="zen-list-new-folder"
-                      onClick={() => {
-                        setListMenu(null);
-                        setFolderPrompt({ mode: "create", pinned: true, value: "", error: null });
-                      }}
-                    >
-                      New folder
-                    </button>
-                  )}
-                  <div class="zs-hardware-menu-separator" role="separator" />
-                  <button
-                    type="button"
-                    class="zs-hardware-menu-item w-full"
-                    role="menuitem"
-                    data-testid="zen-list-reload-menu"
-                    disabled={
-                      !listPickedTabs.some((tab) => tabBrowserId(tab) != null || Boolean(tab.domId))
-                    }
-                    onClick={() => {
-                      setListMenu(null);
-                      reloadPickedTabs(listPickedTabs);
-                    }}
-                  >
-                    Reload selected tabs
-                  </button>
-                  <button
-                    type="button"
-                    class="zs-hardware-menu-item w-full"
-                    role="menuitem"
-                    data-testid="zen-list-duplicate-menu"
-                    disabled={tabKeys(listPickedTabs).length === 0}
-                    onClick={() => {
-                      setListMenu(null);
-                      duplicateTabs(listPickedTabs);
-                    }}
-                  >
-                    Duplicate selected tabs
-                  </button>
-                  <button
-                    type="button"
-                    class="zs-hardware-menu-item w-full"
-                    role="menuitem"
-                    data-testid="zen-list-copy-links-menu"
-                    disabled={tabLinks(listPickedTabs) === ""}
-                    onClick={() => {
-                      setListMenu(null);
-                      void copyText(tabLinks(listPickedTabs));
-                    }}
-                  >
-                    Copy selected links
-                  </button>
-                  <button
-                    type="button"
-                    class="zs-hardware-menu-item w-full"
-                    role="menuitem"
-                    data-testid="zen-list-bookmark-menu"
-                    disabled={
-                      !listPickedTabs.some((tab) => Boolean(tab.url)) ||
-                      typeof browser.bookmarks?.create !== "function"
-                    }
-                    onClick={() => {
-                      setListMenu(null);
-                      setBookmarkPrompt({ tabs: listPickedTabs, value: "", error: null });
-                    }}
-                  >
-                    Bookmark selected tabs
-                  </button>
-                  <button
-                    type="button"
-                    class="zs-hardware-menu-item w-full"
-                    role="menuitem"
-                    data-testid="zen-list-select-all-menu"
-                    onClick={() => {
-                      setListMenu(null);
-                      tabPick.selectAll(tabPickOrder);
-                    }}
-                  >
-                    Select all tabs
-                  </button>
-                  <button
-                    type="button"
-                    class="zs-hardware-menu-item w-full"
-                    role="menuitem"
-                    data-testid="zen-list-reopen-menu"
-                    onClick={() => {
-                      setListMenu(null);
-                      void sendExtensionMessage({ type: "reopenClosedDeckTab" }).catch((error) =>
-                        debugError("Could not reopen closed tab:", error),
-                      );
-                    }}
-                  >
-                    Reopen closed tab
-                  </button>
-                </div>
-              )}
-
-              {namingSpace && (
-                <NewSpaceDialog
-                  count={spaces.length}
-                  iconPicker={iconPicker}
-                  onClose={() => setNamingSpace(false)}
-                />
-              )}
-
-              {SpaceMenu && spaceMenu && (
-                <SpaceMenu
-                  {...spaceMenu}
-                  iconPicker={iconPicker}
-                  canDelete={spaces.length > 1}
-                  onClose={() => setSpaceMenu(null)}
-                  onPreviewLook={setLookPreview}
-                />
-              )}
-
-              {folderMenu && (
-                <div
-                  class="zs-menu zs-hardware-menu fixed z-50"
-                  style={{ left: `${folderMenu.x}px`, top: `${folderMenu.y}px` }}
-                  data-testid="zen-folder-context-menu"
-                  role="menu"
-                  onPointerDown={(event) => event.stopPropagation()}
-                >
-                  {searchInteraction.manageDeckFolders && (
-                    <button
-                      type="button"
-                      class="zs-hardware-menu-item w-full"
-                      role="menuitem"
-                      data-testid="zen-folder-new-tab-menu"
-                      onClick={() => {
-                        const folderId = folderMenu.id;
-                        setFolderMenu(null);
-                        void sendExtensionMessage({ type: "newTabInFolder", folderId })
-                          .then(requestClose)
-                          .catch((error) =>
-                            debugError("Could not open a new tab for the folder:", error),
-                          );
-                      }}
-                    >
-                      New tab in folder
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    class="zs-hardware-menu-item w-full"
-                    role="menuitem"
-                    onClick={() => {
-                      setFolderPrompt({
-                        mode: "rename",
-                        folderId: folderMenu.id,
-                        value: folderMenu.name,
-                        error: null,
-                      });
-                      setFolderMenu(null);
-                    }}
-                  >
-                    Rename
-                  </button>
-                  {searchInteraction.manageDeckFolders && (
-                    <>
-                      <button
-                        type="button"
-                        class="zs-hardware-menu-item w-full"
-                        role="menuitem"
-                        data-testid="zen-folder-select-all-menu"
-                        disabled={tabs.every((tab) => tab.folderId !== folderMenu.id)}
-                        onClick={() => {
-                          const ids = tabs
-                            .filter((tab) => tab.folderId === folderMenu.id)
-                            .map((tab) => tabListId(tab));
-                          setFolderMenu(null);
-                          tabPick.selectAll(ids);
-                        }}
-                      >
-                        Select all in folder
-                      </button>
-                      <button
-                        type="button"
-                        class="zs-hardware-menu-item w-full"
-                        role="menuitem"
-                        data-testid="zen-folder-unload-menu"
-                        disabled={
-                          !tabs.some((tab) => tab.folderId === folderMenu.id && isLoadedTab(tab))
-                        }
-                        onClick={() => {
-                          const keys = tabKeys(
-                            tabs.filter(
-                              (tab) => tab.folderId === folderMenu.id && isLoadedTab(tab),
-                            ),
-                          );
-                          setFolderMenu(null);
-                          if (keys.length === 0) return;
-                          void sendExtensionMessage({
-                            type: "sleepTabs",
-                            ...splitTabKeys(keys),
-                          }).catch((error) => debugError("Could not unload tabs:", error));
-                        }}
-                      >
-                        Unload all tabs
-                      </button>
-                      <button
-                        type="button"
-                        class="zs-hardware-menu-item w-full"
-                        role="menuitem"
-                        data-testid="zen-folder-delete-tabs-menu"
-                        disabled={tabs.every((tab) => tab.folderId !== folderMenu.id)}
-                        onClick={() => {
-                          const { id, name } = folderMenu;
-                          const picked = tabs.filter((tab) => tab.folderId === id);
-                          setFolderMenu(null);
-                          if (
-                            !window.confirm(
-                              `Delete all ${picked.length} ${picked.length === 1 ? "tab" : "tabs"} in “${name}”?`,
-                            )
-                          )
-                            return;
-                          tabPick.clear();
-                          const ids = picked.flatMap((tab) => (tab.domId ? [tab.domId] : []));
-                          if (ids.length === 0) return;
-                          void sendExtensionMessage({ type: "removeDeckTabs", ids }).catch(
-                            (error) => debugError("Could not delete tabs:", error),
-                          );
-                        }}
-                      >
-                        Delete all tabs
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    class="zs-hardware-menu-item w-full"
-                    role="menuitem"
-                    data-testid="zen-delete-folder-menu"
-                    onClick={() => {
-                      const { id, name } = folderMenu;
-                      setFolderMenu(null);
-                      if (!window.confirm(`Delete folder “${name}”? Its tabs are closed too.`)) {
+                    onCancel={() => setPinnedUrlDialog(null)}
+                    onSubmit={(value) => {
+                      const url = parsePinnedUrl(value);
+                      if (!url) {
+                        setPinnedUrlDialog({
+                          ...pinnedUrlDialog,
+                          error: "Enter a valid http(s) URL.",
+                        });
                         return;
                       }
-                      void sendExtensionMessage({ type: "deleteDeckFolder", id }).catch((error) =>
-                        debugError("Could not delete folder:", error),
-                      );
-                    }}
-                  >
-                    Delete folder
-                  </button>
-                </div>
-              )}
-
-              {folderPrompt && (
-                <TextPromptDialog
-                  title={folderPrompt.mode === "create" ? "New folder" : "Rename folder"}
-                  fieldLabel="Name"
-                  value={folderPrompt.value}
-                  error={folderPrompt.error}
-                  onChange={(value) => setFolderPrompt({ ...folderPrompt, value, error: null })}
-                  onCancel={() => setFolderPrompt(null)}
-                  onSubmit={(value) => {
-                    const name = value.trim();
-                    if (!name) {
-                      setFolderPrompt({ ...folderPrompt, error: "Enter a folder name." });
-                      return;
-                    }
-                    const prompt = folderPrompt;
-                    setFolderPrompt(null);
-                    if (prompt.mode === "rename" && prompt.folderId) {
+                      const { tabId, tab } = pinnedUrlDialog;
+                      setPinnedUrlDialog(null);
                       void sendExtensionMessage({
-                        type: "renameDeckFolder",
-                        id: prompt.folderId,
-                        name,
-                      }).catch((error) => debugError("Could not rename folder:", error));
-                      return;
-                    }
-                    if (!searchInteraction.manageDeckFolders) {
-                      const picked = prompt.tabs ?? (prompt.tab ? [prompt.tab] : []);
-                      const tabIds = tabBrowserIds(picked);
-                      void sendExtensionMessage({ type: "groupTabs", tabIds, name }).catch(
-                        (error) => debugError("Could not create folder:", error),
-                      );
-                      return;
-                    }
-                    void sendExtensionMessage({
-                      type: "createDeckFolder",
-                      name,
-                      ...(prompt.pinned != null ? { pinned: prompt.pinned } : {}),
-                    })
-                      .then((created) => {
-                        const ids =
-                          prompt.tabs?.flatMap((tab) => (tab.domId ? [tab.domId] : [])) ??
-                          (prompt.tab?.domId ? [prompt.tab.domId] : []);
-                        if (ids.length === 0) return;
-                        return sendExtensionMessage({
-                          type: "moveDeckTabsToFolder",
-                          ids,
-                          folderId: created.id,
-                        });
-                      })
-                      .catch((error) => debugError("Could not create folder:", error));
-                  }}
-                />
-              )}
+                        type: "setPinnedUrl",
+                        tabId,
+                        deckTabId: tab.domId,
+                        url,
+                      }).catch((error) => debugError("Could not set pinned URL:", error));
+                    }}
+                  />
+                )}
 
-              {bookmarkPrompt && (
-                <TextPromptDialog
-                  title={
-                    bookmarkPrompt.tabs.length > 1
-                      ? `Bookmark ${bookmarkPrompt.tabs.length} tabs`
-                      : "Bookmark tab"
-                  }
-                  fieldLabel="Folder name"
-                  description="Bookmarks are kept in a folder with this name in the bookmarks bar."
-                  value={bookmarkPrompt.value}
-                  error={bookmarkPrompt.error}
-                  onChange={(value) => setBookmarkPrompt({ ...bookmarkPrompt, value, error: null })}
-                  onCancel={() => setBookmarkPrompt(null)}
-                  onSubmit={(value) => {
-                    const name = value.trim();
-                    if (!name) {
-                      setBookmarkPrompt({ ...bookmarkPrompt, error: "Enter a folder name." });
-                      return;
-                    }
-                    const picked = bookmarkPrompt.tabs;
-                    setBookmarkPrompt(null);
-                    void bookmarkTabs(browser.bookmarks, name, picked).catch((error) =>
-                      debugError("Could not bookmark tabs:", error),
-                    );
-                  }}
-                />
-              )}
+                {snapshotLoaded && !isSidePanel && tutorial.space !== undefined && (
+                  <TutorialGuide
+                    key={reveal}
+                    tutorial={tutorial}
+                    place="search"
+                    view={{
+                      ...EMPTY_VIEW,
+                      query,
+                      tabMenuOpen: contextMenu !== null,
+                      hostsOpen: view?.kind === "hosts",
+                      pickedTabs: [...tabPick.selection.ids].filter((id) => id !== activePickId)
+                        .length,
+                      timers: timers.size,
+                      todos: todos.size + customTodos.todos.length,
+                      coloured: statuses.size,
+                    }}
+                    onLeave={requestClose}
+                    onStep={({ prefill = "", shows }) => {
+                      if (shows === "hosts" && swapsViews) openHostOverrides(currentTabKey);
+                      else closeView();
+                      setShowTimers(false);
+                      setContextMenu(null);
+                      setStatusMenu(null);
+                      tabPick.clear();
+                      setQuery(prefill);
+                      setQueryRequest((current) => ({
+                        value: prefill,
+                        id: (current?.id ?? 0) + 1,
+                      }));
+                    }}
+                  />
+                )}
 
-              {pinnedUrlDialog && (
-                <EditPinnedUrlDialog
-                  value={pinnedUrlDialog.value}
-                  error={pinnedUrlDialog.error}
-                  onChange={(value) =>
-                    setPinnedUrlDialog({ ...pinnedUrlDialog, value, error: null })
-                  }
-                  onCancel={() => setPinnedUrlDialog(null)}
-                  onSubmit={(value) => {
-                    const url = parsePinnedUrl(value);
-                    if (!url) {
-                      setPinnedUrlDialog({
-                        ...pinnedUrlDialog,
-                        error: "Enter a valid http(s) URL.",
-                      });
-                      return;
-                    }
-                    const { tabId, tab } = pinnedUrlDialog;
-                    setPinnedUrlDialog(null);
-                    void sendExtensionMessage({
-                      type: "setPinnedUrl",
-                      tabId,
-                      deckTabId: tab.domId,
-                      url,
-                    }).catch((error) => debugError("Could not set pinned URL:", error));
-                  }}
-                />
-              )}
-
-              {snapshotLoaded && !isSidePanel && tutorial.space !== undefined && (
-                <TutorialGuide
-                  key={reveal}
-                  tutorial={tutorial}
-                  place="search"
-                  view={{
-                    ...EMPTY_VIEW,
-                    query,
-                    tabMenuOpen: contextMenu !== null,
-                    hostsOpen: view?.kind === "hosts",
-                    pickedTabs: [...tabPick.selection.ids].filter((id) => id !== activePickId)
-                      .length,
-                    timers: timers.size,
-                    todos: todos.size + customTodos.todos.length,
-                    coloured: statuses.size,
-                  }}
-                  onLeave={requestClose}
-                  onStep={({ prefill = "", shows }) => {
-                    if (shows === "hosts" && swapsViews) openHostOverrides(currentTabKey);
-                    else closeView();
-                    setShowTimers(false);
-                    setContextMenu(null);
-                    setStatusMenu(null);
-                    tabPick.clear();
-                    setQuery(prefill);
-                    setQueryRequest((current) => ({
-                      value: prefill,
-                      id: (current?.id ?? 0) + 1,
-                    }));
-                  }}
-                />
-              )}
-
-              {rename.dialog && (
-                <RenameTabDialog
-                  tab={rename.dialog.tab}
-                  value={rename.dialog.value}
-                  error={rename.error}
-                  onChange={rename.setValue}
-                  onSubmit={rename.submit}
-                  onCancel={rename.close}
-                />
-              )}
-            </>
-          )}
-        </SearchShell>
-      </QuickActionContext.Provider>
+                {rename.dialog && (
+                  <RenameTabDialog
+                    tab={rename.dialog.tab}
+                    value={rename.dialog.value}
+                    error={rename.error}
+                    onChange={rename.setValue}
+                    onSubmit={rename.submit}
+                    onCancel={rename.close}
+                  />
+                )}
+              </>
+            )}
+          </SearchShell>
+        </QuickActionContext.Provider>
+      </TagSearchContext.Provider>
     </TagContext.Provider>
   );
 }

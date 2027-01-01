@@ -17,11 +17,19 @@ export interface TagContextValue {
   toggleMenu: (tab: TabInfo, anchor: DOMRect) => void;
   /** Takes one tag off one tab, from the chip's close key. */
   removeFromTab: (tabId: TabKey, tagId: string) => void;
-  /** Adds `tag:<name>` to the search, from a right-click on a chip. Absent where there is no search. */
-  filterByTag?: (name: string) => void;
 }
 
 export const TagContext = createContext<TagContextValue | null>(null);
+
+/**
+ * Adds `tag:<name>` to the search, from a right-click on a tag or a GitHub/GitLab label.
+ * Apart from the tags, as labels show without them too. Undefined where there is no search.
+ */
+export const TagSearchContext = createContext<((name: string) => void) | undefined>(undefined);
+
+export function useTagSearch(): ((name: string) => void) | undefined {
+  return useContext(TagSearchContext);
+}
 
 export function useTagContext(): TagContextValue | null {
   return useContext(TagContext);

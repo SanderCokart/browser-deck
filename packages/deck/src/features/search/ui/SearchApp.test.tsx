@@ -4933,6 +4933,33 @@ describe("SearchApp", () => {
     root.remove();
   });
 
+  it("filters by a right-clicked GitHub or GitLab label, also without tags of your own", async () => {
+    const forgeLabels = [{ name: "help wanted", color: "#008672" }];
+    const { root } = mountSearchApp(
+      vi.fn(),
+      [
+        { ...tabs[0], title: "A", url: "https://github.com/acme/project/issues/42", forgeLabels },
+        { ...tabs[1], title: "B", url: "https://github.com/acme/project/issues/43" },
+      ],
+      "overlay",
+      { detectForgeIssues: true, forgeLabels: true, tags: false },
+    );
+    const label = await vi.waitFor(() => {
+      const found = root.querySelector<HTMLElement>("[data-testid='zen-forge-label']");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    label.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const input = root.querySelector<HTMLInputElement>("[data-testid='zen-search-input']")!;
+    await vi.waitFor(() => expect(input.value).toBe('tag:"help wanted"'));
+    await vi.waitFor(() =>
+      expect(root.querySelectorAll("[data-testid='zen-issue-entry']")).toHaveLength(1),
+    );
+    expect(root.querySelector("[data-testid='zen-tab-context-menu']")).toBeNull();
+    render(null, root);
+    root.remove();
+  });
+
   it("filters issues by a right-clicked tag chip and completes tag: names", async () => {
     const { root } = mountSearchApp(
       vi.fn(),
