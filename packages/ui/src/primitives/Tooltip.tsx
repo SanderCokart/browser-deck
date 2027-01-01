@@ -18,8 +18,9 @@ function tooltipStyle(
   { rect, container }: TooltipAnchor,
   nudge: { x: number; y: number },
   measure: number,
+  flipped: boolean,
 ): JSX.CSSProperties {
-  const below = rect.top < 48;
+  const below = flipped || rect.top < 48;
   const gap = 8;
   const pad = 8;
   const bounds = container.getBoundingClientRect();
@@ -156,6 +157,8 @@ export function TooltipLegend({
   const [open, setOpen] = useState(false);
   const [nudge, setNudge] = useState({ x: 0, y: 0 });
   const appliedNudge = useRef({ x: 0, y: 0 });
+  /** Too tall for the room above, where it would cover the control itself. */
+  const [flipped, setFlipped] = useState(false);
   useEffect(() => {
     const frame = requestAnimationFrame(() => setOpen(true));
     return () => cancelAnimationFrame(frame);
@@ -170,11 +173,21 @@ export function TooltipLegend({
       top: tip.top - applied.y,
       bottom: tip.bottom - applied.y,
     };
+    const { rect } = anchor;
+    if (
+      !flipped &&
+      rect.top >= 48 &&
+      unnudged.top < 0 &&
+      window.innerHeight - rect.bottom > rect.top
+    ) {
+      setFlipped(true);
+      return;
+    }
     const next = clampTooltipNudge(unnudged, anchor.container.getBoundingClientRect(), 8);
     if (next.x === applied.x && next.y === applied.y) return;
     appliedNudge.current = next;
     setNudge(next);
-  }, [anchor, content]);
+  }, [anchor, content, flipped]);
   useEffect(() => {
     if (!open || card || typeof content !== "string") return;
     return scheduleTooltipPrint(content, play);
@@ -191,6 +204,7 @@ export function TooltipLegend({
         anchor,
         nudge,
         card ? 36 : typeof content === "string" ? 22 : Number.POSITIVE_INFINITY,
+        flipped,
       )}
     >
       {typeof content === "string" && !card ? printChars(content) : content}
@@ -291,9 +305,7 @@ export function TipHint({
       >
         {children}
       </span>
-      {tooltip.anchor ? (
-        <TooltipLegend card={card} content={text} anchor={tooltip.anchor} />
-      ) : null}
+      {tooltip.anchor ? <TooltipLegend card={card} content={text} anchor={tooltip.anchor} /> : null}
     </>
   );
 }
