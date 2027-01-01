@@ -28,7 +28,6 @@ const tab: TabInfo = {
 function mount(
   actions?: {
     todos?: boolean;
-    copyLink?: boolean;
     timers?: boolean;
     statusColors?: boolean;
     hosts?: boolean;
@@ -81,22 +80,20 @@ function mount(
 }
 
 describe("TabContextMenu", () => {
-  it("hides todo, status, timer, host and copy items when those features are off", () => {
+  it("hides todo, status, timer and host items when those features are off", () => {
     const { menu, labels, unmount } = mount({
       todos: false,
-      copyLink: false,
       timers: false,
       statusColors: false,
       hosts: false,
     });
 
-    expect(labels).toEqual(["Close tab", "Rename", "Move to folder"]);
+    expect(labels).toEqual(["Close tab", "Rename", "Copy link", "Move to folder"]);
     expect(menu.querySelector("[data-testid='zen-reload-menu']")).toBeNull();
     expect(menu.querySelector("[aria-label='Status']")).toBeNull();
     expect(menu.textContent).not.toContain("Mark as todo");
     expect(menu.textContent).not.toContain("Timer");
     expect(menu.textContent).not.toContain("Host overrides");
-    expect(menu.querySelector("[data-testid='zen-copy-link-menu']")).toBeNull();
 
     unmount();
   });
@@ -104,7 +101,6 @@ describe("TabContextMenu", () => {
   it("hides Rename when the host cannot name tabs", () => {
     const { labels, unmount } = mount({
       todos: false,
-      copyLink: false,
       timers: false,
       statusColors: false,
       hosts: false,
@@ -112,7 +108,7 @@ describe("TabContextMenu", () => {
     });
 
     expect(labels).not.toContain("Rename");
-    expect(labels).toEqual(["Close tab", "Move to folder"]);
+    expect(labels).toEqual(["Close tab", "Copy link", "Move to folder"]);
 
     unmount();
   });
@@ -309,7 +305,6 @@ describe("TabContextMenu", () => {
         isTodo={false}
         actions={{
           todos: false,
-          copyLink: false,
           timers: false,
           statusColors: false,
           hosts: false,
@@ -359,7 +354,6 @@ describe("TabContextMenu", () => {
           isTodo={false}
           actions={{
             todos: false,
-            copyLink: false,
             timers: false,
             statusColors: false,
             hosts: false,
@@ -401,7 +395,6 @@ describe("TabContextMenu", () => {
           isTodo={false}
           actions={{
             todos: false,
-            copyLink: false,
             timers: false,
             statusColors: false,
             hosts: false,
@@ -454,7 +447,6 @@ describe("TabContextMenu", () => {
         isTodo={false}
         actions={{
           todos: false,
-          copyLink: false,
           timers: false,
           statusColors: false,
           hosts: false,
@@ -509,7 +501,6 @@ describe("TabContextMenu", () => {
         isTodo={false}
         actions={{
           todos: false,
-          copyLink: false,
           timers: false,
           statusColors: false,
           hosts: false,
@@ -571,7 +562,6 @@ describe("TabContextMenu", () => {
         isTodo={false}
         actions={{
           todos: false,
-          copyLink: true,
           timers: false,
           statusColors: false,
           hosts: false,
@@ -645,7 +635,6 @@ describe("TabContextMenu", () => {
         isTodo={false}
         actions={{
           todos: false,
-          copyLink: false,
           timers: false,
           statusColors: false,
           hosts: false,
@@ -710,7 +699,6 @@ describe("TabContextMenu", () => {
         isTodo={false}
         actions={{
           todos: false,
-          copyLink: false,
           timers: false,
           statusColors: false,
           hosts: false,
@@ -775,7 +763,6 @@ describe("TabContextMenu", () => {
         isTodo={false}
         actions={{
           todos: false,
-          copyLink: false,
           timers: false,
           statusColors: false,
           hosts: false,

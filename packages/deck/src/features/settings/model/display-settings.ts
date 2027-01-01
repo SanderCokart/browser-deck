@@ -74,8 +74,6 @@ const DEFAULTS = {
   fullscreen: false,
   /** Timer row actions, ⏱ labels, header list-swap, Alt+T, browser timer menu. */
   timers: false,
-  /** Copy-link row action. */
-  copyLink: false,
   /** Right-click menu inside the omnibar. */
   contextMenu: false,
   /** Todo column, row actions, and `@` prefix. Requires fullscreen. */
@@ -288,7 +286,6 @@ const displaySettingsSchema = v.pipe(
       reuseExternalTabs: boolean(DEFAULTS.reuseExternalTabs),
       fullscreen: boolean(DEFAULTS.fullscreen),
       timers: boolean(DEFAULTS.timers),
-      copyLink: boolean(DEFAULTS.copyLink),
       contextMenu: boolean(DEFAULTS.contextMenu),
       todos: boolean(DEFAULTS.todos),
       filterTodosFromForgeTree: boolean(DEFAULTS.filterTodosFromForgeTree),

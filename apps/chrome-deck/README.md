@@ -194,7 +194,7 @@ the documentation.
     - `>close` `>delete` `>open` `>reload` · `>group` `>space` `>dedupe` · `>todo` `>done` `>timer` `>alarm` · `>fold` `>unfold` `>clear-todos`
   - [Quick actions](https://sandercokart.github.io/browser-deck/chrome-deck/mark-tabs#quick-actions): Choose the buttons on each row, and make your own.
     - A timer of a set length · A tag or a colour · Duplicate or close · Your own name and icon
-  - [Copy link](https://sandercokart.github.io/browser-deck/chrome-deck/mark-tabs#quick-actions) _(Enhanced)_: One click on a row.
+  - [Copy link](https://sandercokart.github.io/browser-deck/chrome-deck/mark-tabs#quick-actions): One click on a row.
 - **Remember why it is open**
   - [Your own names](https://sandercokart.github.io/browser-deck/chrome-deck/mark-tabs#names): `Alt+R` renames a tab, and the search finds it by that name.
   - [Timers](https://sandercokart.github.io/browser-deck/chrome-deck/todos-and-timers#timers) _(Enhanced)_: Written the way you say it.

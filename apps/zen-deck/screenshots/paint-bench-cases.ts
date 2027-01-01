@@ -53,7 +53,6 @@ const ISOLATED: readonly { key: ComplexityFlagKey; label: string; value: boolean
   { key: "fullscreen", label: "fullscreen", value: true },
   { key: "hideSpacesInOverlay", label: "space grid", value: false },
   { key: "hideEssentialsInOverlay", label: "essentials grid", value: false },
-  { key: "copyLink", label: "copy link", value: true },
   { key: "timers", label: "timers", value: true },
   { key: "reuseExternalTabs", label: "reuse external tabs", value: true },
   { key: "groupFolders", label: "folder groups", value: true },

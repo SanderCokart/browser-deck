@@ -17,7 +17,6 @@ export const COMPLEXITY_FLAG_KEYS = [
   "fullscreen",
   "hideSpacesInOverlay",
   "hideEssentialsInOverlay",
-  "copyLink",
   "timers",
   "reuseExternalTabs",
   "groupFolders",
@@ -45,7 +44,6 @@ const SIMPLE_FLAGS: ComplexityFlags = {
   fullscreen: false,
   hideSpacesInOverlay: true,
   hideEssentialsInOverlay: true,
-  copyLink: false,
   timers: false,
   reuseExternalTabs: false,
   groupFolders: false,
@@ -62,7 +60,6 @@ const SIMPLE_FLAGS: ComplexityFlags = {
 
 const ENHANCED_FLAGS: ComplexityFlags = {
   ...SIMPLE_FLAGS,
-  copyLink: true,
   timers: true,
   reuseExternalTabs: true,
   groupFolders: true,
@@ -97,13 +94,12 @@ export const PRESETS: Record<ComplexityPresetId, ComplexityFlags> = {
 /** Row actions that follow complexity flags. */
 export type TabActionFlags = Pick<
   DisplaySettings,
-  "todos" | "copyLink" | "timers" | "statusColors" | "tags" | "hosts"
+  "todos" | "timers" | "statusColors" | "tags" | "hosts"
 >;
 
 export function tabActionFlags(settings: DisplaySettings): TabActionFlags {
   return {
     todos: settings.todos,
-    copyLink: settings.copyLink,
     timers: settings.timers,
     statusColors: settings.statusColors,
     tags: settings.tags,

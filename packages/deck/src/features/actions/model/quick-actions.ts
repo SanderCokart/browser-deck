@@ -130,7 +130,6 @@ export const DEFAULT_QUICK_ACTIONS: QuickActionsConfig = {
 
 export type TabActionCapabilityFlags = {
   todos?: boolean;
-  copyLink?: boolean;
   timers?: boolean;
   statusColors?: boolean;
   tags?: boolean;
@@ -178,7 +177,7 @@ export function builtinActionVisible(
     case "todo":
       return flags.todos !== false;
     case "copyLink":
-      return flags.copyLink !== false;
+      return true;
     case "timer":
       return flags.timers !== false;
     case "status":

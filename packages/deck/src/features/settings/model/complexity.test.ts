@@ -20,7 +20,6 @@ describe("complexity presets", () => {
       fullscreen: false,
       hideSpacesInOverlay: true,
       hideEssentialsInOverlay: true,
-      copyLink: false,
       timers: false,
       reuseExternalTabs: false,
       groupFolders: false,
@@ -36,7 +35,6 @@ describe("complexity presets", () => {
     };
     const enhanced = {
       ...simple,
-      copyLink: true,
       timers: true,
       reuseExternalTabs: true,
       groupFolders: true,

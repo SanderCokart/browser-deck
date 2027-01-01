@@ -70,7 +70,6 @@ export function TabActions({
   /** Missing keys stay on, so isolated rows still show every action. */
   actions?: {
     todos?: boolean;
-    copyLink?: boolean;
     timers?: boolean;
     statusColors?: boolean;
     tags?: boolean;
@@ -101,7 +100,7 @@ export function TabActions({
   const builtin = (id: Parameters<typeof builtinActionVisible>[1], fallback: boolean) =>
     quick ? builtinActionVisible(quick.config, id, flags) : fallback;
   const showTodos = builtin("todo", flags.todos !== false);
-  const showCopy = builtin("copyLink", flags.copyLink !== false);
+  const showCopy = builtin("copyLink", true);
   const showTimers = builtin("timer", flags.timers !== false);
   const showStatus = builtin("status", flags.statusColors !== false);
   const showTags = showTagsFeature && builtin("tags", true);

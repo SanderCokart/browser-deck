@@ -37,7 +37,6 @@ import { useTypingSound } from "@browser-deck/ui/sound/useTypingSound";
 
 export interface TabContextMenuActions {
   todos?: boolean;
-  copyLink?: boolean;
   timers?: boolean;
   statusColors?: boolean;
   hosts?: boolean;
@@ -222,7 +221,6 @@ export function TabContextMenu({
   /** A Deck pin or essential: Close tab deletes the row, loaded or not. Unload keeps it. */
   const canRemovePin = Boolean(onRemoveTabs && tab.domId && isPinnedTab(tab));
   const showTodos = actions.todos !== false;
-  const showCopy = actions.copyLink !== false;
   const showTimers = actions.timers !== false;
   const showStatus = actions.statusColors !== false;
   const showHosts = actions.hosts !== false;
@@ -415,7 +413,7 @@ export function TabContextMenu({
           Duplicate {pluralize(reachable.length, "tab")}
         </button>
       )}
-      {bulk && onCopyLinks && showCopy && withLink.length > 0 && (
+      {bulk && onCopyLinks && withLink.length > 0 && (
         <button
           type="button"
           class={itemClass}
@@ -494,7 +492,7 @@ export function TabContextMenu({
           Rename
         </button>
       )}
-      {!bulk && showCopy && tab.url !== "" && (
+      {!bulk && tab.url !== "" && (
         <button
           type="button"
           class={itemClass}

@@ -38,7 +38,6 @@ const SAFE_TOGGLES: readonly {
     label: "Spaces and essentials",
     hint: "Shows the spaces and essential-tabs grids above the tab list.",
   },
-  { key: "copyLink", label: "Copy link", hint: "Adds a copy-link action on the selected tab." },
   {
     key: "timers",
     label: "Timers",

@@ -1530,19 +1530,6 @@ describe("SearchApp", () => {
       render(null, root);
       root.remove();
     });
-
-    it("leaves Copy links out with Copy link off", async () => {
-      const { root } = await mountZen({ copyLink: false });
-      press(find(root, "docs"), { ctrlKey: true });
-      await vi.waitFor(() => expect(root.querySelectorAll("[data-picked]")).toHaveLength(2));
-      openMenu(find(root, "docs"));
-      await vi.waitFor(() =>
-        expect(root.querySelector("[data-testid='zen-close-tabs-menu']")).toBeTruthy(),
-      );
-      expect(root.querySelector("[data-testid='zen-copy-links-menu']")).toBeNull();
-      render(null, root);
-      root.remove();
-    });
   });
 
   it("offers a space's menu where the app hands one in", async () => {
@@ -4631,7 +4618,6 @@ describe("SearchApp", () => {
       statusColors: false,
       timers: false,
       hosts: false,
-      copyLink: false,
     });
     const menu = () => root.querySelector("[data-testid='zen-tab-context-menu']");
 
@@ -4651,7 +4637,6 @@ describe("SearchApp", () => {
     expect(menu()?.querySelector("[aria-label='Status']")).toBeNull();
     expect(menu()?.textContent).not.toContain("Timer");
     expect(menu()?.textContent).not.toContain("Host overrides");
-    expect(menu()?.querySelector("[data-testid='zen-copy-link-menu']")).toBeNull();
 
     render(null, root);
     root.remove();
@@ -6548,11 +6533,10 @@ describe("SearchApp tab folders", () => {
 });
 
 describe("complexity flags", () => {
-  it("Simple hides timer and copy chrome and uses Spotlight", async () => {
+  it("Simple hides timer chrome and uses Spotlight", async () => {
     const { root } = mountSearchApp(vi.fn(), tabs, "overlay", applyPreset("simple"));
     await vi.waitFor(() => expect(root.textContent).toContain("First tab"));
     expect(root.querySelector("button[aria-label='Show active timers']")).toBeNull();
-    expect(root.querySelector("[data-testid='zen-copy-link-button']")).toBeNull();
     expect(root.querySelector("[data-testid='zen-current-tab']")).toBeNull();
     expect(root.querySelector("[data-testid='zen-status-bar']")).toBeNull();
     expect(root.querySelector("[data-omnibar]")?.getAttribute("data-omnibar-layout")).toBe(

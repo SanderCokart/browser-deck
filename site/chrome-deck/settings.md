@@ -10,7 +10,7 @@ One slider decides how much there is. Start low and move it up when you want mor
 | Preset       | For                              | Adds                                                                     |
 | :----------- | :------------------------------- | :----------------------------------------------------------------------- |
 | **Simple**   | Finding tabs                     | A compact list and search, with filters and commands                     |
-| **Enhanced** | Everyday use                     | Timers, folders in the search, Copy link, Reuse tab                      |
+| **Enhanced** | Everyday use                     | Timers, folders in the search, Reuse tab                                 |
 | **Pro**      | Many tabs and projects           | The full-window search, spaces and essentials in it, todos, colours      |
 | **Dev**      | Working with issues and requests | The issue navigator, tags, labels, host overrides, AI agents, status bar |
 

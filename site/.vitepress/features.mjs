@@ -233,7 +233,7 @@ export const GROUPS = [
       {
         title: "Copy link",
         text: "One click on a row.",
-        level: 1,
+        level: 0,
         page: "mark-tabs#quick-actions",
       },
     ],

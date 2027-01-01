@@ -2059,7 +2059,6 @@ export function SearchApp({
                   light={statuses.get(tabKey(contextMenu.tab) ?? -1)}
                   actions={{
                     todos: displaySettings.todos,
-                    copyLink: displaySettings.copyLink,
                     timers: displaySettings.timers,
                     statusColors: displaySettings.statusColors,
                     hosts: displaySettings.hosts,
@@ -2378,21 +2377,19 @@ export function SearchApp({
                   >
                     Duplicate selected tabs
                   </button>
-                  {displaySettings.copyLink && (
-                    <button
-                      type="button"
-                      class="zs-hardware-menu-item w-full"
-                      role="menuitem"
-                      data-testid="zen-list-copy-links-menu"
-                      disabled={tabLinks(listPickedTabs) === ""}
-                      onClick={() => {
-                        setListMenu(null);
-                        void copyText(tabLinks(listPickedTabs));
-                      }}
-                    >
-                      Copy selected links
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    class="zs-hardware-menu-item w-full"
+                    role="menuitem"
+                    data-testid="zen-list-copy-links-menu"
+                    disabled={tabLinks(listPickedTabs) === ""}
+                    onClick={() => {
+                      setListMenu(null);
+                      void copyText(tabLinks(listPickedTabs));
+                    }}
+                  >
+                    Copy selected links
+                  </button>
                   <button
                     type="button"
                     class="zs-hardware-menu-item w-full"
