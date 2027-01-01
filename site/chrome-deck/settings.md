@@ -21,6 +21,10 @@ Simple? Turn on just those. The slider then says **Custom**.
 
 The side panel, with its pins, spaces and folders, is there in every preset.
 
+<!--@include: ../_shared/tutorial.md-->
+
+In Chrome Deck its last part is in the side panel. The search tells you when to open it.
+
 <!--@include: ../_shared/look.md-->
 
 ## Everything on one page

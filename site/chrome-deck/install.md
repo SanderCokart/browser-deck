@@ -46,6 +46,8 @@ The first time you open the search, it asks how much you want to see, from
 **Simple** to **Dev**. Not sure? Take **Enhanced**.
 [You can change it at any time](./settings#complexity).
 
+Then a short [tutorial](./settings#tutorial) shows you what that preset has.
+
 ## Pin the toolbar button
 
 Click the puzzle piece in Chrome's toolbar and pin the button. A click on it

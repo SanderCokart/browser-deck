@@ -33,6 +33,8 @@ Simple? Turn on just those. The slider then says **Custom**.
 
 <Shot name="concept-dev" alt="The Dev preset, with issues, tags and todos" />
 
+<!--@include: ../_shared/tutorial.md-->
+
 <!--@include: ../_shared/look.md-->
 
 ## Everything on one page

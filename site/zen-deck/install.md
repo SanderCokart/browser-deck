@@ -39,6 +39,8 @@ The first time you press `Alt+F`, the search asks how much you want to see, from
 **Simple** to **Dev**. Not sure? Take **Enhanced**.
 [You can change it at any time](./settings#complexity).
 
+Then a short [tutorial](./settings#tutorial) shows you what that preset has.
+
 ## Update
 
 Zen Deck looks for a new version every few hours. When there is one, a notice

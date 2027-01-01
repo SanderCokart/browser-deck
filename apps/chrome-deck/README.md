@@ -204,6 +204,7 @@ the documentation.
   - [Tags](https://sandercokart.github.io/browser-deck/chrome-deck/mark-tabs#tags) _(Dev)_: Your own coloured tags on issues and requests.
 - **Make it yours**
   - [Complexity slider](https://sandercokart.github.io/browser-deck/chrome-deck/settings#complexity): Four presets, and a switch for every feature.
+  - [Tutorial](https://sandercokart.github.io/browser-deck/chrome-deck/settings#tutorial): A tour of what you have turned on, where you try things yourself.
   - [Look](https://sandercokart.github.io/browser-deck/chrome-deck/settings#look): Shape it until it fits.
     - Light, dark or system · Your own colours · Transparency · Font size and density · Gaps · Opening animation
   - [Sound](https://sandercokart.github.io/browser-deck/chrome-deck/settings#sound): Clicks and chimes like a real device, or silence.

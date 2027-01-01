@@ -1,7 +1,54 @@
 # Handoff
 
-Updated 2026-12-31 — replaces earlier entries; git history is the log.
+Updated 2027-01-01 — replaces earlier entries; git history is the log.
 Read the root `AGENTS.md` and the touched app's `AGENTS.md` first.
+
+## Tutorial, both apps (2027-01-01, branch `feature/tutorial`, pushed, no PR yet)
+
+- Starts after the first-run setup, and again from Settings. People who already did the
+  setup are not shown it by themselves.
+- The user will reorder the steps: they are one array, `TUTORIAL` in
+  `packages/deck/src/features/tutorial/model/steps.ts`. Nothing else may know the order
+  (the tests list ids per preset, so those follow).
+- **It is static on purpose** (the user asked): own space "Tutorial" with fixed pages
+  (`model/demo.ts`), searches filled in (`prefill`), rings on one named row's button
+  (`rings`). While it runs the search lists only that space (`useDemoSnapshot`).
+- `background/demo-space.ts` keeps the space there exactly while `tutorialStep` is set.
+  Ending it must never lose a user's tab: only tabs still on a demo page go, others move
+  to the space the user came from. Chrome: `showDemoSpace` / `dropDemoSpace` in the
+  reducer. Zen: discarded tabs with a label, as Zen calls them "New Tab" otherwise; a
+  space without a selected tab shows Deck's home page, so the overlay stays shut there.
+- "No more double tabs" opens a real link (`message` on the step, `openLink` in
+  `background/tab-opened.ts`), so Deck's own reuse code answers it. Typed todos made since
+  the tour started show in it; the one it has the user type goes again at the end.
+- Texts never write out a key the user can change: `{search}`, `{nextSpace}` and so on
+  (`model/keys.ts`) become the key that is set, or the default. Zen's own keys for spaces
+  come from the experiment (`getSpaceShortcuts`).
+- Its issues and requests are real ones of shadcn-ui/ui. Their labels are put in
+  `forgeLabels` at the start (the tabs are unloaded) and taken out at the end.
+- No folder in it may be called Space: the user found that confusing next to spaces.
+- Known gap: wiping the extension's data during the tour leaves the space in Zen.
+- The highlight is blue (`packages/ui/src/hardware/tour.css`): red marks the tab on screen.
+- Popups sit next to the ring (`placeNear`) without covering it or the names of the tabs
+  around it. The user refused both covering the list and a fixed corner.
+- The popup stays hidden until what it points at is there and still (about 0.1 s), or it
+  jumps there from a corner. `verify:tutorial` looks at its place in every frame.
+- Deck hides the row buttons on the tab on screen; the guide sets `data-keep` on its row.
+- Opening a tab at the step "open" takes the search away. That step has `opened`: a text
+  for right after it, stored as `open/opened`. Chrome Deck shows it in a popup under the
+  toolbar button (the user's idea) and a search that opens then goes on; Zen may not open
+  popups by itself, so its search comes back over the tab. `background/tab-opened.ts`.
+- That popup keeps the keyboard while it is open, also after Alt+F. `toggleOmnibar` closes
+  it first (`apps/chrome-deck/features/tutorial/popup.ts`). Playwright fakes focus, so a
+  check of `document.hasFocus()` there proves nothing.
+- `verify:tutorial` runs each step of Chrome Deck. Deck drops an empty New Tab page once
+  another tab is on screen, so a tour on it goes on in the next one.
+- **Unverified:** the whole tour in Zen by hand. `verify:zen` checks its space, the keys, and
+  about ten of the steps.
+- **Next:** the user is still trying the tour and may ask for more changes; then a PR to
+  `development`.
+- Same branch: Copy link is no longer a complexity switch (Quick actions decides, on by
+  default, so Simple has it too), and Fullscreen overlay is a group of its own.
 
 ## Chrome Deck: Alt+F lists every space (2026-12-29)
 

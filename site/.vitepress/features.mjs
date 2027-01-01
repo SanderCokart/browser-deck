@@ -289,6 +289,12 @@ export const GROUPS = [
         page: "settings#complexity",
       },
       {
+        title: "Tutorial",
+        text: "A tour of what you have turned on, where you try things yourself.",
+        level: 0,
+        page: "settings#tutorial",
+      },
+      {
         title: "Look",
         text: "Shape it until it fits.",
         sub: [
