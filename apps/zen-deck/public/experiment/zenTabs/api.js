@@ -2226,6 +2226,24 @@ this.zenTabs = class extends ExtensionAPI {
             }
           },
 
+          async getSpaceShortcuts() {
+            const doc = getWin()?.document;
+            const shown = (command) => {
+              const key = doc?.querySelector(`key[command="${command}"]:not([disabled="true"])`);
+              if (!key?.hasAttribute("key") && !key?.hasAttribute("keycode")) {
+                return "";
+              }
+              const { ShortcutUtils } = ChromeUtils.importESModule(
+                "resource://gre/modules/ShortcutUtils.sys.mjs",
+              );
+              return ShortcutUtils.prettifyShortcut(key) || "";
+            };
+            return {
+              next: shown("cmd_zenWorkspaceForward"),
+              previous: shown("cmd_zenWorkspaceBackward"),
+            };
+          },
+
           async listSpaceIcons() {
             const win = getWin();
             return win ? readZenIcons(win) : {};

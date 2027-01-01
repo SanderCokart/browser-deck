@@ -1,3 +1,4 @@
+import { zenTutorial } from "@/features/tutorial/app";
 import { render } from "preact";
 import {
   createSearchSessionCache,
@@ -20,6 +21,7 @@ if (!root) {
 
 render(
   <SearchApp
+    tutorialApp={zenTutorial}
     onClose={() => undefined}
     pageJump={5}
     layout="newtab"

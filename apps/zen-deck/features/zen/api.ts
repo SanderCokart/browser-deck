@@ -71,6 +71,8 @@ export interface ZenTabsApi {
   renameSpace?(spaceId: string, name: string): Promise<boolean>;
   setSpaceIcon?(spaceId: string, icon: string): Promise<boolean>;
   listSpaceIcons?(): Promise<Record<string, string>>;
+  /** Zen's keys to go to another space, as Zen shows them; "" while one is not set. */
+  getSpaceShortcuts?(): Promise<{ next: string; previous: string }>;
   moveFolder?(
     folderId: string,
     spaceId?: string,

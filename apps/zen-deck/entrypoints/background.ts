@@ -1,4 +1,7 @@
 import { DEBUG, debugLog, debugWarn } from "@browser-deck/core/debug";
+import { registerDemoSpace } from "@browser-deck/deck/features/tutorial/background/demo-space";
+import { zenDemoSpace } from "@/features/tutorial/demo-space";
+import { onTutorialTabOpened } from "@browser-deck/deck/features/tutorial/background/tab-opened";
 import { registerCommands } from "@/app/background/commands";
 import { registerMessageRouter } from "@/app/background/message-router";
 import { registerContextMenus } from "@/app/background/context-menus";
@@ -36,6 +39,7 @@ import { createTabQuery } from "@/features/zen/tabs-query";
 import { createTabSwitcher } from "@/features/zen/tabs-switch";
 import { createTimerService } from "@/features/timers/background/timer-service";
 import { createZenWorkspaceAdapter } from "@/features/zen/adapter";
+import { getZenTabsApi } from "@/features/zen/api";
 import { enableEmptyTabHome } from "@/features/zen/empty-tab-home";
 import { runListRequest } from "@/features/zen/list-requests";
 import { organizeForgeIssueTabs } from "@/features/forge/background/forge-tab-organize-service";
@@ -49,7 +53,10 @@ import {
 } from "@/features/zen/tab-last-opened";
 import { storeZenIcons } from "@/features/zen/space-icons";
 import { readSpaceLooks, saveSpaceLook } from "@/features/zen/space-looks";
-import { registerBrowserExternalTabReuse } from "@/features/intercept/background/external-tab";
+import {
+  registerBrowserExternalTabReuse,
+  reuseTabForUrl,
+} from "@/features/intercept/background/external-tab";
 import { registerBrowserPageLinkReuse } from "@/features/intercept/background/page-link";
 import { startBridgeClient } from "@/features/bridge/background/bridge-client";
 import { createBridgeCommandHandler } from "@/features/bridge/background/zen-commands";
@@ -173,6 +180,22 @@ export default defineBackground(() => {
   };
   registerBrowserExternalTabReuse(tabReuseDeps);
   const pageLinkReuse = registerBrowserPageLinkReuse(tabReuseDeps);
+  // Opening a tab closed the search; the tour brings it back over that tab.
+  const showSearch = () => openOmnibarView({ kind: "search", query: "" });
+  onTutorialTabOpened({
+    resume: showSearch,
+    // Zen only tells Deck about links that really come from another app, so this one is
+    // handed to the same code by hand.
+    openLink: async (url) => {
+      const tab = await browser.tabs.create({ url, active: true });
+      if (tab.id === undefined) return;
+      await reuseTabForUrl(tab.id, url, { ...tabReuseDeps, isEnabled: async () => true });
+    },
+  });
+  registerDemoSpace(
+    // The home page has the tour there; the search over it would show it twice.
+    zenDemoSpace(workspace, getZenTabsApi()?.enableEmptyTabHome ? hideOmnibar : showSearch),
+  );
   registerCommands(workspace, {
     warmSnapshot: (anchorTabId) => {
       void snapshotCache.getSnapshot(anchorTabId).catch(() => {

@@ -10,7 +10,7 @@
 //
 // Exits non-zero if any check fails. Never touches your own Zen or its profile.
 
-/* global browser, document, DataTransfer, DragEvent, Event, File, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
+/* global window, getComputedStyle, browser, document, DataTransfer, DragEvent, Event, File, requestAnimationFrame, innerHeight, innerWidth, gBrowser, gZenWorkspaces, WebExtensionPolicy
    -- in functions that run inside Zen */
 
 import { spawn, spawnSync } from "node:child_process";
@@ -24,6 +24,8 @@ import { findZen, KEYS, launchZen, sleep, until } from "./zen-driver.mjs";
 
 const ADDON_ID = "zen-deck@extension.example";
 const OVERLAY = "[id^='zen-deck-omnibar-'] browser";
+/** What Deck shows in a space without a selected tab. */
+const HOME = "#zen-deck-empty-tab-home browser";
 const CURRENT_PAGE = "#tabbrowser-tabpanels .deck-selected browser";
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const extensionPath = path.join(appDir, ".output", "firefox-mv2-verify");
@@ -350,6 +352,162 @@ try {
     }, "the tabs in the list");
     await screenshot("overlay");
     await closeOverlay();
+  });
+
+  await check("the tutorial has its own space, comes along to a tab, and cleans up", async () => {
+    const setStep = (value) =>
+      zen.inBrowser(OVERLAY, (step) => browser.storage.local.set({ tutorialStep: step }), value);
+    const tour = (where) =>
+      zen.inBrowser(
+        where,
+        () => document.querySelector("[data-testid='zen-tutorial']")?.textContent ?? "",
+      );
+    const rows = () =>
+      zen.inBrowser(HOME, () =>
+        [...document.querySelectorAll("[data-testid='zen-search-item']")]
+          .filter((row) => !row.dataset.spaceId)
+          .map((row) => row.textContent),
+      );
+    const homeShown = () =>
+      zen.chrome(() => {
+        const home = document.getElementById("zen-deck-empty-tab-home");
+        return getComputedStyle(home).visibility === "visible";
+      });
+    const own = async () => ({
+      spaces: (await zenTabs("getSpaces", -1)).map((space) => [space.id, space.isActive]),
+      folders: (await zenTabs("listFolders", -1)).length,
+      tabs: (await zenState()).map((tab) => [tab.id, tab.name, tab.pinned]),
+    });
+    /** What the steps below need. */
+    const features = (on) =>
+      zen.inBrowser(
+        OVERLAY,
+        async (on) => {
+          const { displaySettings } = await browser.storage.local.get("displaySettings");
+          await browser.storage.local.set({
+            displaySettings: {
+              ...displaySettings,
+              reuseExternalTabs: on,
+              forgeTree: on,
+              forgeLabels: on,
+              hosts: on,
+            },
+          });
+        },
+        on,
+      );
+    const before = await own();
+    await features(true);
+    await setStep("welcome");
+    // Its space has no tab on screen, so Deck fills the window, once and by itself.
+    await until(async () => (await tour(HOME)).includes("Welcome to Deck"), "the tour", 20_000);
+    await until(homeShown, "the home page");
+    await overlayShown(false);
+    await until(async () => (await rows()).some((row) => row.includes("Rabbit")), "its tabs");
+    if ((await rows()).some((row) => /One|Two|Three/.test(row))) {
+      throw new Error("the user's own tabs are in the list");
+    }
+    const labels = (await zenState()).map((tab) => tab.name);
+    if (!labels.includes("Rabbit - Wikipedia")) throw new Error(`Zen lists ${labels}`);
+    await screenshot("tutorial-welcome");
+    await setStep("folders");
+    await until(async () => (await tour(HOME)).includes("Folders"), "the folders step");
+    await screenshot("tutorial-folders");
+    // The keys in the texts are the ones set now: Zen's own, and Deck's after a change.
+    const spaceKeys = await zenTabs("getSpaceShortcuts");
+    console.log(`     space keys in Zen: ${JSON.stringify(spaceKeys)}`);
+    const readKeys = () => zen.inBrowser(HOME, () => window.dispatchEvent(new Event("focus")));
+    const setRenameKey = (shortcut) =>
+      zen.inBrowser(
+        OVERLAY,
+        (key) => browser.commands.update({ name: "change-tab-label", shortcut: key }),
+        shortcut,
+      );
+    const settings = (change) =>
+      zen.inBrowser(
+        OVERLAY,
+        async (changes) => {
+          const { displaySettings } = await browser.storage.local.get("displaySettings");
+          await browser.storage.local.set({ displaySettings: { ...displaySettings, ...changes } });
+        },
+        change,
+      );
+    await settings({ hideSpacesInOverlay: false, hideEssentialsInOverlay: false });
+    await setStep("spaces");
+    await until(async () => (await tour(HOME)).includes("These are your spaces"), "the spaces");
+    const asDeck = (key) => key.replace("Right Arrow", "→").replace("Left Arrow", "←");
+    for (const key of [asDeck(spaceKeys.next), asDeck(spaceKeys.previous)]) {
+      const says = await tour(HOME);
+      if (!says.includes(key)) throw new Error(`no ${key} in: ${says}`);
+    }
+    await screenshot("tutorial-spaces");
+    const at = (part) =>
+      zen.inBrowser(HOME, (part) => document.querySelector(part)?.textContent ?? "", part);
+    await setStep("filters");
+    await until(async () => (await at("[role='tooltip']")).includes("Folder"), "the ? list");
+    await until(() => at("[data-step='filters'][data-shown]"), "the popup beside it");
+    await screenshot("tutorial-filters");
+    await setStep("commands");
+    await until(() => at("[data-step='commands'][data-shown]"), "the commands");
+    await screenshot("tutorial-commands");
+    await setStep("labels");
+    await until(async () => (await at("[data-testid='zen-forge-label']")) === "bug", "a label");
+    await until(() => at("[data-step='labels'][data-shown]"), "the labels");
+    await screenshot("tutorial-labels");
+    await setStep("hosts-file");
+    await until(() => at("[data-testid='zen-hosts-paste']"), "Paste hosts file");
+    await until(() => at("[data-step='hosts-file'][data-shown]"), "the hosts file step");
+    await screenshot("tutorial-hosts-file");
+    await setStep("names");
+    await until(async () => (await tour(HOME)).includes("Alt+R renames"), "Alt+R");
+    await setRenameKey("Ctrl+Alt+9");
+    await readKeys();
+    await until(async () => (await tour(HOME)).includes("Ctrl+Alt+9 renames"), "the new key");
+    await setRenameKey("");
+    await readKeys();
+    await until(async () => (await tour(HOME)).includes("Alt+R renames"), "the default key");
+    await setRenameKey("Alt+R");
+    await setStep("find");
+    await until(async () => (await rows()).length === 1, "only Octopus");
+    await setStep("open");
+    await until(async () => (await rows())[0]?.includes("Rabbit"), "only Rabbit");
+    await zen.inBrowser(HOME, () =>
+      document.querySelector("[data-testid='zen-search-item']").click(),
+    );
+    await overlayShown(true);
+    await until(
+      async () => (await tour(OVERLAY)).includes("There is your rabbit"),
+      "the tour over the tab",
+    );
+    if (await homeShown()) throw new Error("the tour is there twice");
+    await screenshot("tutorial");
+    // A link from elsewhere to a page it has.
+    await setStep("reuse");
+    await until(async () => (await tour(OVERLAY)).includes("Lunch?"), "Sam's message");
+    await zen.inBrowser(OVERLAY, () =>
+      document.querySelector("[data-testid='zen-tutorial-link']").click(),
+    );
+    await until(async () => (await tour(OVERLAY)).includes("Still one Pizza"), "the same Pizza");
+    await overlayShown(true);
+    const pizzas = (await zenState()).filter((tab) => tab.name.startsWith("Pizza"));
+    if (pizzas.length !== 1 || !pizzas[0].selected) {
+      throw new Error(`not the one Pizza: ${JSON.stringify(pizzas)}`);
+    }
+    await screenshot("tutorial-reuse");
+    await openTabs("Mine");
+    await setStep(null);
+    await until(
+      async () => (await zenTabs("getSpaces", -1)).length === before.spaces.length,
+      "the space to go",
+      20_000,
+    );
+    const mine = (await zenState()).find((tab) => tab.name === "Mine");
+    if (!mine) throw new Error("the user's tab went with the tour");
+    await closeOverlay();
+    await zen.inBrowser(OVERLAY, (id) => browser.tabs.remove(id), ids.Mine);
+    await selectTab("One");
+    await expectEqual(own, before, "what the user had");
+    await features(false);
   });
 
   const hasImage = () => {

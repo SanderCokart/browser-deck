@@ -1,3 +1,4 @@
+import { zenTutorial } from "@/features/tutorial/app";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import {
@@ -64,6 +65,7 @@ function OmnibarPage() {
 
   return (
     <SearchApp
+      tutorialApp={zenTutorial}
       onClose={hide}
       pageJump={5}
       layout="overlay"

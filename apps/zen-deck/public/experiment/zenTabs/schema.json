@@ -479,6 +479,13 @@
         ]
       },
       {
+        "name": "getSpaceShortcuts",
+        "type": "function",
+        "description": "Zen's keys for the next and the previous space, as Zen shows them",
+        "async": true,
+        "parameters": []
+      },
+      {
         "name": "listSpaceIcons",
         "type": "function",
         "description": "The drawings Zen offers as space icons: name to SVG path on a 512 grid",
